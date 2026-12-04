@@ -10,7 +10,13 @@ from pathlib import Path
 from typing import Iterable
 
 PUNCTUATION_KEYS = ("，", "。", "？", "！", "、", "；", "：", "——", "（", "）", "「", "」")
-_ANTITHESIS_RE = re.compile(r"(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是")
+_URL_RE = re.compile(r"https?://[^\s<>\"'()（）\[\]【】，。；！？、：”’」』]+")
+_ANTITHESIS_RE = re.compile(
+    r"(?:(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是"
+    r"|与其说[^，。；\n]{1,20}[，,]\s*不如说"
+    r"|看似[^，。；\n]{1,20}[，,]\s*实则"
+    r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
+)
 _LIST_LINE_RE = re.compile(r"(?m)^(?:\d+[.、]|[-•*])\s+")
 
 
@@ -58,7 +64,7 @@ def profile_texts(texts: Iterable[str]) -> dict:
     scale = 1000.0 / total_chars if total_chars else 0.0
 
     # Strip URLs and inline hashtags before measuring prose sentence/clause cadence.
-    cleaned = re.sub(r"https?://\S+", "", joined)
+    cleaned = _URL_RE.sub("", joined)
     cleaned = re.sub(r"#[^\s#]+", "", cleaned)
 
     sentences = [s.strip() for s in re.split(r"[。！？\n]+", cleaned) if len(s.strip()) >= 4]

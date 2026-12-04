@@ -5,11 +5,79 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
-from .linter import lint_text, verify_edit
+from .linter import REGISTER_L1_LIMITS, lint_text, verify_edit
 from .observer import VALID_BUCKETS, record_final, record_original, summarize_ledger
 from .stylometry import format_markdown_report, parse_corpus_file, profile_texts
+
+
+def _resolve_examples_dir() -> Path:
+    for candidate in (Path.cwd() / "examples", Path(__file__).resolve().parents[2] / "examples"):
+        if candidate.is_dir():
+            return candidate
+    raise FileNotFoundError("Could not locate 'examples/' fixture directory.")
+
+
+def _run_demo() -> int:
+    examples = _resolve_examples_dir()
+    clean_text = (examples / "sample_clean_zh.txt").read_text(encoding="utf-8")
+    slop_text = (examples / "sample_slop_zh.md").read_text(encoding="utf-8")
+    before_text = (examples / "sample_before.txt").read_text(encoding="utf-8")
+    after_text = (examples / "sample_after.txt").read_text(encoding="utf-8")
+
+    print("=== 1. Stage-1 Stylometric Profile (examples/sample_clean_zh.txt) ===")
+    prof = profile_texts([clean_text])
+    print(
+        f"chars={prof['non_ws_chars']} | sentences={prof['sentence_count']} | "
+        f"median_sent={prof['sentence_len_median']} | median_clause={prof['clause_len_median']} | "
+        f"commas={prof['punctuation_per_1k']['，']}/1k | periods={prof['punctuation_per_1k']['。']}/1k"
+    )
+
+    print("\n=== 2. Stage-2 Lint: Slop vs Clean ===")
+    slop_res = lint_text(slop_text, plain_text=True, register="general")
+    for item in slop_res["defects"] + slop_res["suggestions"]:
+        print(f"  [{item['tier'].upper()}] L{item['line']} {item['rule_id']}: {item['quote']}")
+    print(f"Slop summary: defects={len(slop_res['defects'])}, suggestions={len(slop_res['suggestions'])}")
+
+    clean_res = lint_text(clean_text, plain_text=True, register="general")
+    print(f"Clean summary: defects={len(clean_res['defects'])}, suggestions={len(clean_res['suggestions'])}")
+
+    print("\n=== 3. Post-Edit Fact Gate (verify-edit) ===")
+    good_edit = verify_edit(before_text, after_text)
+    bad_edit = verify_edit(
+        before_text,
+        "这不是一次普通升级，而是系统稳定运行。\n我们在提交前补充了静态校验。",
+    )
+    print(f"Valid edit ok={good_edit['ok']} | dropped={good_edit['dropped']} | fabricated={good_edit['fabricated']}")
+    print(
+        f"Bad edit ok={bad_edit['ok']} | dropped={bad_edit['dropped']} | "
+        f"second_order_slop={bad_edit['second_order_slop']}"
+    )
+
+    print("\n=== 4. Observer Diff Loop (Temp JSONL Ledger, Zero Repo Writes) ===")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ledger = Path(tmpdir) / "demo_edits.jsonl"
+        orig = record_original(ledger, before_text, register="general", label="demo")
+        final = record_final(ledger, orig["entry_id"], after_text, bucket="slop", note="demo cleanup")
+        summary = summarize_ledger(ledger)
+        print(
+            f"entry_id={orig['entry_id']} | char_delta={final['char_delta']} | "
+            f"no_change={final['no_change']} | ledger_summary={json.dumps(summary, ensure_ascii=False)}"
+        )
+
+    ok = (
+        bool(slop_res["defects"])
+        and bool(slop_res["suggestions"])
+        and not clean_res["defects"]
+        and not clean_res["suggestions"]
+        and good_edit["ok"]
+        and not bad_edit["ok"]
+        and summary["finals"] == 1
+    )
+    print(f"\nDEMO_STATUS: {'OK' if ok else 'FAILED'}")
+    return 0 if ok else 1
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -23,8 +91,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_lint = sub.add_parser("lint", help="Run Stage-2 Defect & Suggestion lint checks.")
     p_lint.add_argument("path", type=Path)
     p_lint.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens in plain text.")
+    p_lint.add_argument(
+        "--register",
+        choices=tuple(REGISTER_L1_LIMITS.keys()),
+        default="general",
+        help="Register preset controlling L1 punctuation thresholds (default: general).",
+    )
     p_lint.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects.")
     p_lint.add_argument("--json", action="store_true", dest="as_json")
+
+    sub.add_parser("demo", help="Run a zero-side-effect end-to-end showcase over examples/ fixtures.")
 
     p_ver = sub.add_parser("verify-edit", help="Check factual parity and second-order slop regressions.")
     p_ver.add_argument("before", type=Path)
@@ -68,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "lint":
         text = args.path.read_text(encoding="utf-8")
-        res = lint_text(text, plain_text=args.plain_text)
+        res = lint_text(text, plain_text=args.plain_text, register=args.register)
         if args.as_json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
@@ -77,6 +153,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Summary: defects={len(res['defects'])}, suggestions={len(res['suggestions'])}")
         has_err = bool(res["defects"]) or (args.strict and bool(res["suggestions"]))
         return 1 if has_err else 0
+
+    if args.command == "demo":
+        return _run_demo()
 
     if args.command == "verify-edit":
         res = verify_edit(args.before.read_text(encoding="utf-8"), args.after.read_text(encoding="utf-8"))

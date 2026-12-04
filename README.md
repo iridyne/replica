@@ -39,12 +39,15 @@ flowchart TD
 # Run directly with PYTHONPATH=src (or after `pip install -e . --no-deps`)
 export PYTHONPATH=src
 
+# 0. One-command zero-side-effect end-to-end demo (profile -> lint -> verify-edit -> observe)
+python3 -m replica.cli demo
+
 # 1. Measure L1 Chinese/bilingual stylometric profile (.md / .txt / note .html)
 python3 -m replica.cli profile examples/sample_clean_zh.txt
 
-# 2. Lint prose under Track A (Defect) + Track B (Suggestion) rules
+# 2. Lint prose under Track A (Defect) + Track B (Suggestion) rules (--register: general | email | notes)
 python3 -m replica.cli lint examples/sample_slop_zh.md --plain-text --strict
-python3 -m replica.cli lint examples/sample_clean_zh.txt --plain-text --strict
+python3 -m replica.cli lint examples/sample_clean_zh.txt --plain-text --register email --strict
 
 # 3. Verify edit preserves numbers/URLs and avoids second-order "不是…而是…" swaps
 python3 -m replica.cli verify-edit examples/sample_before.txt examples/sample_after.txt
@@ -72,6 +75,7 @@ All design choices rest on primary-source verification across open-source tools,
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | Primary-source survey of `13` anti-slop repos (`humanizer`, `Humanizer-zh`, `stop-slop`, `Stop-Slop-v2`, `shuorenhua`, `im-not-ai`, `deslopper`, `dislop`, `desloppify`, etc.), mechanisms `E01–E11`, counter-examples `CE01–CE08`, and 4 architecture options |
 | [`docs/research/voice-distillation-methods.md`](docs/research/voice-distillation-methods.md) | Code & issue audit of `6` voice/persona distillation repos (`nuwa-skill`, `distilly`, `ex-skill`, `writing-dna-skill`, `writing-style-skill`, `written-voice-replication`), unified pipeline, and script bug analysis |
 | [`docs/research/literature-and-google.md`](docs/research/literature-and-google.md) | Verification of Google GKD (`arXiv:2306.13649`), Distilling Step-by-Step (`arXiv:2305.02301`), Gemma 2 KD (`arXiv:2408.00118`), Gmail Help Me Write status, and 2025–2026 style imitation papers |
+| [`docs/chinese-deai-and-nofluff.md`](docs/chinese-deai-and-nofluff.md) | Synthesis of Chinese de-AI skills (`nofluff.0x01.me`, `lieflat-less-ai-tone`, `human-writing`, `shuorenhua`, `speak-human-tw`, `qu-ai-wei`) and structural Track B linter calibration |
 
 ---
 

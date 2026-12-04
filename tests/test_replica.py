@@ -116,6 +116,26 @@ class LinterTests(unittest.TestCase):
         self.assertEqual(clean_res["defects"], [])
         self.assertEqual(clean_res["suggestions"], [])
 
+    def test_url_masking_register_presets_and_bilingual_non_regression(self) -> None:
+        sample = (
+            "我们在开源项目工具包（https://example.org/org/repo），继续说明机制细节。\n"
+            "底层用零依赖 Python 实现了兼容 Alpha 和 Beta 的多运行时日志适配器。\n"
+            "并通过隔离对照查出了知识库混入测试集导致的虚高分数。"
+        )
+        res = lint_text(sample)
+        self.assertEqual(res["defects"], [])
+        self.assertEqual(res["suggestions"], [])
+
+        # Parenthesized enumeration density acceptable for email register, flagged under notes register
+        enum_text = (
+            "我们在系统交付阶段核对了接口契约、鉴权配置与状态恢复流程（均跑过离线验证）。\n"
+            + ("这套验证脚本不依赖外部模型，每次提交前都会自动检查请求载荷与返回值结构。\n" * 6)
+        ).strip()
+        email_res = lint_text(enum_text, register="email")
+        notes_res = lint_text(enum_text, register="notes")
+        self.assertFalse(any(f["rule_id"] == "l1-punctuation-drift" for f in email_res["suggestions"]))
+        self.assertTrue(any(f["rule_id"] == "l1-punctuation-drift" for f in notes_res["suggestions"]))
+
     def test_verify_edit_catches_dropped_metric_fabricated_url_and_second_order_slop(self) -> None:
         before = "系统峰值 8000 QPS，成功率 99.5%，文档见 https://example.org/spec。"
         bad_drop = "系统处理性能很高，成功率 99.5%，文档见 https://example.org/spec。"
@@ -175,6 +195,10 @@ class CLISmokeTests(unittest.TestCase):
         )
 
     def test_cli_examples(self) -> None:
+        r_demo = self._run_cli("demo")
+        self.assertEqual(r_demo.returncode, 0, r_demo.stdout + r_demo.stderr)
+        self.assertIn("DEMO_STATUS: OK", r_demo.stdout)
+
         r_clean = self._run_cli("lint", "examples/sample_clean_zh.txt", "--plain-text", "--strict")
         self.assertEqual(r_clean.returncode, 0, r_clean.stdout + r_clean.stderr)
 

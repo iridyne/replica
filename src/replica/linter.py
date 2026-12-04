@@ -21,16 +21,16 @@ DEFAULT_BUZZWORDS = (
     "势能",
 )
 
-DEFAULT_L1_LIMITS = {
-    "、": 3.5,
-    "；": 1.0,
-    "——": 0.5,
-    "（）": 3.0,
+REGISTER_L1_LIMITS = {
+    "general": {"、": 3.5, "；": 1.0, "——": 0.5, "（）": 3.0},
+    "notes": {"、": 3.5, "；": 0.5, "——": 0.5, "（）": 2.0},
+    "email": {"、": 7.5, "；": 1.0, "——": 0.5, "（）": 5.0},
 }
+DEFAULT_L1_LIMITS = REGISTER_L1_LIMITS["general"]
 
 _FENCED_CODE_RE = re.compile(r"(?m)^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$")
 _INLINE_CODE_RE = re.compile(r"(?<!`)(`+)([^`\n]+?)\1(?!`)")
-_URL_RE = re.compile(r"https?://[^\s)>\]\"']+")
+_URL_RE = re.compile(r"https?://[^\s<>\"'()（）\[\]【】，。；！？、：”’」』]+")
 _QUOTED_SPECIMEN_RE = re.compile(r"(?:“[^”\n]{1,60}”|「[^」\n]{1,60}」|『[^』\n]{1,60}』|\"[^\"\n]{1,60}\")")
 
 # Track A deterministic defect regexes
@@ -55,7 +55,9 @@ _THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋
 _MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
 _THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,}(?:看|让|确保|从而)")
 _LONG_PRE_MODIFIER_RE = re.compile(
-    r"(?:[^，。；！？\n]{16,}的[\u4e00-\u9fff]{2,6}|[^，。；！？\n]{2,}的[^，。；！？\n]{2,}的[\u4e00-\u9fff]{2,})"
+    r"(?:(?:一个|一种|一套|一项)(?:能够|可以|用于|用来|面向)[^，。；！？\n]{10,}的[\u4e00-\u9fff]{2,6}"
+    r"|[\u4e00-\u9fff]{2,6}的[\u4e00-\u9fff]{2,6}的[\u4e00-\u9fff]{2,6}"
+    r"|(?:(?![了过着])[\u4e00-\u9fff]){18,}的[\u4e00-\u9fff]{2,6})"
 )
 _TOPIC_SHELL_RE = re.compile(
     r"(?:^|(?<=[。！？]))\s*(?:对于[^，。\n]{2,14}(?:来说|而言)|就[^，。\n]{2,12}而言|在[^，。\n]{2,12}方面)[，,]"
@@ -101,10 +103,13 @@ def lint_text(
     text: str,
     *,
     plain_text: bool = False,
+    register: str = "general",
     extra_banned: Iterable[str] | None = None,
     l1_limits: dict[str, float] | None = None,
 ) -> dict:
     """Run Stage-2 Track A (Defect) and Track B (Suggestion) checks on prose."""
+    if register not in REGISTER_L1_LIMITS:
+        raise ValueError(f"Unknown register {register!r}; expected one of {tuple(REGISTER_L1_LIMITS)}")
     defects: list[dict] = []
     suggestions: list[dict] = []
 
@@ -167,21 +172,21 @@ def lint_text(
                 _finding("suggestion", "zh-colon-label-opener", lineno, raw_line, "Avoid '短标签：正文' list/poster style; weave the label into a complete sentence.")
             )
         for seg in re.split(r"[。！？\n]+", m_line):
-            seg_s = seg.strip()
-            if not seg_s:
+            seg_compact = re.sub(r"\s{2,}", " ", seg).strip()
+            if not seg_compact:
                 continue
-            seg_nws = len(re.sub(r"\s+", "", seg_s))
-            if seg_nws >= 40 and _THREE_STEP_PIPELINE_RE.search(seg_s):
+            seg_nws = len(re.sub(r"\s+", "", seg_compact))
+            if seg_nws >= 40 and _THREE_STEP_PIPELINE_RE.search(seg_compact):
                 suggestions.append(
-                    _finding("suggestion", "zh-three-step-pipeline", lineno, seg_s, "Break single-sentence '先…再…看/让…' 3-step pipeline into short causal sentences.")
+                    _finding("suggestion", "zh-three-step-pipeline", lineno, seg_compact, "Break single-sentence '先…再…看/让…' 3-step pipeline into short causal sentences.")
                 )
-            if _LONG_PRE_MODIFIER_RE.search(seg_s):
+            if _LONG_PRE_MODIFIER_RE.search(seg_compact):
                 suggestions.append(
-                    _finding("suggestion", "zh-long-pre-modifier", lineno, seg_s, "Split >15-char pre-nominal modifier or nested '的…的…' chain into short clauses.")
+                    _finding("suggestion", "zh-long-pre-modifier", lineno, seg_compact, "Split >15-char pre-nominal modifier or nested '的…的…' chain into short clauses.")
                 )
-            if _TOPIC_SHELL_RE.search(seg_s):
+            if _TOPIC_SHELL_RE.search(seg_compact):
                 suggestions.append(
-                    _finding("suggestion", "zh-topic-shell-opener", lineno, seg_s, "Drop translationese topic shell ('对于…来说/而言', '在…方面') and state the subject directly.")
+                    _finding("suggestion", "zh-topic-shell-opener", lineno, seg_compact, "Drop translationese topic shell ('对于…来说/而言', '在…方面') and state the subject directly.")
                 )
 
     # Paragraph-level buzzword co-occurrence (>=3 hits outside quoted specimens)
@@ -203,7 +208,7 @@ def lint_text(
 
     # L1 punctuation & 3+ long-sentence monotony checks
     prof = profile_texts([text])
-    limits = dict(DEFAULT_L1_LIMITS)
+    limits = dict(REGISTER_L1_LIMITS[register])
     if l1_limits:
         limits.update(l1_limits)
 
