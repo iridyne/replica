@@ -68,9 +68,13 @@ PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
 | **Calendar (`calendar`)** | `Find conflicts and free buffered slots in my .ics` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene calendar --ics examples/demo_calendar.ics` |
 | **Auto-Learn (`learn`)** | `Extract phrases I keep deleting into replica.toml` | `PYTHONPATH=src python3 -m replica learn --from-pairs examples/demo_pairs` |
 
-Gate any candidate draft (sibling `privacy.toml` auto-loads alongside `--config`):
+Gate any candidate draft (auto-discovers `.replica/` upward from CWD, supports inline/stdin zero-temp-file `check` for AI agents):
 
 ```bash
+# Atomic agent check via stdin (lint + auto privacy gate + optional --before-text parity, zero temp files)
+printf "Free after 15:00 today, want to sync at 15:30?" | PYTHONPATH=src python3 -m replica check --scene sms --strict --json --stdin
+
+# Or lint an explicit draft file with custom config
 PYTHONPATH=src python3 -m replica lint draft.txt --config examples/demo_replica/replica.toml --register sms --plain-text --strict
 ```
 

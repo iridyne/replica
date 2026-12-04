@@ -1,6 +1,6 @@
 ---
 name: replica
-description: Four-layer personal replica and deterministic anti-slop toolkit. Use when building a `.replica/` identity/voice bundle (`quickstart` / `init --bundle`), packing privacy-filtered context for SMS/email/speech/calendar scenes (`pack`), gating drafts with `lint --config --privacy` and `verify-edit`, or learning habits from human edits (`learn`).
+description: Two-step personal replica and zero-LLM outbound gate. Auto-discovers `.replica/` upward from CWD, packs privacy-filtered context for SMS/email/speech/calendar scenes (`pack`), and gates candidate prose inline or via stdin in one atomic call (`check`).
 license: MIT
 compatibility: Python 3.12+ with standard library only; works across Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, and any Agent Skills compatible runtime.
 metadata:
@@ -8,71 +8,55 @@ metadata:
   version: "0.2.0"
 ---
 
-# Replica: 4-Layer Personal Identity & Outbound Gate Workflow
+# Replica: Agent-Native Personal Identity & Outbound Gate Workflow
 
-Replica turns scattered notes and past messages into an inspectable `.replica/` bundle, compiles privacy-filtered scene packets before drafting, and verifies every outbound draft with zero-LLM deterministic checks.
+Run Replica from **any working directory** without `PYTHONPATH` or temporary draft files using `scripts/replica_run.py`.  
+`.replica/` is automatically discovered via `REPLICA_HOME`, walking upward from CWD, or `~/.replica/`.
 
-## One-Line Natural-Language Triggers (No CLI Memorization Needed)
+## One-Line Natural-Language Triggers (2-Step Agent Loop)
 
-When a user writes a short request matching any trigger below, run the mapped workflow automatically:
-
-| User Says (Example) | Execute Automatically |
+| User Says | Execute Automatically |
 |---|---|
-| `"帮我建个人副本"` / `"init replica from <dir>"` | `PYTHONPATH=src python3 -m replica quickstart <dir> --out .replica` (omit `<dir>` to trial with `examples/demo_corpus`) |
-| `"用我的口吻回这条消息 / 微信给 <name>"` | `pack --scene sms --to <name>` -> draft short reply -> `lint --config .replica/replica.toml --register sms --plain-text` |
-| `"用我的口吻写邮件 / 回复 <name> 关于 <topic>"` | `pack --scene email --to <name> --topic <topic>` -> draft upfront ask -> `lint --config .replica/replica.toml --register email --plain-text --strict` + `verify-edit` |
-| `"写个简短发言稿 / 分享提纲，主题 <topic>"` | `pack --scene speech --topic <topic>` -> draft <=28-char spoken clauses -> `lint --config .replica/replica.toml --register speech --plain-text` |
-| `"看下 <file.ics> 的日程冲突并帮我约改期"` | `pack --scene calendar --ics <file.ics>` -> draft using only verified free slots -> `lint --config .replica/replica.toml --plain-text` + `verify-edit` |
-| `"从我的改稿记录 / git 历史里学习写作习惯"` | `PYTHONPATH=src python3 -m replica learn --from-pairs <dir>` (or `--from-ledger` / `--from-git`) and propose reviewed `replica.toml` updates |
-
-*(If the package was installed into the active environment via `pip install -e . --no-deps`, `replica ...` can be called directly in place of `PYTHONPATH=src python3 -m replica ...`.)*
+| `"帮我建个人副本"` / `"init replica from <dir>"` | `python3 scripts/replica_run.py quickstart <dir> --out .replica` (omit `<dir>` to trial `demo_corpus`) |
+| `"用我的口吻回微信/短信给 <name>"` | `pack --scene sms --to <name>` -> draft short reply -> `check --scene sms --strict --json --text "<draft>"` |
+| `"用我的口吻写邮件/回复 <name> 关于 <topic>"` | `pack --scene email --to <name> --topic <topic>` -> draft -> pipe draft to `check --scene email --strict --json --stdin` |
+| `"写发言稿/口播提纲，主题 <topic>"` | `pack --scene speech --topic <topic>` -> draft (`<=28` chars/clause) -> pipe to `check --scene speech --strict --json --stdin` |
+| `"看下 <file.ics> 的日程冲突并约改期"` | `pack --scene calendar --ics <file.ics>` -> draft with verified free slots -> `check --scene general --before-text "<slots>" --json --stdin` |
+| `"从我的改稿对比 / git 历史学习写作习惯"` | `python3 scripts/replica_run.py learn --from-pairs <dir>` (or `--from-git <repo>`) and review candidate `replica.toml` rules |
 
 ---
 
-## Stage 0: Build `.replica/` Bundle (`quickstart` / `init --bundle`)
+## Step 1: Pull Only Current-Scene Context (`pack`)
 
 ```bash
-PYTHONPATH=src python3 -m replica quickstart <corpus_dir> --out .replica --register general
+python3 scripts/replica_run.py pack --scene sms --to "Alex"
+python3 scripts/replica_run.py pack --scene email --to "Alex" --topic "Cache"
+python3 scripts/replica_run.py pack --scene calendar --ics schedule.ics
 ```
 
-This creates:
-- `replica.toml` & `voice-card.md` (measured L1 punctuation baseline + clean MMR exemplars with parent-child overlap removed)
-- `identity.md` (split into `public`, `work`, and `private` visibility tiers)
-- `privacy.toml` (outbound `blocked_terms` and `blocked_patterns`)
-- `memory/projects.md`, `memory/people.md`, `memory/prefs.toml` (facts, recipient relationships, work hours & focus blocks)
+- `pack` automatically locates `.replica/` and strips `<!-- visibility: private -->` sections and `<!-- private:start -->...<!-- private:end -->` blocks.
+- Keep generation clean: put the ask first, drop filler, match recipient register, and preserve numbers/dates/URLs verbatim.
 
-## Stage 1: Pack Scene Context Before Drafting (`replica pack`)
+## Step 2: Atomic Self-Check Before Replying (`check`)
 
-Never dump an entire personal vault or diary directory into a drafting prompt. Pack only the current scene:
+Never create temporary `/tmp/draft.txt` files just to check text. Pipe or pass candidate text directly into `check`:
 
 ```bash
-PYTHONPATH=src python3 -m replica pack .replica --scene email --to "<recipient>" --topic "<topic>"
-PYTHONPATH=src python3 -m replica pack .replica --scene calendar --ics schedule.ics --to "<recipient>"
+printf '%s' "<candidate_draft>" | python3 scripts/replica_run.py check --scene email --strict --json --stdin
 ```
 
-- `pack` automatically strips `<!-- visibility: private -->` sections and `<!-- private:start -->...<!-- private:end -->` blocks.
-- Keep `nofluff` rules active while drafting: drop zero-fact filler, put the concrete ask in line 1, preserve numbers/dates/URLs verbatim, and match recipient intimacy from `memory/people.md`.
-
-## Stage 2: Deterministic Gate Before Sending (`lint` + `verify-edit`)
-
-Always check candidate text before returning a final message or email to the user:
+If rewriting an existing source text, include `--before-text` (or `--before <path>`) in the **same call** to enforce numeric/URL parity (`verify-edit`) simultaneously:
 
 ```bash
-PYTHONPATH=src python3 -m replica lint <draft.txt> --config .replica/replica.toml --plain-text --strict
-PYTHONPATH=src python3 -m replica verify-edit <source_or_before.txt> <draft.txt>
+printf '%s' "<candidate_draft>" | python3 scripts/replica_run.py check --scene email --before-text "<source_facts>" --strict --json --stdin
 ```
 
-- `--config .replica/replica.toml` automatically loads sibling `.replica/privacy.toml` when present (`--privacy` overrides it).
-- Hard `DEFECT` blocks (`privacy-leak`, `unfilled-placeholder`, `chatbot-wrapper`, `plain-markdown-*`) always exit `1` and cannot be suppressed by `disabled_rules`.
-- Scene-specific `SUGGESTION` rules flag `sms-formal-wrapper` (`sms`), `speech-long-breath` (>28 chars in `speech`), `zh-unprompted-negation`, `zh-three-step-pipeline`, and L1 punctuation drift.
+- `check` automatically loads `.replica/replica.toml` and `.replica/privacy.toml` when present and outputs compact JSON (`ok`, `must_fix`, `suggestions`, `fact_gate`).
+- If `ok` is `false`, patch the exact flagged spans once and re-run `check` before showing output to the user.
 
-## Stage 3: Zero-Friction Diff Evolution (`replica learn`)
-
-Instead of requiring manual logging on every turn, extract deleted phrases and punctuation shifts directly from real folders or commits:
+## Step 3 (Optional): Evolve Rules from Real Edits (`learn`) & Benchmark (`eval`)
 
 ```bash
-PYTHONPATH=src python3 -m replica learn --from-pairs <pairs_dir>
-PYTHONPATH=src python3 -m replica learn --from-git <repo_dir> --max-commits 15
+python3 scripts/replica_run.py learn --from-pairs <pairs_dir>
+python3 scripts/replica_run.py eval
 ```
-
-Review the emitted `[linter] extra_banned = [...]` suggestion with the user before writing it to `replica.toml`.

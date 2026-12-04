@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -24,6 +25,30 @@ _PRIVATE_BLOCK_RE = re.compile(
 _VIS_COMMENT_RE = re.compile(r"^\s*<!--\s*visibility\s*:\s*(public|work|private)\s*-->\s*$", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 _HEADING_PRIVATE_TAG_RE = re.compile(r"(?:\[(?:visibility:\s*)?private\]|\(private\))\s*$", re.IGNORECASE)
+
+
+def find_replica_bundle(start_dir: Path | None = None) -> Path:
+    """Auto-discover a .replica/ bundle via REPLICA_HOME, CWD parents, or ~/.replica."""
+    env_home = os.environ.get("REPLICA_HOME", "").strip()
+    if env_home:
+        candidate = Path(env_home).expanduser().resolve()
+        if candidate.is_dir():
+            return candidate
+        raise FileNotFoundError(f"REPLICA_HOME points to a missing directory: {candidate}")
+
+    cwd = (start_dir or Path.cwd()).resolve()
+    for directory in (cwd, *cwd.parents):
+        candidate = directory / ".replica"
+        if candidate.is_dir():
+            return candidate
+
+    home_bundle = Path.home() / ".replica"
+    if home_bundle.is_dir():
+        return home_bundle
+
+    raise FileNotFoundError(
+        "No .replica/ bundle found (checked REPLICA_HOME, CWD parents, ~/.replica). Run `replica quickstart` first."
+    )
 
 
 def strip_private_sections(markdown_text: str, *, allow_private: bool = False) -> tuple[str, int]:

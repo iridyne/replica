@@ -72,9 +72,13 @@ PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
 | **日历冲突与约时 (`calendar`)** | `读 calendar.ics 避开专注时段找空闲时间` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene calendar --ics examples/demo_calendar.ics` |
 | **改稿反哺规则 (`learn`)** | `从我这几周改过的文档抽取出禁用词补丁` | `PYTHONPATH=src python3 -m replica learn --from-pairs examples/demo_pairs` |
 
-检查任何草稿只需一条命令（如果同目录存在 `privacy.toml` 会自动生效）：
+检查任何草稿只需一条命令（如果同目录存在 `privacy.toml` 会自动生效；对 Agent 可直接走 `stdin` 或 `--text`，自动向上发现 `.replica/`，零临时文件）：
 
 ```bash
+# Agent / 终端免写临时文件，一次完成 去AI味 + 隐私门禁 + 数字守恒校验
+printf "明早 10 点有冲突，下午 15:00 后有空。" | PYTHONPATH=src python3 -m replica check --scene sms --strict --json --stdin
+
+# 或者配合 --config 校验磁盘上的草稿文件
 PYTHONPATH=src python3 -m replica lint draft.txt --config examples/demo_replica/replica.toml --register sms --plain-text --strict
 ```
 

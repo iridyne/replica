@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +18,7 @@ from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_ev
 from replica.learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
 from replica.linter import check_privacy, lint_text, load_linter_config, load_privacy_config, mask_protected_spans, verify_edit
 from replica.observer import record_final, record_original, summarize_ledger
-from replica.packer import analyze_calendar, pack_scene, parse_ics, strip_private_sections
+from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
 from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -563,6 +565,127 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(r_cli.returncode, 0, r_cli.stdout + r_cli.stderr)
         payload = json.loads(r_cli.stdout)
         self.assertTrue(payload["ok"])
+
+
+class AgentNativeTests(unittest.TestCase):
+    def test_auto_discovery_stdin_check_and_self_locating_skill_runner(self) -> None:
+        runner = ROOT / "skills" / "replica" / "scripts" / "replica_run.py"
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            bundle = ws / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+            nested = ws / "packages" / "app"
+            nested.mkdir(parents=True)
+
+            # Auto-discovery from nested CWD & REPLICA_HOME override
+            old_env = os.environ.get("REPLICA_HOME")
+            try:
+                os.environ.pop("REPLICA_HOME", None)
+                self.assertEqual(find_replica_bundle(nested).resolve(), bundle.resolve())
+                os.environ["REPLICA_HOME"] = str(bundle)
+                self.assertEqual(find_replica_bundle(Path("/tmp")).resolve(), bundle.resolve())
+            finally:
+                if old_env is not None:
+                    os.environ["REPLICA_HOME"] = old_env
+                else:
+                    os.environ.pop("REPLICA_HOME", None)
+
+            # 1) pack without explicit bundle_dir + without PYTHONPATH via replica_run.py
+            r_pack = subprocess.run(
+                [sys.executable, str(runner), "pack", "--scene", "sms", "--to", "Alex", "--json"],
+                cwd=str(nested),
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(ws)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_pack.returncode, 0, r_pack.stdout + r_pack.stderr)
+            pack_data = json.loads(r_pack.stdout)
+            self.assertEqual(pack_data["scene"], "sms")
+            self.assertTrue(pack_data["matched_recipient"])
+
+            # 2) atomic check via --text catches auto-discovered privacy.toml & sms wrapper
+            r_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(runner),
+                    "check",
+                    "--scene",
+                    "sms",
+                    "--strict",
+                    "--json",
+                    "--text",
+                    "您好，下周把 Project-Helios 发你，顺颂商祺！",
+                ],
+                cwd=str(nested),
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(ws)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_bad.returncode, 1)
+            bad_payload = json.loads(r_bad.stdout)
+            self.assertFalse(bad_payload["ok"])
+            self.assertEqual({f["rule_id"] for f in bad_payload["must_fix"]}, {"privacy-leak"})
+            self.assertIn("sms-formal-wrapper", {f["rule_id"] for f in bad_payload["suggestions"]})
+
+            # 3) atomic check via stdin + --before-text catches dropped metric cleanly
+            r_fact = subprocess.run(
+                [
+                    sys.executable,
+                    str(runner),
+                    "check",
+                    "--scene",
+                    "sms",
+                    "--before-text",
+                    "耗时从 40 分钟降到 6 分钟",
+                    "--strict",
+                    "--json",
+                    "--stdin",
+                ],
+                input="明早 10 点有冲突，下午 15:00 后我有空，耗时明显下降。",
+                cwd=str(nested),
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(ws)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_fact.returncode, 1)
+            fact_payload = json.loads(r_fact.stdout)
+            self.assertFalse(fact_payload["fact_gate"]["ok"])
+            self.assertTrue(fact_payload["fact_gate"]["dropped"])
+
+            # 4) clean inline SMS + preserved fact passes
+            r_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(runner),
+                    "check",
+                    "--scene",
+                    "sms",
+                    "--before-text",
+                    "耗时从 40 分钟降到 6 分钟",
+                    "--strict",
+                    "--json",
+                    "--text",
+                    "Alex，构建耗时从 40 分钟降到 6 分钟，今天可以过一下细节。",
+                ],
+                cwd=str(nested),
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(ws)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+            ok_payload = json.loads(r_ok.stdout)
+            self.assertTrue(ok_payload["ok"])
+
+            # 5) legacy `lint -` also reads stdin cleanly
+            r_lint_stdin = subprocess.run(
+                [sys.executable, str(runner), "lint", "-", "--plain-text", "--strict"],
+                input="昨天在入口补充了必填校验，异常字段直接返回非零状态码。\n",
+                cwd=str(ws),
+                env={"PATH": os.environ.get("PATH", ""), "HOME": str(ws)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_lint_stdin.returncode, 0, r_lint_stdin.stdout + r_lint_stdin.stderr)
 
 
 if __name__ == "__main__":
