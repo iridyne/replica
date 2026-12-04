@@ -87,6 +87,35 @@ class LinterTests(unittest.TestCase):
         self.assertIn("zh-unprompted-negation", rule_ids)
         self.assertIn("zh-buzzword-cluster", rule_ids)
 
+    def test_track_b_catches_pipeline_pre_modifier_topic_shell_and_colon_label(self) -> None:
+        slop = (
+            "收件人：team@example.org\n"
+            "---\n"
+            "核心优势：先在发送前将所有配置校验和断言全部拦截再做交替对照看改一条规则到底省没省掉人反复纠偏的成本。\n"
+            "对于早期创业团队来说，这是一套能够在各种复杂环境下稳定运行的评测的系统的方案，与其说做校验，不如说立规范。"
+        )
+        res = lint_text(slop)
+        rule_ids = {f["rule_id"] for f in res["suggestions"]}
+        self.assertIn("zh-colon-label-opener", rule_ids)
+        self.assertIn("zh-three-step-pipeline", rule_ids)
+        self.assertIn("zh-long-pre-modifier", rule_ids)
+        self.assertIn("zh-topic-shell-opener", rule_ids)
+        self.assertIn("zh-unprompted-negation", rule_ids)
+        # Email metadata key should never fire colon-label warning
+        colon_quotes = [f["quote"] for f in res["suggestions"] if f["rule_id"] == "zh-colon-label-opener"]
+        self.assertEqual(len(colon_quotes), 1)
+        self.assertTrue(colon_quotes[0].startswith("核心优势："))
+
+        clean = (
+            "收件人：team@example.org\n"
+            "主题：工程说明\n"
+            "---\n"
+            "发给模型前先检查规则有没有漏传。改动规则后，用随机交替实验对比前后返工次数。"
+        )
+        clean_res = lint_text(clean, plain_text=True)
+        self.assertEqual(clean_res["defects"], [])
+        self.assertEqual(clean_res["suggestions"], [])
+
     def test_verify_edit_catches_dropped_metric_fabricated_url_and_second_order_slop(self) -> None:
         before = "系统峰值 8000 QPS，成功率 99.5%，文档见 https://example.org/spec。"
         bad_drop = "系统处理性能很高，成功率 99.5%，文档见 https://example.org/spec。"

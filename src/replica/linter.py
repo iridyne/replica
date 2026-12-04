@@ -45,9 +45,23 @@ _OAICITE_RE = re.compile(r"\[oaicite:\d+\]")
 _NOUN_STACK_SLOGAN_RE = re.compile(
     r"(?:包括|通过|基于)[^，。\n]{4,28}(?:校验|白名单|检查|机制)(?:阻断|保证|确保|保障|提升|打通)"
 )
-_ANTITHESIS_RE = re.compile(r"(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是")
+_ANTITHESIS_RE = re.compile(
+    r"(?:(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是"
+    r"|与其说[^，。；\n]{1,20}[，,]\s*不如说"
+    r"|看似[^，。；\n]{1,20}[，,]\s*实则"
+    r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
+)
 _THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋庸置疑|众所周知|先坦诚说明)[，,：:]")
 _MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
+_THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,}(?:看|让|确保|从而)")
+_LONG_PRE_MODIFIER_RE = re.compile(
+    r"(?:[^，。；！？\n]{16,}的[\u4e00-\u9fff]{2,6}|[^，。；！？\n]{2,}的[^，。；！？\n]{2,}的[\u4e00-\u9fff]{2,})"
+)
+_TOPIC_SHELL_RE = re.compile(
+    r"(?:^|(?<=[。！？]))\s*(?:对于[^，。\n]{2,14}(?:来说|而言)|就[^，。\n]{2,12}而言|在[^，。\n]{2,12}方面)[，,]"
+)
+_COLON_LABEL_RE = re.compile(r"^([\u4e00-\u9fff]{2,6})：")
+_ALLOWED_METADATA_LABELS = frozenset({"收件人", "主题", "发件人", "抄送", "手机", "电话", "邮箱", "微信", "地址"})
 
 # Fact-gate token extractors (numeric+unit, percentages, URLs, inline code)
 _NUMERIC_TOKEN_RE = re.compile(
@@ -147,6 +161,28 @@ def lint_text(
             suggestions.append(
                 _finding("suggestion", "zh-moralizing-closer", lineno, raw_line, "Remove essay/poster moralizing closer.")
             )
+        m_colon = _COLON_LABEL_RE.match(stripped_m)
+        if m_colon and m_colon.group(1) not in _ALLOWED_METADATA_LABELS:
+            suggestions.append(
+                _finding("suggestion", "zh-colon-label-opener", lineno, raw_line, "Avoid '短标签：正文' list/poster style; weave the label into a complete sentence.")
+            )
+        for seg in re.split(r"[。！？\n]+", m_line):
+            seg_s = seg.strip()
+            if not seg_s:
+                continue
+            seg_nws = len(re.sub(r"\s+", "", seg_s))
+            if seg_nws >= 40 and _THREE_STEP_PIPELINE_RE.search(seg_s):
+                suggestions.append(
+                    _finding("suggestion", "zh-three-step-pipeline", lineno, seg_s, "Break single-sentence '先…再…看/让…' 3-step pipeline into short causal sentences.")
+                )
+            if _LONG_PRE_MODIFIER_RE.search(seg_s):
+                suggestions.append(
+                    _finding("suggestion", "zh-long-pre-modifier", lineno, seg_s, "Split >15-char pre-nominal modifier or nested '的…的…' chain into short clauses.")
+                )
+            if _TOPIC_SHELL_RE.search(seg_s):
+                suggestions.append(
+                    _finding("suggestion", "zh-topic-shell-opener", lineno, seg_s, "Drop translationese topic shell ('对于…来说/而言', '在…方面') and state the subject directly.")
+                )
 
     # Paragraph-level buzzword co-occurrence (>=3 hits outside quoted specimens)
     offset = 0
