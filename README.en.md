@@ -117,6 +117,7 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 
 | Document | Scope |
 |---|---|
+| [`docs/product-thesis.md`](docs/product-thesis.md) | **Product Thesis & Dual-Pillar Keynote**: De-AI / Anti-Slop (subtractive gate) × Personal Fidelity & Distillation (additive kernel) |
 | [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`46` SHA-256 pinned fixtures) |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4-layer personal replica spec unifying OSS persona tools, `SOUL.md`, and deterministic gating |
 | [`ROADMAP.md`](ROADMAP.md) | Target scope, core innovations, and M0–M4 milestones |

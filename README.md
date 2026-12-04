@@ -133,6 +133,7 @@ flowchart TD
 
 | 文档 | 内容说明 |
 |---|---|
+| [`docs/product-thesis.md`](docs/product-thesis.md) | **产品总纲与双支柱定位**：去 AI 化（De-AI / Anti-Slop）× 个人拟真与蒸馏（Personal Fidelity & Distillation） |
 | [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前真实中文开源语料与多场景写入基准（`46` 份 SHA-256 锁定样本与 `replica eval`） |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4 层可执行个人副本架构规格与市场主流方案对抗对照 |
 | [`ROADMAP.md`](ROADMAP.md) | 项目定位、五项原创机制及 M0–M4 演进里程碑 |
