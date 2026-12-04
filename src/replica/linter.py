@@ -35,6 +35,7 @@ DEFAULT_L1_LIMITS = REGISTER_L1_LIMITS["general"]
 _FENCED_CODE_RE = re.compile(r"(?m)^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$")
 _INLINE_CODE_RE = re.compile(r"(?<!`)(`+)([^`\n]+?)\1(?!`)")
 _URL_RE = re.compile(r"https?://[^\s<>\"'()（）\[\]【】，。；！？、：”’」』]+")
+_HTML_TAG_RE = re.compile(r"<[A-Za-z/!][^>\n]*>")
 _QUOTED_SPECIMEN_RE = re.compile(r"(?:“[^”\n]{1,60}”|「[^」\n]{1,60}」|『[^』\n]{1,60}』|\"[^\"\n]{1,60}\")")
 
 # Track A deterministic defect regexes
@@ -53,20 +54,20 @@ _ANTITHESIS_RE = re.compile(
     r"(?:(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是"
     r"|与其说[^，。；\n]{1,20}[，,]\s*不如说"
     r"|看似[^，。；\n]{1,20}[，,]\s*实则"
-    r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
+    r"|表面上[^，。；\n]{1,20}[，,]\s*(?:实则|实际上))"
 )
 _THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋庸置疑|众所周知|先坦诚说明)[，,：:]")
 _MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
 _THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,}(?:看|让|确保|从而)")
 _LONG_PRE_MODIFIER_RE = re.compile(
-    r"(?:(?:一个|一种|一套|一项)(?:能够|可以|用于|用来|面向)[^，。；！？\n]{10,}的[\u4e00-\u9fff]{2,6}"
-    r"|[\u4e00-\u9fff]{2,6}的[\u4e00-\u9fff]{2,6}的[\u4e00-\u9fff]{2,6}"
-    r"|(?:(?![了过着])[\u4e00-\u9fff]){18,}的[\u4e00-\u9fff]{2,6})"
+    r"(?:(?:一个|一种|一套|一项)(?:能够|可以|用于|用来|面向|基于|具备|围绕)[^，。；！？\n()（）]{10,}的[\u4e00-\u9fff]{2,6}"
+    r"|(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的[\u4e00-\u9fff]{2,6}"
+    r"|(?:通过|基于|围绕|针对|面向|实现|用于)(?:(?![了过着])[\u4e00-\u9fff]){14,}的[\u4e00-\u9fff]{2,6})"
 )
 _TOPIC_SHELL_RE = re.compile(
     r"(?:^|(?<=[。！？]))\s*(?:对于[^，。\n]{2,14}(?:来说|而言)|就[^，。\n]{2,12}而言|在[^，。\n]{2,12}方面)[，,]"
 )
-_COLON_LABEL_RE = re.compile(r"^([\u4e00-\u9fff]{2,6})：")
+_COLON_LABEL_RE = re.compile(r"^([\u4e00-\u9fff]{2,6})：\s*\S+")
 _ALLOWED_METADATA_LABELS = frozenset({"收件人", "主题", "发件人", "抄送", "手机", "电话", "邮箱", "微信", "地址"})
 _SMS_FORMAL_WRAPPER_RE = re.compile(r"(?:您好[，,：:]|敬请|特此通知|顺颂商祺|此致敬礼|如蒙回复|盼复)")
 
@@ -81,10 +82,11 @@ def _blank_keep_newlines(match: re.Match[str]) -> str:
 
 
 def mask_protected_spans(text: str, *, mask_quotes: bool = True) -> str:
-    """Replace code, URLs, and optional quoted spans with spaces while preserving line numbers."""
+    """Replace code, URLs, HTML tags, and optional quoted spans with spaces while preserving line numbers."""
     masked = _FENCED_CODE_RE.sub(_blank_keep_newlines, text)
     masked = _INLINE_CODE_RE.sub(_blank_keep_newlines, masked)
     masked = _URL_RE.sub(_blank_keep_newlines, masked)
+    masked = _HTML_TAG_RE.sub(_blank_keep_newlines, masked)
     if mask_quotes:
         masked = _QUOTED_SPECIMEN_RE.sub(_blank_keep_newlines, masked)
     return masked

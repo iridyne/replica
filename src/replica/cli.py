@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .compiler import compile_voice_kit
+from .evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
 from .learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
 from .linter import REGISTER_L1_LIMITS, lint_text, load_linter_config, load_privacy_config, verify_edit
 from .observer import VALID_BUCKETS, record_final, record_original, summarize_ledger
@@ -21,6 +22,16 @@ def _resolve_examples_dir() -> Path:
         if candidate.is_dir():
             return candidate
     raise FileNotFoundError("Could not locate 'examples/' fixture directory.")
+
+
+def _resolve_benchmarks_manifest() -> Path:
+    for candidate in (
+        Path.cwd() / "benchmarks" / "manifest.toml",
+        Path(__file__).resolve().parents[2] / "benchmarks" / "manifest.toml",
+    ):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("Could not locate 'benchmarks/manifest.toml'.")
 
 
 def _run_demo() -> int:
@@ -191,6 +202,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_learn.add_argument("--max-commits", type=int, default=10, help="Recent commits to scan for --from-git.")
     p_learn.add_argument("--json", action="store_true", dest="as_json")
 
+    p_eval = sub.add_parser("eval", help="Evaluate FP rate, slop recall, and fact parity against benchmarks/ or a local corpus.")
+    p_eval.add_argument("manifest", nargs="?", type=Path, default=None, help="Path to benchmark manifest.toml or directory.")
+    p_eval.add_argument("--corpus", type=Path, default=None, help="Evaluate false-positive rate over any local .md/.txt directory.")
+    p_eval.add_argument("--register", choices=tuple(REGISTER_L1_LIMITS.keys()), default="general")
+    p_eval.add_argument("--config", type=Path, default=None, help="Optional replica.toml for --corpus evaluation.")
+    p_eval.add_argument("--plain-text", action="store_true", help="Enable plain-text Markdown check during --corpus evaluation.")
+    p_eval.add_argument("--max-fp-rate", type=float, default=0.05)
+    p_eval.add_argument("--min-recall", type=float, default=0.90)
+    p_eval.add_argument("--json", action="store_true", dest="as_json")
+
     sub.add_parser("demo", help="Run a zero-side-effect end-to-end showcase over examples/ fixtures.")
 
     p_ver = sub.add_parser("verify-edit", help="Check factual parity and second-order slop regressions.")
@@ -305,6 +326,28 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(format_learn_report(analysis))
         return 0
+
+    if args.command == "eval":
+        if args.corpus is not None:
+            res = evaluate_corpus_dir(
+                args.corpus,
+                register=args.register,
+                config_path=args.config,
+                plain_text=args.plain_text,
+                max_fp_rate=args.max_fp_rate,
+            )
+        else:
+            manifest_path = args.manifest or _resolve_benchmarks_manifest()
+            res = evaluate_benchmark(
+                manifest_path,
+                max_fp_rate=args.max_fp_rate,
+                min_recall=args.min_recall,
+            )
+        if args.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(format_eval_report(res))
+        return 0 if res["ok"] else 1
 
     if args.command == "profile":
         texts = parse_corpus_file(args.path)

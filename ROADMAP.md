@@ -68,11 +68,11 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 - 已落地 Layer-4 零摩擦改稿学习器 `replica learn`（[`src/replica/learner.py`](src/replica/learner.py)）：直接扫描成对 `draft/final` 目录、本地 `git log` 变更或 `observe` JSONL 台账，提取高频删改词与停顿节奏偏移，输出待人审的 `replica.toml` 补丁。
 - 已更新一句话触发式 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成四场景演示套件（`examples/demo_replica/`、`examples/demo_calendar.ics`、`examples/demo_pairs/`），后续进入 M2–M4 多作者盲测与误报率统计基准建设。
 
-### M2：跨语域校准基准与误报治理
+### M2：跨语域校准基准与误报治理（真实语料评测闭环已落地）
 
-- 内置 `replica eval` 基准测试子命令，扩充跨作者、跨题材的真实人类长短文正样本与典型模型失真负样本。
-- 确立误报底线：新增中文规则如果在人类正样本集上误报率超过 `5%`，直接拒绝合入默认配置。
-- 升级 `observer`，增加高频改动模式自动聚类与报告，辅助用户定期把口头修改习惯反向沉淀进 `voice-card`。
+- 已上线 `replica eval` 基准测试模块与 CLI（[`src/replica/evaluator.py`](src/replica/evaluator.py)、[`benchmarks/README.md`](benchmarks/README.md)）：汇总 `9` 篇 2022 年前开源中文文档（MIT / Apache-2.0，固定 commit SHA 与 SHA-256）、`15` 篇分场景样本、`16` 条负样本及 `6` 组 `verify-edit` 对照；实测捕获并修正 `zh-long-pre-modifier` 与 `zh-unprompted-negation` 真实误报，将结构性误报率由 `20.8%` 压至 `0.0%`（召回率 `100.0%`）。
+- 确立并写死误报门禁：新增中文规则如果在人类正样本集上误报率超过 `5%`（`--max-fp-rate 0.05`），直接拒绝合入默认配置；同时支持 `--corpus <dir>` 在本地直接用真实写作历史复核误报率。
+- 仍留待后续完善：持续扩充多位不同人类作者的无 AI 辅助长短文，并将 `learn` 提取的高频改动习惯进一步自动化闭环进个人 `voice-card` 迭代。
 
 ### M3：盲测评估协议与事实守恒验证
 

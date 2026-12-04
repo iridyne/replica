@@ -1,0 +1,1 @@
+解析阶段先运行 `check_schema()` 拦截空字段，召回率保持 99.5%，完整复现代码在 https://example.org/test-runner 。

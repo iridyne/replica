@@ -1,0 +1,469 @@
+# Replica Real-Prose & Multi-Register Benchmark Manifest (v0.2.0)
+
+[meta]
+name = "replica-zh-bilingual-v1"
+version = "0.2.0"
+pre_llm_cutoff = "2021-12-31"
+
+[[human_clean]]
+id = "H01"
+path = "human_clean/H01_vuejs_guide.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "vuejs/cn.vuejs.org"
+source_path = "src/v2/guide/index.md"
+commit_sha = "108751513a5c9fea694dc1d84b1fb79cd8bf4a9e"
+commit_date = "2021-06-06"
+license = "MIT"
+url = "https://github.com/vuejs/cn.vuejs.org/blob/108751513a5c9fea694dc1d84b1fb79cd8bf4a9e/src/v2/guide/index.md"
+ai_assisted = "no"
+sha256 = "b3090cfb63b3482ea1024a174d3af9fb03b1367b42172f93708f6e502083b9f7"
+
+[[human_clean]]
+id = "H02"
+path = "human_clean/H02_antdesign_intro.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "ant-design/ant-design"
+source_path = "docs/react/introduce.zh-CN.md"
+commit_sha = "857cbe1b23c71f217c9bcdf6dfde8ac9b9fb0111"
+commit_date = "2020-12-14"
+license = "MIT"
+url = "https://github.com/ant-design/ant-design/blob/857cbe1b23c71f217c9bcdf6dfde8ac9b9fb0111/docs/react/introduce.zh-CN.md"
+ai_assisted = "no"
+sha256 = "a968c0c20c83af64c9e541064955d071c1e41ddc4dbe63bc6dce74888e2aa330"
+
+[[human_clean]]
+id = "H03"
+path = "human_clean/H03_pingcap_tidb.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "pingcap/docs-cn"
+source_path = "overview.md"
+commit_sha = "c5dde3307d4caa1f183cee8991975b6ba5a93625"
+commit_date = "2021-12-15"
+license = "Apache-2.0"
+url = "https://github.com/pingcap/docs-cn/blob/c5dde3307d4caa1f183cee8991975b6ba5a93625/overview.md"
+ai_assisted = "no"
+sha256 = "cbe2673ccc97b4b27e144c5be21e9b06e4c502eb3a68b5cac6ade8a28a87e025"
+
+[[human_clean]]
+id = "H04"
+path = "human_clean/H04_oceanbase_readme.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "oceanbase/oceanbase"
+source_path = "README-CN.md"
+commit_sha = "b5f5f6a80e380e2689056d3b2343ccd8fa01915e"
+commit_date = "2021-11-19"
+license = "Apache-2.0"
+url = "https://github.com/oceanbase/oceanbase/blob/b5f5f6a80e380e2689056d3b2343ccd8fa01915e/README-CN.md"
+ai_assisted = "no"
+sha256 = "e1b61156de5782bf768a22f9f356b1311a0eec6673d5448dd7608ca14eb458a3"
+
+[[human_clean]]
+id = "H05"
+path = "human_clean/H05_frp_readme.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "fatedier/frp"
+source_path = "README_zh.md"
+commit_sha = "0fb6aeef583c59e2d97fa0cf8e02e39868a0fae7"
+commit_date = "2021-12-17"
+license = "Apache-2.0"
+url = "https://github.com/fatedier/frp/blob/0fb6aeef583c59e2d97fa0cf8e02e39868a0fae7/README_zh.md"
+ai_assisted = "no"
+sha256 = "8a8889ce1dfeb53eabe2dddc4706eccd56d536979d67f0e42222a37c3852a3ea"
+
+[[human_clean]]
+id = "H06"
+path = "human_clean/H06_javaguide_readme.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "Snailclimb/JavaGuide"
+source_path = "README.md"
+commit_sha = "70253498e313313b13232787ec4b3bd654f27b11"
+commit_date = "2021-12-31"
+license = "Apache-2.0"
+url = "https://github.com/Snailclimb/JavaGuide/blob/70253498e313313b13232787ec4b3bd654f27b11/README.md"
+ai_assisted = "no"
+sha256 = "c724e2e0ee2a0ae070ab8ed6e19b89fc1cad6d252ff004ed9a4861e0189bcd4a"
+
+[[human_clean]]
+id = "H07"
+path = "human_clean/H07_arthas_readme.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "alibaba/arthas"
+source_path = "README_CN.md"
+commit_sha = "eae5d0a470a5ae91eb73b1a3aff5e3082714826e"
+commit_date = "2021-12-21"
+license = "Apache-2.0"
+url = "https://github.com/alibaba/arthas/blob/eae5d0a470a5ae91eb73b1a3aff5e3082714826e/README_CN.md"
+ai_assisted = "no"
+sha256 = "0721950fc321f707e18693cb3bb24d126d03d354b0af7121bebb1397a2f17fb5"
+
+[[human_clean]]
+id = "H08"
+path = "human_clean/H08_rustbook_install.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "rust-lang-cn/book-cn"
+source_path = "src/ch01-01-installation.md"
+commit_sha = "fdd65ac3ea0acc89aa8877cd6c173d2f7c8f73b4"
+commit_date = "2021-11-23"
+license = "Apache-2.0"
+url = "https://github.com/rust-lang-cn/book-cn/blob/fdd65ac3ea0acc89aa8877cd6c173d2f7c8f73b4/src/ch01-01-installation.md"
+ai_assisted = "no"
+sha256 = "4a3103162f60423e4397ab9bb1cf220ae220cc6e5503d5f9c549b93b40fc740a"
+
+[[human_clean]]
+id = "H09"
+path = "human_clean/H09_hexo_docs.txt"
+register = "general"
+plain_text = false
+source_type = "pre_llm_open"
+repo = "hexojs/site"
+source_path = "source/zh-cn/docs/index.md"
+commit_sha = "ac6fc26624c8eadcf66aa444bc01a0dded8b74a9"
+commit_date = "2021-12-27"
+license = "MIT"
+url = "https://github.com/hexojs/site/blob/ac6fc26624c8eadcf66aa444bc01a0dded8b74a9/source/zh-cn/docs/index.md"
+ai_assisted = "no"
+sha256 = "92ba339e16873eb0f0dcb5320bf99fa1878b3fbd07204a98646c161ac687c5ec"
+
+[[human_clean]]
+id = "H10"
+path = "human_clean/H10_email_upfront_metrics.txt"
+register = "email"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "4ad3dc6b48d209c13b473ef2a7dab7d44d67504152e04689469b5170c0fbaca8"
+
+[[human_clean]]
+id = "H11"
+path = "human_clean/H11_email_headers_and_quote.txt"
+register = "email"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "1307d50eb024687d3de9de827fa8588ef7bff8a6313e408ae92c7697b79ef315"
+
+[[human_clean]]
+id = "H12"
+path = "human_clean/H12_email_url_adjacent_punct.txt"
+register = "email"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "19b94d50a5ad4f77b7c9b600fff366fdd62bb9b5236df4e6cf44e58709291b2e"
+
+[[human_clean]]
+id = "H13"
+path = "human_clean/H13_email_bare_section_label.txt"
+register = "email"
+plain_text = false
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "5f006cc42195ce901edbc91a28a64049b345e315e56374843cf98b300c0ef537"
+
+[[human_clean]]
+id = "H14"
+path = "human_clean/H14_email_short_remote_reply.txt"
+register = "email"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "4c23ab736cf0f83fa5710bf4273ee79c68ee8b9f9f40c5c496f3c5c137cb8cd5"
+
+[[human_clean]]
+id = "H15"
+path = "human_clean/H15_sms_reschedule.txt"
+register = "sms"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "f65d68883952247ab24129897aac732222db5b771d39f3c7afe3b2d583a46479"
+
+[[human_clean]]
+id = "H16"
+path = "human_clean/H16_sms_peer_checkin.txt"
+register = "sms"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "e94f08d84752d813b0700b720d4f8892fa3f6e04b09672ecfbe28bc9e8ee9af4"
+
+[[human_clean]]
+id = "H17"
+path = "human_clean/H17_sms_decline_polite.txt"
+register = "sms"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "380112af6ae964fc69153d6a235ee1c4db7b0c242fb34f1eb74df6d76eae1e4a"
+
+[[human_clean]]
+id = "H18"
+path = "human_clean/H18_sms_bug_repro.txt"
+register = "sms"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "c8c305b0722545e55c88277640e7c97a211813a20900063db9fc273db16e97d6"
+
+[[human_clean]]
+id = "H19"
+path = "human_clean/H19_speech_demo_intro.txt"
+register = "speech"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "4139270cae057a36b26082f982d4484a0775de5d2d54a2271f31b1995234108a"
+
+[[human_clean]]
+id = "H20"
+path = "human_clean/H20_speech_incident_retro.txt"
+register = "speech"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "f105d8509a31fe07fadee3fdcca36ca01c8c70b3d0ece716845bd3ad7540755a"
+
+[[human_clean]]
+id = "H21"
+path = "human_clean/H21_speech_project_pitch.txt"
+register = "speech"
+plain_text = true
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "6d853b306c5350c2aa02adb1969ba6eb5b99419925e8169528ce6c8c7caa2048"
+
+[[human_clean]]
+id = "H22"
+path = "human_clean/H22_notes_debug_log.txt"
+register = "notes"
+plain_text = false
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "8d5554399df76784fab544d024ea125ff8e6dc44ddbf60914841d4cae32dc63c"
+
+[[human_clean]]
+id = "H23"
+path = "human_clean/H23_notes_html_image.txt"
+register = "notes"
+plain_text = false
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "535ef2176ae5941a2e7bb8f7692a14ecfaf50aba6d53e3736e48d92fbf46d521"
+
+[[human_clean]]
+id = "H24"
+path = "human_clean/H24_notes_arch_tradeoff.txt"
+register = "notes"
+plain_text = false
+source_type = "curated_register"
+license = "MIT"
+ai_assisted = "no"
+sha256 = "dee519c69683e8c56b5ffb340c9185aa23a1e09d444feb587d2b72f72d100e27"
+
+[[ai_slop]]
+id = "S01"
+path = "ai_slop/S01_unfilled_placeholder.txt"
+register = "general"
+plain_text = false
+expected_rule = "unfilled-placeholder"
+sha256 = "89bd132a53a9511e263bda94ec458ab8da07c51f7b1967a423e0a5b5f76e81b7"
+
+[[ai_slop]]
+id = "S02"
+path = "ai_slop/S02_chatbot_citation.txt"
+register = "general"
+plain_text = false
+expected_rule = "chatbot-citation-leak"
+sha256 = "6d3d6e67ca5f22f7f33cceed04d2a8f394b4115ec73b7305b63e1a8fe130dd3f"
+
+[[ai_slop]]
+id = "S03"
+path = "ai_slop/S03_chatbot_wrapper.txt"
+register = "email"
+plain_text = true
+expected_rule = "chatbot-wrapper"
+sha256 = "a9fb0967e379a1dc20b019ee3bb0e1e40b0721b765a2bbe7ad2b41857148c8df"
+
+[[ai_slop]]
+id = "S04"
+path = "ai_slop/S04_plain_markdown_bold.txt"
+register = "email"
+plain_text = true
+expected_rule = "plain-markdown-bold"
+sha256 = "9767c7d4bc262d084cc6989780ff339d340814da9191d9445809a19240595487"
+
+[[ai_slop]]
+id = "S05"
+path = "ai_slop/S05_privacy_leak.txt"
+register = "email"
+plain_text = true
+expected_rule = "privacy-leak"
+sha256 = "5e0e721e6a7eea85001aaafc9caf3ca67edb12179fde98af01c76cac551e0eba"
+privacy_terms = ["InternalCodename"]
+privacy_patterns = ["SECRET-\\d+"]
+
+[[ai_slop]]
+id = "S06"
+path = "ai_slop/S06_noun_stack_slogan.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-noun-stack-slogan"
+sha256 = "727ae35cc589240f30fb8da60a59a5d49c2fd1665723b7989a10e558df465bef"
+
+[[ai_slop]]
+id = "S07"
+path = "ai_slop/S07_buzzword_cluster.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-buzzword-cluster"
+sha256 = "bf44dd0f35972a39710443e3ae95d148859a85a81898349323008e9b006613b7"
+
+[[ai_slop]]
+id = "S08"
+path = "ai_slop/S08_unprompted_negation.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-unprompted-negation"
+sha256 = "9d55b2f60d006a1e2395a5586ac9342f8b07b339a14f0f117369e76a4b434ae9"
+
+[[ai_slop]]
+id = "S09"
+path = "ai_slop/S09_throat_clearing.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-throat-clearing"
+sha256 = "a6238da046ee4906c87b583a3f11b7fac129a4887b9358dd4ea429b4c9c21b54"
+
+[[ai_slop]]
+id = "S10"
+path = "ai_slop/S10_moralizing_closer.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-moralizing-closer"
+sha256 = "96683ef7a7b55571d69f6b13ece4f61763f9154f97d297592bda9aa2107cec3e"
+
+[[ai_slop]]
+id = "S11"
+path = "ai_slop/S11_three_step_pipeline.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-three-step-pipeline"
+sha256 = "84493045f26e6928a314e9de162161c096ab0f41e0bbf64f15b45470342e0dd8"
+
+[[ai_slop]]
+id = "S12"
+path = "ai_slop/S12_long_pre_modifier.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-long-pre-modifier"
+sha256 = "f8fd61cdd718e7a1c4732813457e296d97ef9a49388c9a0c5348972ae4f6ea32"
+
+[[ai_slop]]
+id = "S13"
+path = "ai_slop/S13_topic_shell_opener.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-topic-shell-opener"
+sha256 = "a1d07cec804a3f523a31d859d4161522342298b13aeb77d8fc438e05353258a6"
+
+[[ai_slop]]
+id = "S14"
+path = "ai_slop/S14_colon_label_opener.txt"
+register = "general"
+plain_text = false
+expected_rule = "zh-colon-label-opener"
+sha256 = "3a948d16648128183f2bbce7c3ccbba5f52e38649d9fec17912746c4cff68609"
+
+[[ai_slop]]
+id = "S15"
+path = "ai_slop/S15_sms_formal_wrapper.txt"
+register = "sms"
+plain_text = true
+expected_rule = "sms-formal-wrapper"
+sha256 = "ea1bae669343b6221e6eb1482eac3f11ee35ea3ef604e3035651d0dd10c3a94a"
+
+[[ai_slop]]
+id = "S16"
+path = "ai_slop/S16_speech_long_breath.txt"
+register = "speech"
+plain_text = true
+expected_rule = "speech-long-breath"
+sha256 = "148aca88b3bc2b905c9784b6471755cf0d0d31a3e05ec3cf9f8453b667397bfe"
+
+[[edit_pairs]]
+id = "E01"
+before = "edit_pairs/E01_valid_keep.before.txt"
+after = "edit_pairs/E01_valid_keep.after.txt"
+expected_ok = true
+before_sha256 = "243042a83ab6ddef091079c16c9293f6d13a043f13137ca57ebd2e50b94ac761"
+after_sha256 = "eeb4101d6825dd2f4d6ff4755844542d8af40f9efefa68a13859b855cc4f171b"
+
+[[edit_pairs]]
+id = "E02"
+before = "edit_pairs/E02_valid_code_url.before.txt"
+after = "edit_pairs/E02_valid_code_url.after.txt"
+expected_ok = true
+before_sha256 = "0055c22e5927858ea1c6daf892b0c28d690982c3367b6b27bfb2c99086149d16"
+after_sha256 = "a91de8c58accd20172d3cbc80c0e895a193b352a85bd7b3bc76612027190aaa1"
+
+[[edit_pairs]]
+id = "E03"
+before = "edit_pairs/E03_valid_rephrase.before.txt"
+after = "edit_pairs/E03_valid_rephrase.after.txt"
+expected_ok = true
+before_sha256 = "bb8d6f618bed0d15ff76a154cdc579a2ce33635a2b98441a70d6848a68c5ade0"
+after_sha256 = "fc8d8681c35c3ac4d2995e5f227b1dd97ab3ab872fc3140b0edac348cbaafc2f"
+
+[[edit_pairs]]
+id = "E04"
+before = "edit_pairs/E04_invalid_drop_metric.before.txt"
+after = "edit_pairs/E04_invalid_drop_metric.after.txt"
+expected_ok = false
+before_sha256 = "cfe3450e55d9b0e241e7562cd895f6d4a9f2d5ff7c4467a43335ab2d8948a375"
+after_sha256 = "0579d8720aab93db618486a61a5ca3008282bcd2d3e62af6af4fbf4868d77ce1"
+
+[[edit_pairs]]
+id = "E05"
+before = "edit_pairs/E05_invalid_fab_url.before.txt"
+after = "edit_pairs/E05_invalid_fab_url.after.txt"
+expected_ok = false
+before_sha256 = "a4e834605db18e2371390bf9b056cee76de3c9cdaa88c2bd7e9873a2d7d1fbba"
+after_sha256 = "5901b46adc5ec6665f94ffea64f02dcbc02bd3bf32283c3d8c02b149c540b051"
+
+[[edit_pairs]]
+id = "E06"
+before = "edit_pairs/E06_invalid_antithesis.before.txt"
+after = "edit_pairs/E06_invalid_antithesis.after.txt"
+expected_ok = false
+before_sha256 = "6b1c477695861975c319cd96ee78e2b5d7b03319776320c7c9a93ec470645ce9"
+after_sha256 = "6215e930d7a1eaba7dbab565001cec8dc07ff17696b323d610d99cf739213f2f"

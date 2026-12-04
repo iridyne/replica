@@ -1,0 +1,1 @@
+系统吞吐达到 8000 QPS，故障恢复率 99.5%，说明文档见 https://example.org/spec 。

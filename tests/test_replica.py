@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from replica.compiler import classify_register, compile_voice_kit, load_corpus_documents, select_exemplars
+from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
 from replica.learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
 from replica.linter import check_privacy, lint_text, load_linter_config, load_privacy_config, mask_protected_spans, verify_edit
 from replica.observer import record_final, record_original, summarize_ledger
@@ -502,6 +503,66 @@ class V020ReplicaCoreTests(unittest.TestCase):
             subprocess.run(["git", "commit", "-am", "human polish"], cwd=repo, check=True, capture_output=True)
             g_pairs = load_pairs_from_git(repo, max_commits=5)
             self.assertEqual(len(g_pairs), 1)
+
+
+class EvaluatorTests(unittest.TestCase):
+    def test_builtin_real_prose_benchmark_passes_and_detects_checksum_tamper(self) -> None:
+        manifest = ROOT / "benchmarks" / "manifest.toml"
+        res = evaluate_benchmark(manifest)
+        self.assertTrue(res["ok"], format_eval_report(res))
+        self.assertEqual(res["checksum_mismatches"], [])
+        self.assertLessEqual(res["human_clean"]["structural_fp_rate"], 0.05)
+        self.assertEqual(res["ai_slop"]["recall"], 1.0)
+        self.assertEqual(res["edit_pairs"]["accuracy"], 1.0)
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            clean_file = tmp / "sample.txt"
+            clean_file.write_text("正常测试文件。\n", encoding="utf-8")
+            fake_manifest = tmp / "manifest.toml"
+            fake_manifest.write_text(
+                '[meta]\nname = "tamper-test"\n\n[[human_clean]]\nid = "T1"\npath = "sample.txt"\nregister = "general"\nplain_text = false\nsha256 = "'
+                + ("0" * 64)
+                + '"\n',
+                encoding="utf-8",
+            )
+            bad = evaluate_benchmark(fake_manifest)
+            self.assertFalse(bad["ok"])
+            self.assertEqual(len(bad["checksum_mismatches"]), 1)
+            self.assertEqual(bad["checksum_mismatches"][0]["reason"], "sha256_mismatch")
+
+    def test_evaluate_corpus_dir_strips_headers_and_regressions_hold(self) -> None:
+        # Regressions uncovered by pre-2022 human prose: HTML tag, bare colon label, factual 表面...实际, natural possessive 的
+        tricky_clean = (
+            "原文：\n\n"
+            '<img src="assets/a.png" alt="这是一个基于复杂规则并不断全面赋能的说明" />\n\n'
+            "哪怕表面运行返回 0 状态码，实际字段早就被跳过了。别人看到你的命名就知道你的变量用途。\n"
+        )
+        res = lint_text(tricky_clean, register="general")
+        structural = list(res["defects"]) + [s for s in res["suggestions"] if s["rule_id"] != "l1-punctuation-drift"]
+        self.assertEqual(structural, [])
+
+        with tempfile.TemporaryDirectory() as td:
+            corpus = Path(td)
+            (corpus / "01_email.md").write_text(
+                "收件人：team@example.org\n主题：测试回归\n---\n昨天我们补充了入口参数校验，冷启动耗时从 40 分钟降到 6 分钟。\n",
+                encoding="utf-8",
+            )
+            c_res = evaluate_corpus_dir(corpus, register="email", plain_text=True)
+            self.assertTrue(c_res["ok"])
+            self.assertEqual(c_res["structural_fp_rate"], 0.0)
+
+        env = {"PYTHONPATH": str(ROOT / "src")}
+        r_cli = subprocess.run(
+            [sys.executable, "-m", "replica", "eval", "--json"],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_cli.returncode, 0, r_cli.stdout + r_cli.stderr)
+        payload = json.loads(r_cli.stdout)
+        self.assertTrue(payload["ok"])
 
 
 if __name__ == "__main__":

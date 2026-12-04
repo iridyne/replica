@@ -78,6 +78,16 @@ PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
 PYTHONPATH=src python3 -m replica lint draft.txt --config examples/demo_replica/replica.toml --register sms --plain-text --strict
 ```
 
+运行真实语料误报与召回基准测试（已固化 `9` 篇 2022 年前开源中文工程原文 + `15` 篇分场景基线，结构性误报率 `0.0%`、负样本召回率 `100.0%`）：
+
+```bash
+# 运行完整基准套件（自动校验所有文件 SHA-256）
+PYTHONPATH=src python3 -m replica eval
+
+# 用你自己的个人写作目录实测误报率
+PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --config .replica/replica.toml --plain-text
+```
+
 ---
 
 ## 为什么做成四层可执行的 `.replica/` 架构
@@ -123,6 +133,7 @@ flowchart TD
 
 | 文档 | 内容说明 |
 |---|---|
+| [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前真实中文开源语料与多场景写入基准（`46` 份 SHA-256 锁定样本与 `replica eval`） |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4 层可执行个人副本架构规格与市场主流方案对抗对照 |
 | [`ROADMAP.md`](ROADMAP.md) | 项目定位、五项原创机制及 M0–M4 演进里程碑 |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | 兼容 Claude Code / Codex / Cursor / DSH 的标准 Agent Skill 定义 |

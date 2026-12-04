@@ -74,6 +74,13 @@ Gate any candidate draft (sibling `privacy.toml` auto-loads alongside `--config`
 PYTHONPATH=src python3 -m replica lint draft.txt --config examples/demo_replica/replica.toml --register sms --plain-text --strict
 ```
 
+Run the pinned pre-2022 Chinese real-prose & multi-register benchmark (`9` unmodified MIT/Apache docs + `15` curated baselines: `0.0%` structural FP, `100.0%` recall across `16` AI-slop/leak probes & `6` fact-gate pairs):
+
+```bash
+PYTHONPATH=src python3 -m replica eval
+PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --config .replica/replica.toml --plain-text
+```
+
 ---
 
 ## Four-Layer Architecture (`.replica/` Bundle)
@@ -110,6 +117,7 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 
 | Document | Scope |
 |---|---|
+| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`46` SHA-256 pinned fixtures) |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4-layer personal replica spec unifying OSS persona tools, `SOUL.md`, and deterministic gating |
 | [`ROADMAP.md`](ROADMAP.md) | Target scope, core innovations, and M0–M4 milestones |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant workflow with 1-line triggers |

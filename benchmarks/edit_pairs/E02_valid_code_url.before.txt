@@ -1,0 +1,1 @@
+核心引擎支持 99.5% 召回率，通过 `check_schema()` 拦截空字段，测试脚本放在 https://example.org/test-runner 。
