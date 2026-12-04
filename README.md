@@ -75,6 +75,7 @@ All design choices rest on primary-source verification across open-source tools,
 | Document | Scope |
 |---|---|
 | [`ROADMAP.md`](ROADMAP.md) | Vision, cross-ecosystem synthesis, 5 core innovations, and M0–M4 milestones to generalize Replica for wider use |
+| [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | Evidence-first blueprint for instantiating a 4-layer personal replica across SMS, email, speeches, and calendar workflows |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | Portable `agentskills.io`-compliant workflow skill connecting `init`, `nofluff` drafting, `lint --config`, `verify-edit`, and `observe` |
 | [`docs/research/architecture.md`](docs/research/architecture.md) | Standalone Stage-1 Positive Voice Spec + Stage-2 Deterministic Gate + `original -> final` Edit Loop + Sealed Holdout & Conditional `MIRROR-F` LoRA threshold |
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | Primary-source survey of `13` anti-slop repos (`humanizer`, `Humanizer-zh`, `stop-slop`, `Stop-Slop-v2`, `shuorenhua`, `im-not-ai`, `deslopper`, `dislop`, `desloppify`, etc.), mechanisms `E01–E11`, counter-examples `CE01–CE08`, and 4 architecture options |
