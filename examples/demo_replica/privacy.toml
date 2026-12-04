@@ -1,0 +1,6 @@
+# Outbound Privacy Gate (Synthetic Demo Rules)
+
+[outbound]
+allow_private_sections = false
+blocked_terms = ["Project-Helios", "InternalSalaryDraft"]
+blocked_patterns = ["INTERNAL-KEY-\\d+"]

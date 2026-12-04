@@ -9,8 +9,10 @@ import tempfile
 from pathlib import Path
 
 from .compiler import compile_voice_kit
-from .linter import REGISTER_L1_LIMITS, lint_text, load_linter_config, verify_edit
+from .learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
+from .linter import REGISTER_L1_LIMITS, lint_text, load_linter_config, load_privacy_config, verify_edit
 from .observer import VALID_BUCKETS, record_final, record_original, summarize_ledger
+from .packer import VALID_SCENES, pack_scene
 from .stylometry import format_markdown_report, parse_corpus_file, profile_texts
 
 
@@ -24,6 +26,9 @@ def _resolve_examples_dir() -> Path:
 def _run_demo() -> int:
     examples = _resolve_examples_dir()
     demo_corpus = examples / "demo_corpus"
+    demo_replica = examples / "demo_replica"
+    demo_ics = examples / "demo_calendar.ics"
+    demo_pairs = examples / "demo_pairs"
     clean_text = (examples / "sample_clean_zh.txt").read_text(encoding="utf-8")
     slop_text = (examples / "sample_slop_zh.md").read_text(encoding="utf-8")
     before_text = (examples / "sample_before.txt").read_text(encoding="utf-8")
@@ -33,77 +38,90 @@ def _run_demo() -> int:
         tmp = Path(tmpdir)
         kit_dir = tmp / "kit"
 
-        print("=== 0. Stage-0 Compiler (replica init over examples/demo_corpus) ===")
-        init_res = compile_voice_kit(demo_corpus, kit_dir, register="general", max_shots=3)
+        print("=== 0. Layer-1 Bundle Compiler (init --bundle over examples/demo_corpus) ===")
+        init_res = compile_voice_kit(demo_corpus, kit_dir, register="general", max_shots=3, bundle=True)
         cfg = load_linter_config(kit_dir / "replica.toml")
         print(
-            f"docs={init_res['doc_count']} | counts={init_res['register_counts']} | "
-            f"exemplars={init_res['selected_exemplars']} | skew_warning={init_res['skew_warning']} | "
-            f"l1_limits={cfg['l1_limits']}"
+            f"docs={init_res['doc_count']} | exemplars={init_res['selected_exemplars']} | "
+            f"bundle_files={len(init_res['bundle_files'])} | skew_warning={init_res['skew_warning']}"
         )
 
-        print("\n=== 1. Stage-1 Stylometric Profile (examples/sample_clean_zh.txt) ===")
+        print("\n=== 1. Layer-1 Stylometric Profile (examples/sample_clean_zh.txt) ===")
         prof = profile_texts([clean_text])
         print(
-            f"chars={prof['non_ws_chars']} | sentences={prof['sentence_count']} | "
-            f"median_sent={prof['sentence_len_median']} | median_clause={prof['clause_len_median']} | "
-            f"commas={prof['punctuation_per_1k']['，']}/1k | periods={prof['punctuation_per_1k']['。']}/1k"
+            f"chars={prof['non_ws_chars']} | median_sent={prof['sentence_len_median']} | "
+            f"median_clause={prof['clause_len_median']} | commas={prof['punctuation_per_1k']['，']}/1k"
         )
 
-        print("\n=== 2. Stage-2 Config-Driven Lint (--config replica.toml) ===")
+        print("\n=== 2. Layer-2 Scene Packs (calendar + sms with private-section stripping) ===")
+        cal_pack = pack_scene(demo_replica, scene="calendar", to="Alex", ics_path=demo_ics, date="2026-12-10")
+        sms_pack = pack_scene(demo_replica, scene="sms", to="Alex")
+        cal_info = cal_pack["calendar_analysis"] or {}
+        print(
+            f"calendar_conflicts={len(cal_info.get('conflicts', []))} | "
+            f"focus_overlaps={len(cal_info.get('focus_violations', []))} | "
+            f"free_slots={[s['start'] + '-' + s['end'] for s in cal_info.get('free_slots', [])]} | "
+            f"stripped_private={cal_pack['stripped_private_sections']} | sms_recipient={sms_pack['matched_recipient']}"
+        )
+
+        print("\n=== 3. Layer-3 Config + Privacy Gate (lint --config --privacy) ===")
+        demo_cfg = load_linter_config(demo_replica / "replica.toml")
+        demo_priv = load_privacy_config(demo_replica / "privacy.toml")
         slop_res = lint_text(
             slop_text,
             plain_text=True,
-            register=cfg["register"],
-            l1_limits=cfg["l1_limits"],
-            extra_banned=cfg["extra_banned"],
-            disabled_rules=cfg["disabled_rules"],
+            register=demo_cfg["register"],
+            l1_limits=demo_cfg["l1_limits"],
+            extra_banned=demo_cfg["extra_banned"],
+            disabled_rules=demo_cfg["disabled_rules"],
         )
-        for item in slop_res["defects"] + slop_res["suggestions"]:
-            print(f"  [{item['tier'].upper()}] L{item['line']} {item['rule_id']}: {item['quote']}")
-        print(f"Slop summary: defects={len(slop_res['defects'])}, suggestions={len(slop_res['suggestions'])}")
-
+        leak_res = lint_text(
+            "下周二把 Project-Helios 的压测报告发你。",
+            plain_text=True,
+            register="sms",
+            privacy_terms=demo_priv["blocked_terms"],
+            privacy_patterns=demo_priv["blocked_patterns"],
+        )
         clean_res = lint_text(
             clean_text,
             plain_text=True,
-            register=cfg["register"],
-            l1_limits=cfg["l1_limits"],
-            extra_banned=cfg["extra_banned"],
-            disabled_rules=cfg["disabled_rules"],
+            register=demo_cfg["register"],
+            l1_limits=demo_cfg["l1_limits"],
+            extra_banned=demo_cfg["extra_banned"],
+            disabled_rules=demo_cfg["disabled_rules"],
+            privacy_terms=demo_priv["blocked_terms"],
+            privacy_patterns=demo_priv["blocked_patterns"],
         )
-        print(f"Clean summary: defects={len(clean_res['defects'])}, suggestions={len(clean_res['suggestions'])}")
+        print(f"Slop findings: defects={len(slop_res['defects'])}, suggestions={len(slop_res['suggestions'])}")
+        print(f"Privacy leak block: {[f['rule_id'] + ':' + f['quote'] for f in leak_res['defects']]}")
+        print(f"Clean check: defects={len(clean_res['defects'])}, suggestions={len(clean_res['suggestions'])}")
 
-        print("\n=== 3. Post-Edit Fact Gate (verify-edit) ===")
+        print("\n=== 4. Post-Edit Parity + Layer-4 Diff Learner (verify-edit + learn) ===")
         good_edit = verify_edit(before_text, after_text)
-        bad_edit = verify_edit(
-            before_text,
-            "这不是一次普通升级，而是系统稳定运行。\n我们在提交前补充了静态校验。",
-        )
-        print(f"Valid edit ok={good_edit['ok']} | dropped={good_edit['dropped']} | fabricated={good_edit['fabricated']}")
+        bad_edit = verify_edit(before_text, "这不是一次普通升级，而是系统稳定运行。\n我们在提交前补充了静态校验。")
+        pairs = load_pairs_from_dir(demo_pairs)
+        learned = analyze_edit_pairs(pairs)
+        print(f"Valid edit ok={good_edit['ok']} | Bad edit ok={bad_edit['ok']}")
         print(
-            f"Bad edit ok={bad_edit['ok']} | dropped={bad_edit['dropped']} | "
-            f"second_order_slop={bad_edit['second_order_slop']}"
-        )
-
-        print("\n=== 4. Observer Diff Loop (Temp JSONL Ledger, Zero Repo Writes) ===")
-        ledger = tmp / "demo_edits.jsonl"
-        orig = record_original(ledger, before_text, register="general", label="demo")
-        final = record_final(ledger, orig["entry_id"], after_text, bucket="slop", note="demo cleanup")
-        summary = summarize_ledger(ledger)
-        print(
-            f"entry_id={orig['entry_id']} | char_delta={final['char_delta']} | "
-            f"no_change={final['no_change']} | ledger_summary={json.dumps(summary, ensure_ascii=False)}"
+            f"Learned from {learned['pair_count']} pairs | avg_char_delta={learned['avg_char_delta']} | "
+            f"candidate_extra_banned={learned['candidate_extra_banned']}"
         )
 
     ok = (
         init_res["selected_exemplars"] >= 2
+        and len(init_res["bundle_files"]) == 5
+        and cal_pack["stripped_private_sections"] >= 1
+        and len(cal_info.get("conflicts", [])) >= 1
+        and bool(cal_info.get("free_slots"))
+        and any(f["rule_id"] == "privacy-leak" for f in leak_res["defects"])
         and bool(slop_res["defects"])
         and bool(slop_res["suggestions"])
         and not clean_res["defects"]
         and not clean_res["suggestions"]
         and good_edit["ok"]
         and not bad_edit["ok"]
-        and summary["finals"] == 1
+        and learned["pair_count"] >= 3
+        and bool(learned["candidate_extra_banned"])
     )
     print(f"\nDEMO_STATUS: {'OK' if ok else 'FAILED'}")
     return 0 if ok else 1
@@ -113,9 +131,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="replica", description="Voice distillation & anti-slop toolkit.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_init = sub.add_parser("init", help="Compile a personal corpus into replica.toml and voice-card.md.")
+    p_init = sub.add_parser("init", help="Compile a personal corpus into replica.toml, voice-card.md, or a full .replica/ bundle.")
     p_init.add_argument("source", type=Path, help="Corpus file (.md/.txt/.html/.jsonl) or directory.")
-    p_init.add_argument("--out", type=Path, required=True, help="Output directory for replica.toml and voice-card.md.")
+    p_init.add_argument("--out", type=Path, required=True, help="Output directory for replica files.")
     p_init.add_argument(
         "--register",
         choices=tuple(REGISTER_L1_LIMITS.keys()),
@@ -124,16 +142,38 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument("--shots", type=int, default=4, help="Maximum positive exemplars to select (default: 4).")
     p_init.add_argument("--name", default="", dest="author_label", help="Optional author/profile label.")
+    p_init.add_argument("--bundle", action="store_true", help="Also scaffold identity.md, privacy.toml, and memory/ files.")
     p_init.add_argument("--json", action="store_true", dest="as_json")
+
+    p_qs = sub.add_parser("quickstart", help="One-command setup of a .replica/ bundle (uses examples/demo_corpus if omitted).")
+    p_qs.add_argument("source", nargs="?", type=Path, default=None, help="Optional corpus folder or file.")
+    p_qs.add_argument("--out", type=Path, default=Path(".replica"), help="Target bundle directory (default: .replica).")
+    p_qs.add_argument("--register", choices=tuple(REGISTER_L1_LIMITS.keys()), default="general")
+    p_qs.add_argument("--shots", type=int, default=4)
+    p_qs.add_argument("--name", default="", dest="author_label")
+    p_qs.add_argument("--json", action="store_true", dest="as_json")
+
+    p_pack = sub.add_parser("pack", help="Compile a privacy-filtered scene packet from a .replica/ bundle.")
+    p_pack.add_argument("bundle_dir", type=Path, help="Path to compiled .replica/ bundle directory.")
+    p_pack.add_argument("--scene", choices=VALID_SCENES, required=True, help="Target outbound scenario.")
+    p_pack.add_argument("--to", default="", help="Optional recipient keyword matched in memory/people.md.")
+    p_pack.add_argument("--topic", default="", help="Optional topic keywords matched in memory/projects.md.")
+    p_pack.add_argument("--ics", type=Path, default=None, help="Optional RFC-5545 .ics file for calendar triage.")
+    p_pack.add_argument("--date", default=None, help="Optional YYYY-MM-DD date filter for calendar scene.")
+    p_pack.add_argument("--shots", type=int, default=3, help="Maximum voice exemplars to include.")
+    p_pack.add_argument("--allow-private", action="store_true", help="Include private sections (disabled by default).")
+    p_pack.add_argument("--out", type=Path, default=None, help="Optional file path to write the scene packet Markdown.")
+    p_pack.add_argument("--json", action="store_true", dest="as_json")
 
     p_prof = sub.add_parser("profile", help="Compute L1 stylometric profile for a corpus or document.")
     p_prof.add_argument("path", type=Path)
     p_prof.add_argument("--json", action="store_true", dest="as_json")
 
-    p_lint = sub.add_parser("lint", help="Run Stage-2 Defect & Suggestion lint checks.")
+    p_lint = sub.add_parser("lint", help="Run Stage-2 Defect, Privacy & Suggestion lint checks.")
     p_lint.add_argument("path", type=Path)
     p_lint.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens in plain text.")
     p_lint.add_argument("--config", type=Path, help="Path to replica.toml generated by `replica init`.")
+    p_lint.add_argument("--privacy", type=Path, default=None, help="Optional privacy.toml (auto-loaded next to --config).")
     p_lint.add_argument(
         "--register",
         choices=tuple(REGISTER_L1_LIMITS.keys()),
@@ -142,6 +182,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_lint.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects.")
     p_lint.add_argument("--json", action="store_true", dest="as_json")
+
+    p_learn = sub.add_parser("learn", help="Extract recurring deletions and cadence shifts from human edits.")
+    learn_grp = p_learn.add_mutually_exclusive_group(required=True)
+    learn_grp.add_argument("--from-pairs", type=Path, help="Directory with <name>.draft.md and <name>.final.md pairs.")
+    learn_grp.add_argument("--from-ledger", type=Path, help="Observer JSONL ledger recorded via `replica observe`.")
+    learn_grp.add_argument("--from-git", type=Path, help="Local git repo directory to scan recent .md/.txt commits.")
+    p_learn.add_argument("--max-commits", type=int, default=10, help="Recent commits to scan for --from-git.")
+    p_learn.add_argument("--json", action="store_true", dest="as_json")
 
     sub.add_parser("demo", help="Run a zero-side-effect end-to-end showcase over examples/ fixtures.")
 
@@ -183,18 +231,79 @@ def main(argv: list[str] | None = None) -> int:
             register=args.register,
             max_shots=args.shots,
             author_label=args.author_label,
+            bundle=args.bundle,
         )
         if args.as_json:
             print(json.dumps(summary, ensure_ascii=False, indent=2))
         else:
             print(f"Generated config: {summary['config_path']}")
             print(f"Generated voice card: {summary['voice_card_path']}")
+            if summary["bundle_files"]:
+                print(f"Bundle files ready: {len(summary['bundle_files'])} under {args.out}")
             print(
                 f"Indexed {summary['doc_count']} docs ({summary['register_counts']}) | "
                 f"selected {summary['selected_exemplars']} exemplars | register={summary['register']}"
             )
             if summary["skew_warning"]:
                 print("WARNING: >80% of indexed docs are informal notes while target register is 'email'.")
+        return 0
+
+    if args.command == "quickstart":
+        source_path = args.source or (_resolve_examples_dir() / "demo_corpus")
+        summary = compile_voice_kit(
+            source_path,
+            args.out,
+            register=args.register,
+            max_shots=args.shots,
+            author_label=args.author_label,
+            bundle=True,
+        )
+        if args.as_json:
+            print(json.dumps({"source": str(source_path), **summary}, ensure_ascii=False, indent=2))
+        else:
+            print(f"Replica bundle ready at: {args.out} (from {source_path})")
+            print(
+                f"Compiled {summary['doc_count']} docs -> {summary['selected_exemplars']} clean exemplars + "
+                f"{len(summary['bundle_files'])} identity/memory files."
+            )
+            print("\nNext steps (CLI or copy-paste 1-line prompt into your AI coding agent):")
+            print(f"  1) Pack a scene:  PYTHONPATH=src python3 -m replica pack {args.out} --scene email --topic example")
+            print(f"  2) Lint outbound: PYTHONPATH=src python3 -m replica lint <draft.txt> --config {args.out}/replica.toml --plain-text --strict")
+            print('  3) Agent 1-liner: "Read .replica/ via replica skill, reply to this message in my voice, and run replica lint before showing me."')
+        return 0
+
+    if args.command == "pack":
+        res = pack_scene(
+            args.bundle_dir,
+            scene=args.scene,
+            to=args.to,
+            topic=args.topic,
+            ics_path=args.ics,
+            date=args.date,
+            allow_private=args.allow_private,
+            max_exemplars=args.shots,
+        )
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(res["markdown"], encoding="utf-8")
+        if args.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(res["markdown"])
+        return 0
+
+    if args.command == "learn":
+        if args.from_pairs is not None:
+            pairs = load_pairs_from_dir(args.from_pairs)
+        elif args.from_ledger is not None:
+            pairs = load_pairs_from_ledger(args.from_ledger)
+        else:
+            pairs = load_pairs_from_git(args.from_git, max_commits=args.max_commits)
+        analysis = analyze_edit_pairs(pairs)
+        if args.as_json:
+            print(json.dumps(analysis, ensure_ascii=False, indent=2))
+        else:
+            print(format_learn_report(analysis))
         return 0
 
     if args.command == "profile":
@@ -209,6 +318,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "lint":
         text = args.path.read_text(encoding="utf-8")
         cfg = load_linter_config(args.config) if args.config else None
+        priv_path = args.privacy
+        if priv_path is None and args.config is not None:
+            sibling = args.config.parent / "privacy.toml"
+            if sibling.exists():
+                priv_path = sibling
+        priv = load_privacy_config(priv_path) if priv_path is not None else None
         register = args.register or (cfg["register"] if cfg else "general")
         res = lint_text(
             text,
@@ -217,6 +332,8 @@ def main(argv: list[str] | None = None) -> int:
             l1_limits=cfg["l1_limits"] if cfg else None,
             extra_banned=cfg["extra_banned"] if cfg else None,
             disabled_rules=cfg["disabled_rules"] if cfg else None,
+            privacy_terms=priv["blocked_terms"] if priv else None,
+            privacy_patterns=priv["blocked_patterns"] if priv else None,
         )
         if args.as_json:
             print(json.dumps(res, ensure_ascii=False, indent=2))

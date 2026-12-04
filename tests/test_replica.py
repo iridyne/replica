@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,9 +11,11 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from replica.compiler import classify_register, compile_voice_kit, load_corpus_documents
-from replica.linter import lint_text, load_linter_config, mask_protected_spans, verify_edit
+from replica.compiler import classify_register, compile_voice_kit, load_corpus_documents, select_exemplars
+from replica.learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
+from replica.linter import check_privacy, lint_text, load_linter_config, load_privacy_config, mask_protected_spans, verify_edit
 from replica.observer import record_final, record_original, summarize_ledger
+from replica.packer import analyze_calendar, pack_scene, parse_ics, strip_private_sections
 from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -309,6 +312,196 @@ class CLISmokeTests(unittest.TestCase):
         self.assertEqual(r_prof.returncode, 0)
         payload = json.loads(r_prof.stdout)
         self.assertEqual(payload["doc_count"], 1)
+
+    def test_v020_cli_quickstart_pack_learn_and_module_entrypoint(self) -> None:
+        env = {"PYTHONPATH": str(ROOT / "src")}
+        r_mod = subprocess.run(
+            [sys.executable, "-m", "replica", "demo"],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_mod.returncode, 0, r_mod.stdout + r_mod.stderr)
+        self.assertIn("DEMO_STATUS: OK", r_mod.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / ".replica"
+            r_qs = subprocess.run(
+                [sys.executable, "-m", "replica", "quickstart", "--out", str(bundle)],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_qs.returncode, 0, r_qs.stdout + r_qs.stderr)
+            self.assertTrue((bundle / "identity.md").exists())
+            self.assertTrue((bundle / "privacy.toml").exists())
+            self.assertTrue((bundle / "memory" / "prefs.toml").exists())
+
+            leak_file = Path(td) / "leak.txt"
+            leak_file.write_text("关于 Project-Helios 的进度下周同步。", encoding="utf-8")
+            r_leak = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "replica",
+                    "lint",
+                    str(leak_file),
+                    "--config",
+                    str(ROOT / "examples" / "demo_replica" / "replica.toml"),
+                    "--plain-text",
+                ],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_leak.returncode, 1)
+            self.assertIn("privacy-leak", r_leak.stdout)
+            self.assertNotIn("Project-Helios", r_leak.stdout)
+
+        r_pack = self._run_cli(
+            "pack", "examples/demo_replica", "--scene", "calendar", "--ics", "examples/demo_calendar.ics", "--json"
+        )
+        self.assertEqual(r_pack.returncode, 0, r_pack.stdout + r_pack.stderr)
+        pack_data = json.loads(r_pack.stdout)
+        self.assertEqual(pack_data["scene"], "calendar")
+        self.assertGreaterEqual(pack_data["stripped_private_sections"], 1)
+        self.assertIn("conflicts", pack_data["calendar_analysis"])
+
+        r_learn = self._run_cli("learn", "--from-pairs", "examples/demo_pairs", "--json")
+        self.assertEqual(r_learn.returncode, 0, r_learn.stdout + r_learn.stderr)
+        learn_data = json.loads(r_learn.stdout)
+        self.assertEqual(learn_data["pair_count"], 3)
+        self.assertIn("赋能", learn_data["candidate_extra_banned"])
+
+
+class V020ReplicaCoreTests(unittest.TestCase):
+    def test_select_exemplars_prevents_parent_child_overlap_and_init_bundle_is_idempotent(self) -> None:
+        docs = [
+            {
+                "source": "a.md",
+                "register": "general",
+                "text": "第一段说明参数校验缺失导致的静默失效问题，我们加了前置拦截。\n\n第二段记录端到端耗时从 40 分钟降到 6 分钟并附完整链接 https://example.org/1 。",
+            },
+            {
+                "source": "b.md",
+                "register": "general",
+                "text": "周四上线前我们在网关补充了签名检查，异常请求 100% 返回 401 状态码。",
+            },
+        ]
+        chosen = select_exemplars(docs, {"clause_len_median": 12.0}, max_shots=3, target_register="general")
+        compacts = [re.sub(r"\s+", "", item["text"]) for item in chosen]
+        for i, a in enumerate(compacts):
+            for j, b in enumerate(compacts):
+                if i != j:
+                    self.assertNotIn(a, b)
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / ".replica"
+            first = compile_voice_kit(ROOT / "examples" / "demo_corpus", out, register="general", max_shots=3, bundle=True)
+            self.assertEqual(len(first["bundle_files"]), 5)
+            custom_id = out / "identity.md"
+            custom_id.write_text("# Custom Identity Keep Me\n", encoding="utf-8")
+            compile_voice_kit(ROOT / "examples" / "demo_corpus", out, register="general", max_shots=3, bundle=True)
+            self.assertEqual(custom_id.read_text(encoding="utf-8"), "# Custom Identity Keep Me\n")
+
+    def test_sms_speech_presets_and_unsuppressible_privacy_gate(self) -> None:
+        sms_res = lint_text("您好，如蒙回复盼复，明天 15:00 后方便沟通。", register="sms", plain_text=True)
+        sms_rules = {f["rule_id"] for f in sms_res["suggestions"]}
+        self.assertIn("sms-formal-wrapper", sms_rules)
+
+        long_breath = "这是一段没有任何停顿直接一路念到底甚至超过二十八个汉字的连续口播从句。"
+        speech_res = lint_text(long_breath, register="speech")
+        speech_rules = {f["rule_id"] for f in speech_res["suggestions"]}
+        self.assertIn("speech-long-breath", speech_rules)
+
+        priv = load_privacy_config(ROOT / "examples" / "demo_replica" / "privacy.toml")
+        gate_res = lint_text(
+            "下周发内部代号 project-helios 和密钥 INTERNAL-KEY-1234。",
+            register="email",
+            disabled_rules=["privacy-leak", "zh-unprompted-negation"],
+            privacy_terms=priv["blocked_terms"],
+            privacy_patterns=priv["blocked_patterns"],
+        )
+        leak_findings = [f for f in gate_res["defects"] if f["rule_id"] == "privacy-leak"]
+        self.assertEqual(len(leak_findings), 2)
+        self.assertEqual({f["quote"] for f in leak_findings}, {"[REDACTED:term]", "[REDACTED:pattern]"})
+
+        direct = check_privacy("No secret here", blocked_terms=["SecretToken"])
+        self.assertEqual(direct, [])
+
+    def test_strip_private_ics_and_pack_scene(self) -> None:
+        sample = (
+            "<!-- visibility: public -->\n## Public\nKeep this.\n\n"
+            "<!-- visibility: private -->\n## Secret\nDo not leak this.\n\n"
+            "<!-- visibility: work -->\n## Work\nKeep work item.\n"
+            "<!-- private:start -->\nhidden inline\n<!-- private:end -->\n"
+        )
+        cleaned, count = strip_private_sections(sample)
+        self.assertGreaterEqual(count, 2)
+        self.assertIn("Keep this.", cleaned)
+        self.assertIn("Keep work item.", cleaned)
+        self.assertNotIn("Do not leak this.", cleaned)
+        self.assertNotIn("hidden inline", cleaned)
+
+        events = parse_ics(ROOT / "examples" / "demo_calendar.ics")
+        self.assertEqual(len(events), 3)
+        analysis = analyze_calendar(
+            events,
+            target_date="2026-12-10",
+            prefs={"work_hours": ["09:30", "18:30"], "buffer_minutes": 15, "focus_blocks": ["09:30-11:30"]},
+        )
+        self.assertEqual(len(analysis["conflicts"]), 1)
+        self.assertEqual(len(analysis["focus_violations"]), 2)
+        slot_strs = [f"{s['start']}-{s['end']}" for s in analysis["free_slots"]]
+        self.assertIn("15:00-18:30", slot_strs)
+
+        for sc in ("sms", "email", "speech", "calendar"):
+            res = pack_scene(
+                ROOT / "examples" / "demo_replica",
+                scene=sc,
+                to="Alex",
+                topic="Cache",
+                ics_path=ROOT / "examples" / "demo_calendar.ics" if sc == "calendar" else None,
+            )
+            self.assertNotIn("INTERNAL-KEY-9042", res["markdown"])
+            self.assertNotIn("Project-Helios", res["markdown"])
+
+    def test_learner_from_dir_ledger_and_git(self) -> None:
+        pairs = load_pairs_from_dir(ROOT / "examples" / "demo_pairs")
+        analysis = analyze_edit_pairs(pairs)
+        self.assertEqual(analysis["pair_count"], 3)
+        self.assertLess(analysis["avg_char_delta"], 0)
+        report = format_learn_report(analysis)
+        self.assertIn("extra_banned", report)
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            ledger = tmp / "edits.jsonl"
+            r1 = record_original(ledger, "值得注意的是，这套机制持续赋能系统闭环。", register="general")
+            record_final(ledger, r1["entry_id"], "这套机制在入口做参数拦截。", bucket="slop")
+            r2 = record_original(ledger, "值得注意的是，该接口继续赋能团队闭环交付。", register="general")
+            record_final(ledger, r2["entry_id"], "该接口补齐了回归校验。", bucket="slop")
+            l_pairs = load_pairs_from_ledger(ledger)
+            l_analysis = analyze_edit_pairs(l_pairs)
+            self.assertEqual(l_analysis["pair_count"], 2)
+            self.assertTrue(l_analysis["candidate_extra_banned"])
+
+            repo = tmp / "notes_repo"
+            repo.mkdir()
+            subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "demo@example.org"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Demo"], cwd=repo, check=True)
+            note = repo / "post.md"
+            note.write_text("值得注意的是，系统全面赋能测试流程。\n", encoding="utf-8")
+            subprocess.run(["git", "add", "post.md"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-m", "draft"], cwd=repo, check=True, capture_output=True)
+            note.write_text("系统补充了回归测试。\n", encoding="utf-8")
+            subprocess.run(["git", "commit", "-am", "human polish"], cwd=repo, check=True, capture_output=True)
+            g_pairs = load_pairs_from_git(repo, max_commits=5)
+            self.assertEqual(len(g_pairs), 1)
 
 
 if __name__ == "__main__":

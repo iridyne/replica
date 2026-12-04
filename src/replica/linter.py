@@ -27,6 +27,8 @@ REGISTER_L1_LIMITS = {
     "general": {"、": 3.5, "；": 1.0, "——": 0.5, "（）": 3.0},
     "notes": {"、": 3.5, "；": 0.5, "——": 0.5, "（）": 2.0},
     "email": {"、": 7.5, "；": 1.0, "——": 0.5, "（）": 5.0},
+    "sms": {"、": 1.5, "；": 0.0, "——": 0.0, "（）": 1.0},
+    "speech": {"、": 2.5, "；": 0.5, "——": 0.5, "（）": 1.0},
 }
 DEFAULT_L1_LIMITS = REGISTER_L1_LIMITS["general"]
 
@@ -66,6 +68,7 @@ _TOPIC_SHELL_RE = re.compile(
 )
 _COLON_LABEL_RE = re.compile(r"^([\u4e00-\u9fff]{2,6})：")
 _ALLOWED_METADATA_LABELS = frozenset({"收件人", "主题", "发件人", "抄送", "手机", "电话", "邮箱", "微信", "地址"})
+_SMS_FORMAL_WRAPPER_RE = re.compile(r"(?:您好[，,：:]|敬请|特此通知|顺颂商祺|此致敬礼|如蒙回复|盼复)")
 
 # Fact-gate token extractors (numeric+unit, percentages, URLs, inline code)
 _NUMERIC_TOKEN_RE = re.compile(
@@ -124,6 +127,59 @@ def load_linter_config(config_path: Path) -> dict:
     }
 
 
+def load_privacy_config(privacy_path: Path) -> dict:
+    """Load outbound privacy terms and regex patterns from privacy.toml."""
+    data = tomllib.loads(privacy_path.read_text(encoding="utf-8"))
+    outbound = data.get("outbound") or {}
+    return {
+        "blocked_terms": [str(x) for x in (outbound.get("blocked_terms") or []) if str(x)],
+        "blocked_patterns": [str(x) for x in (outbound.get("blocked_patterns") or []) if str(x)],
+        "allow_private_sections": bool(outbound.get("allow_private_sections", False)),
+    }
+
+
+def check_privacy(
+    text: str,
+    *,
+    blocked_terms: Iterable[str] | None = None,
+    blocked_patterns: Iterable[str] | None = None,
+) -> list[dict]:
+    """Scan outbound text for blocked private terms or regex patterns (Track A defects)."""
+    findings: list[dict] = []
+    for term in blocked_terms or ():
+        t = term.strip()
+        if not t:
+            continue
+        flags = re.IGNORECASE if t.isascii() else 0
+        m = re.search(re.escape(t), text, flags=flags)
+        if m:
+            findings.append(
+                _finding(
+                    "defect",
+                    "privacy-leak",
+                    _line_number_at(text, m.start()),
+                    "[REDACTED:term]",
+                    "Blocked private term detected by outbound privacy gate.",
+                )
+            )
+    for pat in blocked_patterns or ():
+        p = pat.strip()
+        if not p:
+            continue
+        m = re.search(p, text)
+        if m:
+            findings.append(
+                _finding(
+                    "defect",
+                    "privacy-leak",
+                    _line_number_at(text, m.start()),
+                    "[REDACTED:pattern]",
+                    "Matched blocked outbound privacy pattern.",
+                )
+            )
+    return findings
+
+
 def lint_text(
     text: str,
     *,
@@ -132,6 +188,8 @@ def lint_text(
     extra_banned: Iterable[str] | None = None,
     l1_limits: dict[str, float] | None = None,
     disabled_rules: Iterable[str] | None = None,
+    privacy_terms: Iterable[str] | None = None,
+    privacy_patterns: Iterable[str] | None = None,
 ) -> dict:
     """Run Stage-2 Track A (Defect) and Track B (Suggestion) checks on prose."""
     if register not in REGISTER_L1_LIMITS:
@@ -151,6 +209,15 @@ def lint_text(
 
     for m in _CHATBOT_WRAPPER_RE.finditer(text):
         defects.append(_finding("defect", "chatbot-wrapper", _line_number_at(text, m.start()), m.group(0), "Delete leftover AI assistant greeting or closing wrapper."))
+
+    if privacy_terms or privacy_patterns:
+        defects.extend(
+            check_privacy(
+                text,
+                blocked_terms=privacy_terms,
+                blocked_patterns=privacy_patterns,
+            )
+        )
 
     if extra_banned:
         for term in extra_banned:
@@ -192,6 +259,10 @@ def lint_text(
             suggestions.append(
                 _finding("suggestion", "zh-moralizing-closer", lineno, raw_line, "Remove essay/poster moralizing closer.")
             )
+        if register == "sms" and _SMS_FORMAL_WRAPPER_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "sms-formal-wrapper", lineno, raw_line, "Drop formal letter wrapper ('您好/顺颂商祺/盼复') in SMS/IM replies.")
+            )
         m_colon = _COLON_LABEL_RE.match(stripped_m)
         if m_colon and m_colon.group(1) not in _ALLOWED_METADATA_LABELS:
             suggestions.append(
@@ -214,6 +285,13 @@ def lint_text(
                 suggestions.append(
                     _finding("suggestion", "zh-topic-shell-opener", lineno, seg_compact, "Drop translationese topic shell ('对于…来说/而言', '在…方面') and state the subject directly.")
                 )
+            if register == "speech":
+                for clause in re.split(r"[，；]+", seg_compact):
+                    clause_nws = len(re.sub(r"\s+", "", clause))
+                    if clause_nws > 28:
+                        suggestions.append(
+                            _finding("suggestion", "speech-long-breath", lineno, clause.strip(), f"Spoken clause has {clause_nws} chars (>28); split for easier breath cadence.")
+                        )
 
     # Paragraph-level buzzword co-occurrence (>=3 hits outside quoted specimens)
     offset = 0

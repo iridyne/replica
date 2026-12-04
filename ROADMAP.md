@@ -60,11 +60,13 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 - 落地零依赖核心模块 `stylometry`、`linter`、`observer` 与 `cli`，提供 `profile`、`lint`、`verify-edit`、`observe` 与一键 `demo` 命令。
 - 完成中文语域预设与误报标定，10 项单元测试及严格邮件检验全部通过，详见 [`docs/research/architecture.md`](docs/research/architecture.md) 与 [`examples/voice-card.example.md`](examples/voice-card.example.md)。
 
-### M1：面向新用户的 10 分钟开箱体系（核心已落地，待跨作者盲测校准）
+### M1：面向新用户的 10 分钟开箱体系与四层个人副本（`v0.2.0` 已落地核心组件，待跨作者盲测校准）
 
-- 已实现 `replica init <corpus_dir>` 语料编译器（[`src/replica/compiler.py`](src/replica/compiler.py)），支持读取任意目录或单文件的 `.md` / `.txt` / `.html` / `.jsonl`，剥离邮件头与 YAML Frontmatter，识别语域偏斜并通过 MMR 算法自动挑选低 AI 味原声正例生成 `voice-card.md` 与 `replica.toml`。
-- 已打通 `replica lint --config <replica.toml>` 配置驱动门禁，支持按作者校准后的标点阈值、自定义禁用词与 Track B 规则开关（Track A 缺陷硬拦截不可关闭）。
-- 已补充符合 `agentskills.io` 规范的标准技能文件 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成多文档示例语料 [`examples/demo_corpus/`](examples/demo_corpus/)，后续补充多作者盲测校准。
+- 已实现 `replica quickstart` 与 `replica init --bundle`（[`src/replica/compiler.py`](src/replica/compiler.py)）：除生成 `voice-card.md` 与 `replica.toml` 外，可幂等搭建 `.replica/` 四层包（`identity.md`、`privacy.toml`、`memory/{projects.md,people.md,prefs.toml}`），并消除正例挑选中的父子片段重合与同源扎堆。
+- 已落地 Layer-2 场景与受众编译器 `replica pack`（[`src/replica/packer.py`](src/replica/packer.py)）：支持 `sms`、`email`、`speech`、`calendar` 四场景最小切片，自动剥离 `<!-- visibility: private -->` 与私密块，并内置零依赖 RFC-5545 `.ics` 解析与冲突/缓冲空档计算。
+- 已落地 Layer-3 发送前隐私与分语域门禁（[`src/replica/linter.py`](src/replica/linter.py)）：新增 `sms`（拦截 `您好/盼复/顺颂商祺` 客套头）与 `speech`（拦截超长气口从句）预设，并支持加载 `privacy.toml` 对外发敏感词/正则执行脱敏硬拦截（不可被 `disabled_rules` 关闭）。
+- 已落地 Layer-4 零摩擦改稿学习器 `replica learn`（[`src/replica/learner.py`](src/replica/learner.py)）：直接扫描成对 `draft/final` 目录、本地 `git log` 变更或 `observe` JSONL 台账，提取高频删改词与停顿节奏偏移，输出待人审的 `replica.toml` 补丁。
+- 已更新一句话触发式 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成四场景演示套件（`examples/demo_replica/`、`examples/demo_calendar.ics`、`examples/demo_pairs/`），后续进入 M2–M4 多作者盲测与误报率统计基准建设。
 
 ### M2：跨语域校准基准与误报治理
 

@@ -1,6 +1,7 @@
 # Private corpora & raw exports (never commit)
 raw-corpus/
 private/
+.replica/
 *.html
 *.jsonl
 

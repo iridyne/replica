@@ -154,10 +154,19 @@ def _extract_candidates(docs: list[dict], *, min_chars: int, max_chars: int) -> 
                     "register": doc["register"],
                     "clause_med": prof["clause_len_median"],
                     "sug_count": len(lint_res["suggestions"]),
+                    "compact": re.sub(r"\s+", "", stripped),
                     "bigrams": _char_bigrams(stripped),
                 }
             )
     return out
+
+
+def _is_overlapping_exemplar(cand: dict, chosen: dict) -> bool:
+    ac = cand["compact"]
+    bc = chosen["compact"]
+    if ac in bc or bc in ac:
+        return True
+    return _jaccard(cand["bigrams"], chosen["bigrams"]) >= 0.55
 
 
 def select_exemplars(
@@ -167,7 +176,7 @@ def select_exemplars(
     max_shots: int = 4,
     target_register: str = "general",
 ) -> list[dict]:
-    """Pick clean, diverse, voice-representative prose exemplars using MMR."""
+    """Pick clean, diverse, non-overlapping voice-representative prose exemplars using MMR."""
     if max_shots <= 0 or not docs:
         return []
 
@@ -204,18 +213,32 @@ def select_exemplars(
     selected_cands: list[dict] = []
     pool = list(scored)
     while pool and len(selected_cands) < max_shots:
-        best_idx = 0
+        eligible = [
+            cand
+            for cand in pool
+            if not any(_is_overlapping_exemplar(cand, prev) for prev in selected_cands)
+        ]
+        if not eligible:
+            break
+        selected_sources = {c["source"] for c in selected_cands}
+        has_fresh_source = any(c["source"] not in selected_sources for c in eligible)
+        best_cand = None
         best_mmr = -1e9
-        for idx, cand in enumerate(pool):
+        for cand in eligible:
             max_sim = max(
                 (_jaccard(cand["bigrams"], prev["bigrams"]) for prev in selected_cands),
                 default=0.0,
             )
-            mmr = 0.65 * cand["norm_score"] - 0.35 * max_sim
+            source_penalty = 0.25 if (has_fresh_source and cand["source"] in selected_sources) else 0.0
+            mmr = 0.65 * cand["norm_score"] - 0.35 * max_sim - source_penalty
             if mmr > best_mmr:
                 best_mmr = mmr
-                best_idx = idx
-        selected_cands.append(pool.pop(best_idx))
+                best_cand = cand
+        if best_cand is None:
+            break
+        selected_cands.append(best_cand)
+        eligible.remove(best_cand)
+        pool = eligible
 
     return [
         {
@@ -345,6 +368,73 @@ def _format_voice_card(
     return "\n".join(lines)
 
 
+def _scaffold_bundle_files(out_dir: Path, author_label: str) -> list[str]:
+    """Create starter .replica/ identity, privacy, and memory files idempotently."""
+    label = author_label or "Personal"
+    mem_dir = out_dir / "memory"
+    mem_dir.mkdir(parents=True, exist_ok=True)
+
+    templates: dict[Path, str] = {
+        out_dir / "identity.md": (
+            f"# Identity Kernel ({label})\n\n"
+            "<!-- visibility: public -->\n"
+            "## Public Anchor\n"
+            "- Role: Describe your primary role, craft, or public focus in 1-2 factual lines.\n"
+            "- Technical / Domain Focus: Core stack, domain expertise, and verified public links.\n\n"
+            "<!-- visibility: work -->\n"
+            "## Working Boundaries\n"
+            "- Default stance: State concrete mechanisms and direct asks before background.\n"
+            "- Outbound rule: Never invent metrics, commit to unverified deadlines, or copy internal aliases.\n\n"
+            "<!-- visibility: private -->\n"
+            "## Private Notes (Never Exported to Outbound Scenes)\n"
+            "- Personal reflections, unverified hypotheses, or salary/contract notes belong here.\n"
+        ),
+        out_dir / "privacy.toml": (
+            "# Outbound Privacy Gate configuration for `replica lint --privacy`\n\n"
+            "[outbound]\n"
+            "allow_private_sections = false\n"
+            "# Add internal codenames, client identifiers, or secret tokens to block in outbound text:\n"
+            "blocked_terms = []\n"
+            "# Add regex patterns (e.g. 'INTERNAL-[0-9]+', '[A-Za-z0-9._%+-]+@internal\\\\.local'):\n"
+            "blocked_patterns = []\n"
+        ),
+        mem_dir / "projects.md": (
+            "# Projects Memory\n\n"
+            "<!-- visibility: work -->\n"
+            "## Example Project\n"
+            "- **Problem**: Concrete failure mode or user friction this project solved.\n"
+            "- **Mechanism**: Deterministic change, architecture, or workflow you built.\n"
+            "- **Verified Metrics**: Exact before/after counts, latency, or benchmark results.\n\n"
+            "<!-- visibility: private -->\n"
+            "## Internal / Unreleased Notes\n"
+            "- Keep unreleased experiments or NDA-sensitive drafts in this private section.\n"
+        ),
+        mem_dir / "people.md": (
+            "# People & Recipient Profiles\n\n"
+            "<!-- visibility: work -->\n"
+            "## Example Peer\n"
+            "- **Intimacy**: peer\n"
+            "- **Form of address**: First name or direct casual greeting\n"
+            "- **Shared context**: Collaborated on docs/CLI debugging; keep replies under 3 short lines.\n"
+        ),
+        mem_dir / "prefs.toml": (
+            "# Scheduling preferences used by `replica pack --scene calendar`\n\n"
+            "[schedule]\n"
+            'timezone = "Asia/Shanghai"\n'
+            'work_hours = ["09:30", "18:30"]\n'
+            "buffer_minutes = 15\n"
+            'focus_blocks = ["09:30-11:30"]\n'
+        ),
+    }
+
+    bundle_paths: list[str] = []
+    for path, content in templates.items():
+        if not path.exists():
+            path.write_text(content, encoding="utf-8")
+        bundle_paths.append(str(path))
+    return bundle_paths
+
+
 def compile_voice_kit(
     source: Path,
     out_dir: Path,
@@ -352,6 +442,7 @@ def compile_voice_kit(
     register: str = "general",
     max_shots: int = 4,
     author_label: str = "",
+    bundle: bool = False,
 ) -> dict:
     """Compile a personal corpus directory or file into replica.toml and voice-card.md."""
     if register not in REGISTER_L1_LIMITS:
@@ -416,6 +507,8 @@ def compile_voice_kit(
         encoding="utf-8",
     )
 
+    bundle_files = _scaffold_bundle_files(out_dir, author_label) if bundle else []
+
     return {
         "config_path": str(toml_path),
         "voice_card_path": str(card_path),
@@ -425,4 +518,5 @@ def compile_voice_kit(
         "skew_warning": skew_warning,
         "selected_exemplars": len(exemplars),
         "l1_limits": l1_limits,
+        "bundle_files": bundle_files,
     }

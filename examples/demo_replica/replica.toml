@@ -1,0 +1,26 @@
+# Replica configuration for examples/demo_replica (synthetic fixture)
+
+[meta]
+author = "Lin Chen (Demo)"
+register = "general"
+generated_at = "2026-12-04T00:00:00+00:00"
+doc_count = 4
+notes_docs = 1
+email_docs = 1
+general_docs = 2
+
+[profile]
+sentence_len_median = 34.0
+clause_len_median = 11.5
+burstiness_b = 0.25
+ascii_letter_pct = 12.0
+
+[l1_limits]
+"、" = 3.5
+"；" = 1.0
+"——" = 0.5
+"（）" = 3.0
+
+[linter]
+extra_banned = []
+disabled_rules = []
