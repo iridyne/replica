@@ -60,11 +60,11 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 - 落地零依赖核心模块 `stylometry`、`linter`、`observer` 与 `cli`，提供 `profile`、`lint`、`verify-edit`、`observe` 与一键 `demo` 命令。
 - 完成中文语域预设与误报标定，10 项单元测试及严格邮件检验全部通过，详见 [`docs/research/architecture.md`](docs/research/architecture.md) 与 [`examples/voice-card.example.md`](examples/voice-card.example.md)。
 
-### M1：面向新用户的 10 分钟开箱体系（下一步核心）
+### M1：面向新用户的 10 分钟开箱体系（核心已落地，待跨作者盲测校准）
 
-- 新增 `replica init <corpus_dir>` 向导命令，自动读取任意用户的历史 Markdown、纯文本或导出笔记，分离语域并输出可直接编辑的个人 `voice-card.md` 初稿与 L1 基线配置。
-- 规范统一配置格式 `replica.toml`，支持不同写作人群按场景调整标点容忍度、英文混写比例与专属禁用词清单。
-- 沉淀一份可直接放入任意 Agent 运行时的标准 `SKILL.md` 规范文件，打通零代码写入工作流的最后一步。
+- 已实现 `replica init <corpus_dir>` 语料编译器（[`src/replica/compiler.py`](src/replica/compiler.py)），支持读取任意目录或单文件的 `.md` / `.txt` / `.html` / `.jsonl`，剥离邮件头与 YAML Frontmatter，识别语域偏斜并通过 MMR 算法自动挑选低 AI 味原声正例生成 `voice-card.md` 与 `replica.toml`。
+- 已打通 `replica lint --config <replica.toml>` 配置驱动门禁，支持按作者校准后的标点阈值、自定义禁用词与 Track B 规则开关（Track A 缺陷硬拦截不可关闭）。
+- 已补充符合 `agentskills.io` 规范的标准技能文件 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成多文档示例语料 [`examples/demo_corpus/`](examples/demo_corpus/)，后续补充多作者盲测校准。
 
 ### M2：跨语域校准基准与误报治理
 

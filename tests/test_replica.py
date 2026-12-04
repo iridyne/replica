@@ -6,10 +6,12 @@ import json
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
-from replica.linter import lint_text, mask_protected_spans, verify_edit
+from replica.compiler import classify_register, compile_voice_kit, load_corpus_documents
+from replica.linter import lint_text, load_linter_config, mask_protected_spans, verify_edit
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
 
@@ -183,6 +185,89 @@ class ObserverTests(unittest.TestCase):
             self.assertEqual(summary["buckets"]["voice"], 2)
 
 
+class CompilerTests(unittest.TestCase):
+    def test_load_corpus_strips_frontmatter_and_email_headers_and_dedupes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".hidden").mkdir()
+            (root / ".hidden" / "ignored.md").write_text("不应该被读取。", encoding="utf-8")
+            (root / "a.md").write_text(
+                "---\ntitle: test\n---\n\n我们在接口层加了幂等校验，失败时直接退出非零状态码。",
+                encoding="utf-8",
+            )
+            (root / "b_dup.md").write_text(
+                "我们在接口层加了幂等校验，失败时直接退出非零状态码。",
+                encoding="utf-8",
+            )
+            (root / "mail.md").write_text(
+                "收件人：team@example.org\n主题：沟通架构\n---\n\n您好，\n\n附件是离线验证记录，欢迎随时约聊，祝好！",
+                encoding="utf-8",
+            )
+            docs = load_corpus_documents(root)
+
+        self.assertEqual(len(docs), 2)
+        texts = {d["text"] for d in docs}
+        self.assertIn("我们在接口层加了幂等校验，失败时直接退出非零状态码。", texts)
+        self.assertIn("您好，\n\n附件是离线验证记录，欢迎随时约聊，祝好！", texts)
+        regs = {d["source"]: d["register"] for d in docs}
+        self.assertEqual(regs["mail.md"], "email")
+        self.assertEqual(classify_register("昨天感觉很累，其实只是参数漏了。"), "notes")
+
+    def test_compile_voice_kit_filters_pii_slop_warns_skew_and_drives_linter_config(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            corpus = tmp / "corpus"
+            corpus.mkdir()
+            out_dir = tmp / "kit"
+            for i in range(5):
+                (corpus / f"note_{i}.md").write_text(
+                    f"今天调试了第 {i + 1} 组配置脚本，感觉静默返回 0 最误事。\n\n"
+                    f"后来我在入口处补充了第 {i + 1} 版参数检查，耗费时间从 40 分钟降到 6 分钟，效果很稳。",
+                    encoding="utf-8",
+                )
+            (corpus / "pii_and_slop.md").write_text(
+                "联系人邮箱 test@example.org 手机 13800138000，这段不应选进示例。\n\n"
+                "这不是普通修改，而是全面赋能并打造全闭环底座，实现势能跃迁。\n\n"
+                "团队在上线前核对了关键指标 99.5% 与异常回滚开关，每次回归只跑 30 秒。",
+                encoding="utf-8",
+            )
+
+            summary = compile_voice_kit(corpus, out_dir, register="email", max_shots=3, author_label="tester")
+            self.assertTrue(summary["skew_warning"])
+            cfg_path = Path(summary["config_path"])
+            card_path = Path(summary["voice_card_path"])
+            self.assertTrue(cfg_path.exists())
+            self.assertTrue(card_path.exists())
+
+            raw_toml = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(raw_toml["meta"]["register"], "email")
+            card_txt = card_path.read_text(encoding="utf-8")
+            self.assertIn("Register-Skew Notice", card_txt)
+            self.assertNotIn("13800138000", card_txt)
+            self.assertNotIn("test@example.org", card_txt)
+            self.assertNotIn("全面赋能并打造全闭环底座", card_txt)
+
+            # Customize extra_banned & disabled_rules in replica.toml and verify config loader + Track A protection
+            updated_toml = cfg_path.read_text(encoding="utf-8").replace(
+                "extra_banned = []\ndisabled_rules = []",
+                'extra_banned = ["内部代号"]\ndisabled_rules = ["zh-unprompted-negation"]',
+            )
+            cfg_path.write_text(updated_toml, encoding="utf-8")
+            cfg = load_linter_config(cfg_path)
+            res = lint_text(
+                "这不是普通写法，而是用了内部代号 [TODO: fix]。",
+                register=cfg["register"],
+                l1_limits=cfg["l1_limits"],
+                extra_banned=cfg["extra_banned"],
+                disabled_rules=cfg["disabled_rules"],
+            )
+            defect_ids = {f["rule_id"] for f in res["defects"]}
+            sug_ids = {f["rule_id"] for f in res["suggestions"]}
+            self.assertIn("forbidden-term", defect_ids)
+            self.assertIn("unfilled-placeholder", defect_ids)
+            self.assertNotIn("zh-unprompted-negation", sug_ids)
+
+
 class CLISmokeTests(unittest.TestCase):
     def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = {"PYTHONPATH": str(ROOT / "src")}
@@ -198,6 +283,18 @@ class CLISmokeTests(unittest.TestCase):
         r_demo = self._run_cli("demo")
         self.assertEqual(r_demo.returncode, 0, r_demo.stdout + r_demo.stderr)
         self.assertIn("DEMO_STATUS: OK", r_demo.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            kit_dir = Path(td) / "kit"
+            r_init = self._run_cli("init", "examples/demo_corpus", "--out", str(kit_dir), "--register", "general", "--shots", "3")
+            self.assertEqual(r_init.returncode, 0, r_init.stdout + r_init.stderr)
+            self.assertTrue((kit_dir / "replica.toml").exists())
+            self.assertTrue((kit_dir / "voice-card.md").exists())
+
+            r_cfg_clean = self._run_cli(
+                "lint", "examples/sample_clean_zh.txt", "--config", str(kit_dir / "replica.toml"), "--plain-text", "--strict"
+            )
+            self.assertEqual(r_cfg_clean.returncode, 0, r_cfg_clean.stdout + r_cfg_clean.stderr)
 
         r_clean = self._run_cli("lint", "examples/sample_clean_zh.txt", "--plain-text", "--strict")
         self.assertEqual(r_clean.returncode, 0, r_clean.stdout + r_clean.stderr)

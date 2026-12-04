@@ -1,0 +1,428 @@
+"""Corpus-to-voice-card and TOML configuration compiler (stdlib-only, zero dependencies)."""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from .linter import REGISTER_L1_LIMITS, lint_text
+from .stylometry import parse_corpus_file, profile_texts
+
+_SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl"})
+_SKIP_DIRS = frozenset({"__pycache__", "node_modules"})
+
+_YAML_FRONTMATTER_RE = re.compile(r"\A---\s*\n.*?\n---\s*(?:\n|$)", re.DOTALL)
+_EMAIL_HEADER_KEY_RE = re.compile(r"^(?:收件人|主题|发件人|抄送|To|Subject|From)[：:]")
+_EMAIL_GREETING_RE = re.compile(
+    r"(?:^|\n)\s*(?:您好|你好|祝好|期望进一步|感谢抽空|Hi\s|Hello\s|Dear\s|Best,|Regards,)"
+)
+_NOTES_CUE_RE = re.compile(r"(?:感觉|觉得|好像|说实话|其实|今天|昨晚|刚发现|反思)")
+_PII_RE = re.compile(
+    r"(?:(?<!\d)1[3-9]\d{9}(?!\d)|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})"
+)
+_SEVERE_TRACK_B = frozenset(
+    {"zh-buzzword-cluster", "zh-unprompted-negation", "zh-throat-clearing"}
+)
+
+
+def _strip_doc_metadata(raw: str, suffix: str) -> str:
+    text = raw.lstrip("\ufeff")
+    if suffix not in (".md", ".txt"):
+        return text.strip()
+
+    text = _YAML_FRONTMATTER_RE.sub("", text, count=1)
+    lines = text.splitlines()
+    for idx, line in enumerate(lines[:10]):
+        if line.strip() == "---" and any(
+            _EMAIL_HEADER_KEY_RE.match(prev.strip()) for prev in lines[:idx]
+        ):
+            text = "\n".join(lines[idx + 1 :])
+            break
+    return text.strip()
+
+
+def classify_register(text: str) -> str:
+    """Classify a prose document as email, notes, or general."""
+    if _EMAIL_GREETING_RE.search(text):
+        return "email"
+    cue_hits = len(_NOTES_CUE_RE.findall(text))
+    nws = len(re.sub(r"\s+", "", text))
+    if cue_hits >= 2 or (cue_hits >= 1 and nws < 220):
+        return "notes"
+    return "general"
+
+
+def load_corpus_documents(source: Path) -> list[dict]:
+    """Load and deduplicate documents from a file or directory."""
+    if not source.exists():
+        raise FileNotFoundError(f"Corpus source not found: {source}")
+
+    files: list[Path] = []
+    if source.is_file():
+        files = [source]
+    else:
+        for candidate in sorted(source.rglob("*")):
+            if not candidate.is_file():
+                continue
+            rel_parts = candidate.relative_to(source).parts
+            if any(part.startswith(".") or part in _SKIP_DIRS for part in rel_parts):
+                continue
+            if candidate.suffix.lower() in _SUPPORTED_SUFFIXES:
+                files.append(candidate)
+
+    seen_hashes: set[str] = set()
+    docs: list[dict] = []
+    for path in files:
+        suffix = path.suffix.lower()
+        rel = path.name if source.is_file() else str(path.relative_to(source))
+        for raw_doc in parse_corpus_file(path):
+            cleaned = _strip_doc_metadata(raw_doc, suffix)
+            if not cleaned:
+                continue
+            norm = re.sub(r"\s+", " ", cleaned).strip()
+            digest = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:16]
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
+            docs.append(
+                {
+                    "source": rel,
+                    "text": cleaned,
+                    "register": classify_register(cleaned),
+                }
+            )
+    return docs
+
+
+def _char_bigrams(text: str) -> set[str]:
+    compact = re.sub(r"\s+", "", text)
+    if len(compact) < 2:
+        return {compact} if compact else set()
+    return {compact[i : i + 2] for i in range(len(compact) - 1)}
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    union = len(a | b)
+    return len(a & b) / union if union else 0.0
+
+
+def _extract_candidates(docs: list[dict], *, min_chars: int, max_chars: int) -> list[dict]:
+    seen: set[str] = set()
+    out: list[dict] = []
+    for doc in docs:
+        pieces: list[str] = []
+        raw_doc = doc["text"]
+        doc_nws = len(re.sub(r"\s+", "", raw_doc))
+        if min_chars <= doc_nws <= max_chars and "|---" not in raw_doc:
+            pieces.append(raw_doc.strip())
+        for para in re.split(r"\n\s*\n", raw_doc):
+            p = para.strip()
+            if p:
+                pieces.append(p)
+
+        for piece in pieces:
+            stripped = piece.strip()
+            if stripped.startswith(("#", "|", ">", "```")) or "|---" in stripped:
+                continue
+            nws = len(re.sub(r"\s+", "", stripped))
+            if not (min_chars <= nws <= max_chars):
+                continue
+            if _PII_RE.search(stripped):
+                continue
+            key = hashlib.sha256(re.sub(r"\s+", " ", stripped).encode("utf-8")).hexdigest()[:16]
+            if key in seen:
+                continue
+            seen.add(key)
+
+            lint_res = lint_text(stripped, register=doc["register"])
+            if lint_res["defects"]:
+                continue
+            sug_ids = {s["rule_id"] for s in lint_res["suggestions"]}
+            if sug_ids & _SEVERE_TRACK_B:
+                continue
+
+            prof = lint_res["profile"]
+            out.append(
+                {
+                    "text": stripped,
+                    "source": doc["source"],
+                    "register": doc["register"],
+                    "clause_med": prof["clause_len_median"],
+                    "sug_count": len(lint_res["suggestions"]),
+                    "bigrams": _char_bigrams(stripped),
+                }
+            )
+    return out
+
+
+def select_exemplars(
+    docs: list[dict],
+    profile: dict,
+    *,
+    max_shots: int = 4,
+    target_register: str = "general",
+) -> list[dict]:
+    """Pick clean, diverse, voice-representative prose exemplars using MMR."""
+    if max_shots <= 0 or not docs:
+        return []
+
+    candidates = _extract_candidates(docs, min_chars=50, max_chars=280)
+    if len(candidates) < max_shots:
+        extra = _extract_candidates(docs, min_chars=30, max_chars=360)
+        seen_txt = {c["text"] for c in candidates}
+        candidates.extend(c for c in extra if c["text"] not in seen_txt)
+
+    if not candidates:
+        return []
+
+    target_clause = float(profile.get("clause_len_median") or 12.0)
+    scored: list[dict] = []
+    for cand in candidates:
+        t = cand["text"]
+        reg_bonus = 2.0 if cand["register"] == target_register else (0.8 if cand["register"] == "general" else 0.0)
+        cadence_score = max(0.0, 2.0 - abs(cand["clause_med"] - target_clause) / 6.0)
+        spec_bonus = (
+            (1.0 if re.search(r"\d", t) else 0.0)
+            + (0.6 if re.search(r"[A-Za-z]{2,}", t) else 0.0)
+            + (0.6 if "。" in t else 0.0)
+        )
+        clean_bonus = 1.5 if cand["sug_count"] == 0 else -0.5 * cand["sug_count"]
+        raw_score = reg_bonus + cadence_score + spec_bonus + clean_bonus
+        scored.append({**cand, "raw_score": raw_score})
+
+    lo = min(c["raw_score"] for c in scored)
+    hi = max(c["raw_score"] for c in scored)
+    span = hi - lo
+    for c in scored:
+        c["norm_score"] = (c["raw_score"] - lo) / span if span > 0 else 1.0
+
+    selected_cands: list[dict] = []
+    pool = list(scored)
+    while pool and len(selected_cands) < max_shots:
+        best_idx = 0
+        best_mmr = -1e9
+        for idx, cand in enumerate(pool):
+            max_sim = max(
+                (_jaccard(cand["bigrams"], prev["bigrams"]) for prev in selected_cands),
+                default=0.0,
+            )
+            mmr = 0.65 * cand["norm_score"] - 0.35 * max_sim
+            if mmr > best_mmr:
+                best_mmr = mmr
+                best_idx = idx
+        selected_cands.append(pool.pop(best_idx))
+
+    return [
+        {
+            "text": chosen["text"],
+            "source": chosen["source"],
+            "register": chosen["register"],
+            "score": round(chosen["raw_score"], 2),
+        }
+        for chosen in selected_cands
+    ]
+
+
+def derive_l1_limits(profile: dict, register: str) -> dict[str, float]:
+    """Calibrate per-register L1 punctuation limits gently toward observed prose habits."""
+    if register not in REGISTER_L1_LIMITS:
+        raise ValueError(f"Unknown register {register!r}; expected one of {tuple(REGISTER_L1_LIMITS)}")
+    limits = dict(REGISTER_L1_LIMITS[register])
+    pmap = profile.get("punctuation_per_1k") or {}
+
+    if pmap.get("、", 0.0) > limits["、"]:
+        limits["、"] = min(9.0, round(max(limits["、"], pmap["、"] * 1.25), 1))
+
+    paren_rate = (float(pmap.get("（", 0.0)) + float(pmap.get("）", 0.0))) / 2.0
+    if paren_rate > limits["（）"]:
+        limits["（）"] = min(6.0, round(max(limits["（）"], paren_rate * 1.25), 1))
+
+    return limits
+
+
+def _format_toml(
+    *,
+    author_label: str,
+    register: str,
+    generated_at: str,
+    profile: dict,
+    l1_limits: dict[str, float],
+    reg_counts: dict[str, int],
+) -> str:
+    lines = [
+        "# Replica configuration generated by `replica init`",
+        "",
+        "[meta]",
+        f"author = {json.dumps(author_label or 'default', ensure_ascii=False)}",
+        f"register = {json.dumps(register, ensure_ascii=False)}",
+        f"generated_at = {json.dumps(generated_at, ensure_ascii=False)}",
+        f"doc_count = {int(profile['doc_count'])}",
+        f"notes_docs = {int(reg_counts.get('notes', 0))}",
+        f"email_docs = {int(reg_counts.get('email', 0))}",
+        f"general_docs = {int(reg_counts.get('general', 0))}",
+        "",
+        "[profile]",
+        f"sentence_len_median = {profile['sentence_len_median']}",
+        f"clause_len_median = {profile['clause_len_median']}",
+        f"burstiness_b = {profile['burstiness_b']}",
+        f"ascii_letter_pct = {profile['ascii_letter_pct']}",
+        "",
+        "[l1_limits]",
+    ]
+    for mark in ("、", "；", "——", "（）"):
+        lines.append(f"{json.dumps(mark, ensure_ascii=False)} = {l1_limits[mark]}")
+    lines.extend(
+        [
+            "",
+            "[linter]",
+            "extra_banned = []",
+            "disabled_rules = []",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _format_voice_card(
+    *,
+    author_label: str,
+    register: str,
+    profile: dict,
+    l1_limits: dict[str, float],
+    reg_counts: dict[str, int],
+    skew_warning: bool,
+    exemplars: list[dict],
+) -> str:
+    pmap = profile["punctuation_per_1k"]
+    title = f"# Voice Card ({author_label})" if author_label else "# Voice Card"
+    lines = [
+        title,
+        "",
+        f"> Register: `{register}` | Corpus: `{profile['doc_count']}` docs (`{profile['non_ws_chars']}` non-ws chars) | Measured split: notes `{reg_counts.get('notes', 0)}`, email `{reg_counts.get('email', 0)}`, general `{reg_counts.get('general', 0)}`",
+        "",
+    ]
+    if skew_warning:
+        lines.extend(
+            [
+                "> **Register-Skew Notice**: >80% of indexed documents are informal notes while target register is `email`. Do not copy diary markers into outreach drafts; pair Stage-1 generation with external examples or `observe` pairs.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "## 1. Stage-1 Generative Floor (`nofluff` 2 Tests + 5 Rules)",
+            "",
+            "- **Deletion Test**: Drop any adjective, clause, or transition that removes zero facts.",
+            "- **Follow-up Test**: Every claim or technical term must answer 'what concrete failure or mechanism does this refer to?'.",
+            "- **No decorative colloquial swaps**: Name actual failures and deterministic guards plainly instead of dressing abstractions in slang.",
+            "- **No fake antitheses or label colons**: Drop unprompted `不是…而是…` reversals and `短标签：正文` lines.",
+            "- **Unpack compressed sentences**: Split single-sentence `先…再…看…` chains and `>15`-char pre-modifiers into short declarative clauses.",
+            "",
+            "## 2. Measured L1 Cadence & Guardrail Targets",
+            "",
+            f"- **Sentence / Clause median**: `{profile['sentence_len_median']}` / `{profile['clause_len_median']}` chars | **ASCII code-switching**: `{profile['ascii_letter_pct']}%`",
+            f"- **Comma (`，`) / Period (`。`) baseline**: `{pmap['，']}/1k` / `{pmap['。']}/1k`",
+            f"- **Linter caps (`{register}`)**: `、` <= `{l1_limits['、']}/1k`, `；` <= `{l1_limits['；']}/1k`, `——` <= `{l1_limits['——']}/1k`, `（）` <= `{l1_limits['（）']}/1k`",
+            "",
+            "## 3. Selected Positive Exemplars",
+            "",
+        ]
+    )
+    if exemplars:
+        for idx, ex in enumerate(exemplars, 1):
+            lines.append(f"### E{idx} (`{ex['register']}` · `{ex['source']}`)")
+            for qline in ex["text"].splitlines():
+                lines.append(f"> {qline}")
+            lines.append("")
+    else:
+        lines.append("_No clean 50–280 char exemplars passed quality filtering; add curated human excerpts manually._")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def compile_voice_kit(
+    source: Path,
+    out_dir: Path,
+    *,
+    register: str = "general",
+    max_shots: int = 4,
+    author_label: str = "",
+) -> dict:
+    """Compile a personal corpus directory or file into replica.toml and voice-card.md."""
+    if register not in REGISTER_L1_LIMITS:
+        raise ValueError(f"Unknown register {register!r}; expected one of {tuple(REGISTER_L1_LIMITS)}")
+
+    docs = load_corpus_documents(source)
+    if not docs:
+        raise ValueError(f"No readable prose documents found under: {source}")
+
+    reg_counts = {"notes": 0, "email": 0, "general": 0}
+    for d in docs:
+        reg_counts[d["register"]] = reg_counts.get(d["register"], 0) + 1
+
+    skew_warning = (
+        register == "email"
+        and len(docs) >= 3
+        and (reg_counts["notes"] / len(docs)) > 0.80
+    )
+
+    preferred_docs = [d for d in docs if d["register"] == register]
+    profile_source = (
+        [d["text"] for d in preferred_docs]
+        if len(preferred_docs) >= 2 and not skew_warning
+        else [d["text"] for d in docs]
+    )
+    profile = profile_texts(profile_source)
+    l1_limits = derive_l1_limits(profile, register)
+    exemplars = select_exemplars(
+        docs,
+        profile,
+        max_shots=max_shots,
+        target_register=register,
+    )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+    toml_path = out_dir / "replica.toml"
+    card_path = out_dir / "voice-card.md"
+
+    toml_path.write_text(
+        _format_toml(
+            author_label=author_label,
+            register=register,
+            generated_at=generated_at,
+            profile=profile,
+            l1_limits=l1_limits,
+            reg_counts=reg_counts,
+        ),
+        encoding="utf-8",
+    )
+    card_path.write_text(
+        _format_voice_card(
+            author_label=author_label,
+            register=register,
+            profile=profile,
+            l1_limits=l1_limits,
+            reg_counts=reg_counts,
+            skew_warning=skew_warning,
+            exemplars=exemplars,
+        ),
+        encoding="utf-8",
+    )
+
+    return {
+        "config_path": str(toml_path),
+        "voice_card_path": str(card_path),
+        "doc_count": len(docs),
+        "register": register,
+        "register_counts": reg_counts,
+        "skew_warning": skew_warning,
+        "selected_exemplars": len(exemplars),
+        "l1_limits": l1_limits,
+    }

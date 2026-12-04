@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from collections import Counter
+from pathlib import Path
 from typing import Iterable
 
 from .stylometry import profile_texts
@@ -99,6 +101,29 @@ def _finding(tier: str, rule_id: str, line: int, quote: str, message: str) -> di
     }
 
 
+def load_linter_config(config_path: Path) -> dict:
+    """Load register, L1 thresholds, and rule overrides from a replica.toml file."""
+    data = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    meta = data.get("meta") or {}
+    register = str(meta.get("register", "general"))
+    if register not in REGISTER_L1_LIMITS:
+        raise ValueError(f"Unknown register in {config_path}: {register!r}")
+
+    raw_limits = data.get("l1_limits") or {}
+    l1_limits = {str(k): float(v) for k, v in raw_limits.items()}
+
+    linter_cfg = data.get("linter") or {}
+    extra_banned = [str(x) for x in (linter_cfg.get("extra_banned") or []) if str(x)]
+    disabled_rules = [str(x) for x in (linter_cfg.get("disabled_rules") or []) if str(x)]
+
+    return {
+        "register": register,
+        "l1_limits": l1_limits,
+        "extra_banned": extra_banned,
+        "disabled_rules": disabled_rules,
+    }
+
+
 def lint_text(
     text: str,
     *,
@@ -106,6 +131,7 @@ def lint_text(
     register: str = "general",
     extra_banned: Iterable[str] | None = None,
     l1_limits: dict[str, float] | None = None,
+    disabled_rules: Iterable[str] | None = None,
 ) -> dict:
     """Run Stage-2 Track A (Defect) and Track B (Suggestion) checks on prose."""
     if register not in REGISTER_L1_LIMITS:
@@ -240,6 +266,10 @@ def lint_text(
                 break
         else:
             consec = 0
+
+    disabled = set(disabled_rules or ())
+    if disabled:
+        suggestions = [item for item in suggestions if item["rule_id"] not in disabled]
 
     return {"defects": defects, "suggestions": suggestions, "profile": prof}
 

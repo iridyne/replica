@@ -39,15 +39,18 @@ flowchart TD
 # Run directly with PYTHONPATH=src (or after `pip install -e . --no-deps`)
 export PYTHONPATH=src
 
-# 0. One-command zero-side-effect end-to-end demo (profile -> lint -> verify-edit -> observe)
+# 0. One-command zero-side-effect end-to-end demo (init -> profile -> lint -> verify-edit -> observe)
 python3 -m replica.cli demo
 
-# 1. Measure L1 Chinese/bilingual stylometric profile (.md / .txt / note .html)
+# 1. Compile a corpus directory or file into replica.toml + voice-card.md (10-min onboarding)
+python3 -m replica.cli init examples/demo_corpus --out private/kit --register general --shots 3
+
+# 2. Measure L1 Chinese/bilingual stylometric profile (.md / .txt / note .html)
 python3 -m replica.cli profile examples/sample_clean_zh.txt
 
-# 2. Lint prose under Track A (Defect) + Track B (Suggestion) rules (--register: general | email | notes)
+# 3. Lint prose under Track A (Defect) + Track B (Suggestion) rules (--config or --register)
 python3 -m replica.cli lint examples/sample_slop_zh.md --plain-text --strict
-python3 -m replica.cli lint examples/sample_clean_zh.txt --plain-text --register email --strict
+python3 -m replica.cli lint examples/sample_clean_zh.txt --config private/kit/replica.toml --plain-text --strict
 
 # 3. Verify edit preserves numbers/URLs and avoids second-order "不是…而是…" swaps
 python3 -m replica.cli verify-edit examples/sample_before.txt examples/sample_after.txt
@@ -72,6 +75,7 @@ All design choices rest on primary-source verification across open-source tools,
 | Document | Scope |
 |---|---|
 | [`ROADMAP.md`](ROADMAP.md) | Vision, cross-ecosystem synthesis, 5 core innovations, and M0–M4 milestones to generalize Replica for wider use |
+| [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | Portable `agentskills.io`-compliant workflow skill connecting `init`, `nofluff` drafting, `lint --config`, `verify-edit`, and `observe` |
 | [`docs/research/architecture.md`](docs/research/architecture.md) | Standalone Stage-1 Positive Voice Spec + Stage-2 Deterministic Gate + `original -> final` Edit Loop + Sealed Holdout & Conditional `MIRROR-F` LoRA threshold |
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | Primary-source survey of `13` anti-slop repos (`humanizer`, `Humanizer-zh`, `stop-slop`, `Stop-Slop-v2`, `shuorenhua`, `im-not-ai`, `deslopper`, `dislop`, `desloppify`, etc.), mechanisms `E01–E11`, counter-examples `CE01–CE08`, and 4 architecture options |
 | [`docs/research/voice-distillation-methods.md`](docs/research/voice-distillation-methods.md) | Code & issue audit of `6` voice/persona distillation repos (`nuwa-skill`, `distilly`, `ex-skill`, `writing-dna-skill`, `writing-style-skill`, `written-voice-replication`), unified pipeline, and script bug analysis |
