@@ -1,0 +1,165 @@
+"""Unit and CLI tests for replica (stdlib unittest, zero external dependencies)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from replica.linter import lint_text, mask_protected_spans, verify_edit
+from replica.observer import record_final, record_original, summarize_ledger
+from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class StylometryTests(unittest.TestCase):
+    def test_profile_texts_computes_exact_cadence_and_punctuation(self) -> None:
+        docs = [
+            "我们加了一道静态校验。此前配置静默失效，测试却报了绿。",
+            "脚本跑一次不到 50 毫秒。如果载荷缺少规则，直接退出报错！",
+        ]
+        prof = profile_texts(docs)
+        self.assertEqual(prof["doc_count"], 2)
+        self.assertEqual(prof["sentence_count"], 4)
+        self.assertGreater(prof["non_ws_chars"], 40)
+        self.assertEqual(prof["punctuation_per_1k"]["；"], 0.0)
+        self.assertEqual(prof["punctuation_per_1k"]["「"], 0.0)
+        self.assertGreater(prof["punctuation_per_1k"]["。"], 20.0)
+        md = format_markdown_report(prof, "synthetic")
+        self.assertIn("Burstiness", md)
+        self.assertNotIn("静默失效", md)
+
+    def test_parse_synthetic_html_notes(self) -> None:
+        html_doc = (
+            '<html><body>'
+            '<div class="memo"><div class="content">第一条笔记。<br/>第二句在这里。</div></div>'
+            '<div class="memo"><div class="content">另一段思考，没有列表。</div></div>'
+            "</body></html>"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "notes.html"
+            p.write_text(html_doc, encoding="utf-8")
+            docs = parse_corpus_file(p)
+        self.assertEqual(len(docs), 2)
+        self.assertEqual(docs[0], "第一条笔记。\n第二句在这里。")
+
+
+class LinterTests(unittest.TestCase):
+    def test_track_a_defects_and_plain_text_mode(self) -> None:
+        sample = "当然可以！**重要**：查看 `code` [TODO: fill] [oaicite:2]\n> quoted"
+        res = lint_text(sample, plain_text=True, extra_banned=["禁止词"])
+        rule_ids = {f["rule_id"] for f in res["defects"]}
+        self.assertTrue(
+            {
+                "chatbot-wrapper",
+                "plain-markdown-bold",
+                "plain-markdown-backtick",
+                "plain-markdown-quote",
+                "unfilled-placeholder",
+                "chatbot-citation-leak",
+            }.issubset(rule_ids)
+        )
+
+    def test_quoted_specimen_and_single_buzzword_exempt(self) -> None:
+        clean = (
+            '控制论里的闭环控制不等于商业黑话里的“赋能、抓手、闭环、底座”。\n'
+            "我们只在一个请求里检查 JSON Schema 是否完整。"
+        )
+        res = lint_text(clean)
+        self.assertEqual(res["defects"], [])
+        self.assertEqual(res["suggestions"], [])
+        masked = mask_protected_spans('前文保留“赋能、闭环、底座”不误报。')
+        self.assertNotIn("赋能", masked)
+
+    def test_track_b_catches_noun_stack_buzzwords_and_antithesis(self) -> None:
+        slop = (
+            "值得注意的是，通过只读白名单、路径校验阻断幻觉，保证服务稳健。\n\n"
+            "这不是简单的脚本修改，而是全面赋能并打造全闭环底座，实现势能跃迁。"
+        )
+        res = lint_text(slop)
+        rule_ids = {f["rule_id"] for f in res["suggestions"]}
+        self.assertIn("zh-throat-clearing", rule_ids)
+        self.assertIn("zh-noun-stack-slogan", rule_ids)
+        self.assertIn("zh-unprompted-negation", rule_ids)
+        self.assertIn("zh-buzzword-cluster", rule_ids)
+
+    def test_verify_edit_catches_dropped_metric_fabricated_url_and_second_order_slop(self) -> None:
+        before = "系统峰值 8000 QPS，成功率 99.5%，文档见 https://example.org/spec。"
+        bad_drop = "系统处理性能很高，成功率 99.5%，文档见 https://example.org/spec。"
+        res_drop = verify_edit(before, bad_drop)
+        self.assertFalse(res_drop["ok"])
+        self.assertIn("num:8000QPS", res_drop["dropped"])
+
+        bad_fab = before + " 详见 https://fabricated.example/fake 。"
+        res_fab = verify_edit(before, bad_fab)
+        self.assertFalse(res_fab["ok"])
+        self.assertIn("url:https://fabricated.example/fake", res_fab["fabricated"])
+
+        bad_swap = "这不是一次普通优化，而是系统达到 8000 QPS、成功率 99.5% 的体现，见 https://example.org/spec。"
+        res_swap = verify_edit(before, bad_swap)
+        self.assertFalse(res_swap["ok"])
+        self.assertTrue(res_swap["second_order_slop"])
+
+        good_after = "该服务稳定在 8000 QPS、成功率 99.5%，具体说明见 https://example.org/spec。"
+        res_good = verify_edit(before, good_after)
+        self.assertTrue(res_good["ok"])
+
+
+class ObserverTests(unittest.TestCase):
+    def test_full_text_preservation_without_truncation(self) -> None:
+        long_orig = ("这是一段超过三千字的工程测试文本，用来验证无截断日志记录。" * 140) + "\nTAIL_MARKER"
+        long_final = long_orig.replace("TAIL_MARKER", "EDITED_TAIL_MARKER")
+        with tempfile.TemporaryDirectory() as td:
+            ledger = Path(td) / "edits.jsonl"
+            o1 = record_original(ledger, long_orig, register="cold-email", label="long-case")
+            self.assertGreater(len(o1["text"]), 4000)
+            self.assertTrue(o1["text"].endswith("TAIL_MARKER"))
+
+            f1 = record_final(ledger, o1["entry_id"], long_final, bucket="voice")
+            self.assertFalse(f1["no_change"])
+            self.assertTrue(f1["text"].endswith("EDITED_TAIL_MARKER"))
+
+            o2 = record_original(ledger, "短文原样通过。", register="cold-email")
+            f2 = record_final(ledger, o2["entry_id"], "短文原样通过。", bucket="voice")
+            self.assertTrue(f2["no_change"])
+
+            summary = summarize_ledger(ledger)
+            self.assertEqual(summary["originals"], 2)
+            self.assertEqual(summary["finals"], 2)
+            self.assertEqual(summary["no_change"], 1)
+            self.assertEqual(summary["buckets"]["voice"], 2)
+
+
+class CLISmokeTests(unittest.TestCase):
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = {"PYTHONPATH": str(ROOT / "src")}
+        return subprocess.run(
+            [sys.executable, "-m", "replica.cli", *args],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_cli_examples(self) -> None:
+        r_clean = self._run_cli("lint", "examples/sample_clean_zh.txt", "--plain-text", "--strict")
+        self.assertEqual(r_clean.returncode, 0, r_clean.stdout + r_clean.stderr)
+
+        r_slop = self._run_cli("lint", "examples/sample_slop_zh.md", "--plain-text")
+        self.assertEqual(r_slop.returncode, 1)
+
+        r_ver = self._run_cli("verify-edit", "examples/sample_before.txt", "examples/sample_after.txt")
+        self.assertEqual(r_ver.returncode, 0, r_ver.stdout + r_ver.stderr)
+
+        r_prof = self._run_cli("profile", "examples/sample_clean_zh.txt", "--json")
+        self.assertEqual(r_prof.returncode, 0)
+        payload = json.loads(r_prof.stdout)
+        self.assertEqual(payload["doc_count"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

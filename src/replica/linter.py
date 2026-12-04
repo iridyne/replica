@@ -1,0 +1,241 @@
+"""Deterministic dual-track prose linter and post-edit fact verifier (stdlib-only)."""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from typing import Iterable
+
+from .stylometry import profile_texts
+
+DEFAULT_BUZZWORDS = (
+    "抓手",
+    "赋能",
+    "闭环",
+    "底座",
+    "心智",
+    "组合拳",
+    "跃迁",
+    "破局",
+    "矩阵",
+    "势能",
+)
+
+DEFAULT_L1_LIMITS = {
+    "、": 3.5,
+    "；": 1.0,
+    "——": 0.5,
+    "（）": 3.0,
+}
+
+_FENCED_CODE_RE = re.compile(r"(?m)^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$")
+_INLINE_CODE_RE = re.compile(r"(?<!`)(`+)([^`\n]+?)\1(?!`)")
+_URL_RE = re.compile(r"https?://[^\s)>\]\"']+")
+_QUOTED_SPECIMEN_RE = re.compile(r"(?:“[^”\n]{1,60}”|「[^」\n]{1,60}」|『[^』\n]{1,60}』|\"[^\"\n]{1,60}\")")
+
+# Track A deterministic defect regexes
+_PLACEHOLDER_RE = re.compile(r"\[(?:TODO[^\]]*|公司名称|insert[^\]]*|\.\.\.)\]", re.IGNORECASE)
+_CHATBOT_WRAPPER_RE = re.compile(
+    r"(?:当然可以！|希望以上内容对您有所帮助|如果您需要进一步调整|I hope this helps|Great question!)",
+    re.IGNORECASE,
+)
+_OAICITE_RE = re.compile(r"\[oaicite:\d+\]")
+
+# Track B deterministic structural slop regexes
+_NOUN_STACK_SLOGAN_RE = re.compile(
+    r"(?:包括|通过|基于)[^，。\n]{4,28}(?:校验|白名单|检查|机制)(?:阻断|保证|确保|保障|提升|打通)"
+)
+_ANTITHESIS_RE = re.compile(r"(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是")
+_THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋庸置疑|众所周知|先坦诚说明)[，,：:]")
+_MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
+
+# Fact-gate token extractors (numeric+unit, percentages, URLs, inline code)
+_NUMERIC_TOKEN_RE = re.compile(
+    r"(?<![0-9A-Za-z_])\d+(?:\.\d+)?\s*(?:%|ms|s|h|天|小时|分钟|秒|MB|GB|KB|QPS|PR|倍|次|人|篇|年|月|日|万|亿|k|K|M|x|X)?(?![0-9A-Za-z_])"
+)
+
+
+def _blank_keep_newlines(match: re.Match[str]) -> str:
+    return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
+
+
+def mask_protected_spans(text: str, *, mask_quotes: bool = True) -> str:
+    """Replace code, URLs, and optional quoted spans with spaces while preserving line numbers."""
+    masked = _FENCED_CODE_RE.sub(_blank_keep_newlines, text)
+    masked = _INLINE_CODE_RE.sub(_blank_keep_newlines, masked)
+    masked = _URL_RE.sub(_blank_keep_newlines, masked)
+    if mask_quotes:
+        masked = _QUOTED_SPECIMEN_RE.sub(_blank_keep_newlines, masked)
+    return masked
+
+
+def _line_number_at(text: str, index: int) -> int:
+    return text.count("\n", 0, max(0, index)) + 1
+
+
+def _finding(tier: str, rule_id: str, line: int, quote: str, message: str) -> dict:
+    return {
+        "tier": tier,
+        "rule_id": rule_id,
+        "line": line,
+        "quote": quote.strip()[:120],
+        "message": message,
+    }
+
+
+def lint_text(
+    text: str,
+    *,
+    plain_text: bool = False,
+    extra_banned: Iterable[str] | None = None,
+    l1_limits: dict[str, float] | None = None,
+) -> dict:
+    """Run Stage-2 Track A (Defect) and Track B (Suggestion) checks on prose."""
+    defects: list[dict] = []
+    suggestions: list[dict] = []
+
+    code_url_masked = mask_protected_spans(text, mask_quotes=False)
+    full_masked = mask_protected_spans(text, mask_quotes=True)
+
+    # --- Track A: Objective Defects ---
+    for m in _PLACEHOLDER_RE.finditer(code_url_masked):
+        defects.append(_finding("defect", "unfilled-placeholder", _line_number_at(text, m.start()), m.group(0), "Replace or remove unfilled bracket placeholder."))
+
+    for m in _OAICITE_RE.finditer(text):
+        defects.append(_finding("defect", "chatbot-citation-leak", _line_number_at(text, m.start()), m.group(0), "Remove leaked internal citation tag."))
+
+    for m in _CHATBOT_WRAPPER_RE.finditer(text):
+        defects.append(_finding("defect", "chatbot-wrapper", _line_number_at(text, m.start()), m.group(0), "Delete leftover AI assistant greeting or closing wrapper."))
+
+    if extra_banned:
+        for term in extra_banned:
+            if not term:
+                continue
+            idx = text.find(term)
+            if idx != -1:
+                defects.append(_finding("defect", "forbidden-term", _line_number_at(text, idx), term, f"Blocked restricted term: {term}"))
+
+    if plain_text:
+        for lineno, raw_line in enumerate(text.splitlines(), 1):
+            if "**" in raw_line:
+                defects.append(_finding("defect", "plain-markdown-bold", lineno, raw_line, "Plain-text email/message must not contain '**' bold markers."))
+            if "`" in raw_line:
+                defects.append(_finding("defect", "plain-markdown-backtick", lineno, raw_line, "Plain-text email/message must not contain backtick markers."))
+            if re.match(r"^#{1,6}\s+", raw_line):
+                defects.append(_finding("defect", "plain-markdown-heading", lineno, raw_line, "Plain-text email/message must not contain Markdown '#' headings."))
+            if re.match(r"^>\s+", raw_line):
+                defects.append(_finding("defect", "plain-markdown-quote", lineno, raw_line, "Remove leading '> ' quote marker from plain text."))
+
+    # --- Track B: Stylistic & Structural Suggestions (scanned on quote/code-masked text) ---
+    for lineno, (raw_line, m_line) in enumerate(zip(text.splitlines(), full_masked.splitlines()), 1):
+        stripped_m = m_line.strip()
+        if not stripped_m:
+            continue
+        if _NOUN_STACK_SLOGAN_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-noun-stack-slogan", lineno, raw_line, "Unpack compressed noun stack + slogan verb into 'how it fails -> how code stops it'.")
+            )
+        if _ANTITHESIS_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-unprompted-negation", lineno, raw_line, "Drop dramatic '不是…而是…' reversal unless contrasting an explicit prior claim.")
+            )
+        if _THROAT_CLEARING_RE.match(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-throat-clearing", lineno, raw_line, "Remove filler transition opener and state the point directly.")
+            )
+        if _MORALIZING_CLOSER_RE.match(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-moralizing-closer", lineno, raw_line, "Remove essay/poster moralizing closer.")
+            )
+
+    # Paragraph-level buzzword co-occurrence (>=3 hits outside quoted specimens)
+    offset = 0
+    for para in re.split(r"(\n\s*\n)", full_masked):
+        if para.strip() and not re.fullmatch(r"\n\s*\n", para):
+            hits = [w for w in DEFAULT_BUZZWORDS if w in para]
+            if len(hits) >= 3:
+                suggestions.append(
+                    _finding(
+                        "suggestion",
+                        "zh-buzzword-cluster",
+                        _line_number_at(full_masked, offset),
+                        text[offset : offset + 120].replace("\n", " "),
+                        f"Paragraph packs {len(hits)} AI buzzwords ({', '.join(hits)}); replace with concrete mechanisms.",
+                    )
+                )
+        offset += len(para)
+
+    # L1 punctuation & 3+ long-sentence monotony checks
+    prof = profile_texts([text])
+    limits = dict(DEFAULT_L1_LIMITS)
+    if l1_limits:
+        limits.update(l1_limits)
+
+    if prof["non_ws_chars"] >= 200:
+        pmap = prof["punctuation_per_1k"]
+        checks = [
+            ("、", pmap["、"]),
+            ("；", pmap["；"]),
+            ("——", pmap["——"]),
+            ("（）", round((pmap["（"] + pmap["）"]) / 2.0, 2)),
+        ]
+        for label, rate in checks:
+            cap = limits.get(label)
+            if cap is not None and rate > cap:
+                suggestions.append(
+                    _finding("suggestion", "l1-punctuation-drift", 1, f"{label}={rate}/1k", f"Punctuation '{label}' density {rate}/1k exceeds target limit {cap}/1k.")
+                )
+
+    # 3+ consecutive sentences > 75 non-whitespace chars
+    sents = [s.strip() for s in re.split(r"[。！？\n]+", code_url_masked) if len(re.sub(r"\s+", "", s)) >= 4]
+    consec = 0
+    for s in sents:
+        if len(re.sub(r"\s+", "", s)) > 75:
+            consec += 1
+            if consec == 3:
+                suggestions.append(
+                    _finding("suggestion", "long-sentence-monotony", 1, s, "Three consecutive sentences exceed 75 non-whitespace chars; insert a crisp short verdict.")
+                )
+                break
+        else:
+            consec = 0
+
+    return {"defects": defects, "suggestions": suggestions, "profile": prof}
+
+
+def _extract_fact_tokens(text: str) -> Counter[str]:
+    tokens: Counter[str] = Counter()
+    for url in _URL_RE.findall(text):
+        tokens[f"url:{url.rstrip('.,;)')}"] += 1
+    for m in _INLINE_CODE_RE.finditer(text):
+        tokens[f"code:{m.group(2).strip()}"] += 1
+    no_urls = _URL_RE.sub(" ", text)
+    for m in _NUMERIC_TOKEN_RE.finditer(no_urls):
+        norm = re.sub(r"\s+", "", m.group(0))
+        # Ignore isolated 1-digit list markers like "1" unless attached to a unit/decimal
+        if re.fullmatch(r"\d", norm):
+            continue
+        tokens[f"num:{norm}"] += 1
+    return tokens
+
+
+def verify_edit(before: str, after: str) -> dict:
+    """Verify factual parity (numbers, URLs, inline code) and reject second-order slop swaps."""
+    b_tokens = _extract_fact_tokens(before)
+    a_tokens = _extract_fact_tokens(after)
+
+    dropped = sorted((b_tokens - a_tokens).elements())
+    fabricated = sorted((a_tokens - b_tokens).elements())
+
+    before_masked = mask_protected_spans(before, mask_quotes=True)
+    after_masked = mask_protected_spans(after, mask_quotes=True)
+    b_anti = Counter(m.group(0) for m in _ANTITHESIS_RE.finditer(before_masked))
+    a_anti = Counter(m.group(0) for m in _ANTITHESIS_RE.finditer(after_masked))
+    second_order_slop = sorted((a_anti - b_anti).elements())
+
+    return {
+        "ok": not (dropped or fabricated or second_order_slop),
+        "dropped": dropped,
+        "fabricated": fabricated,
+        "second_order_slop": second_order_slop,
+    }

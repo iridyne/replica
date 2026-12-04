@@ -1,0 +1,19 @@
+# Private corpora & raw exports (never commit)
+raw-corpus/
+private/
+*.html
+*.jsonl
+
+# Python & tooling caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+
+# OS & editor artifacts
+.DS_Store
+.env
+.env.*
