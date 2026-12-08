@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from collections import Counter
@@ -21,6 +22,43 @@ DEFAULT_BUZZWORDS = (
     "破局",
     "矩阵",
     "势能",
+)
+
+# Universal candidate catalog of Chinese LLM "mannered prose" & insider-cosplay idioms.
+# Never applied blindly: only terms with 0 hits in a user's own compiled corpus (lexicon.json)
+# trigger `personal-oov-jargon`, so every author keeps the terms they genuinely use.
+DEFAULT_MANNERED_JARGON = (
+    "薄核",
+    "薄壳",
+    "收口",
+    "暗涨",
+    "时代局限",
+    "战略取舍",
+    "最难啃",
+    "啃骨头",
+    "抓手",
+    "赋能",
+    "闭环",
+    "底座",
+    "心智",
+    "组合拳",
+    "跃迁",
+    "破局",
+    "矩阵",
+    "势能",
+    "颗粒度",
+    "方法论",
+    "全链路",
+    "多维度",
+    "深水区",
+    "兜底",
+    "下沉",
+    "沉淀",
+    "打通",
+    "拉通",
+    "护航",
+    "筑牢",
+    "彰显",
 )
 
 REGISTER_L1_LIMITS = {
@@ -52,10 +90,19 @@ _NOUN_STACK_SLOGAN_RE = re.compile(
 )
 _ANTITHESIS_RE = re.compile(
     r"(?:(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是"
+    r"|没(?:有)?(?:上|用|选|采用|选择)[^，。；\n]{1,24}[，,]\s*而是"
     r"|与其说[^，。；\n]{1,20}[，,]\s*不如说"
     r"|看似[^，。；\n]{1,20}[，,]\s*实则"
     r"|表面上[^，。；\n]{1,20}[，,]\s*(?:实则|实际上))"
 )
+_NARRATOR_SIGNPOST_RE = re.compile(
+    r"(?:(?:核心|重点|主要|一共)做了(?:两|三|四)件事[：:]"
+    r"|(?:难点|痛点|挑战)会?(?:集中|转)到(?:两|三|四)个[^，。：\n]{0,8}[：:]"
+    r"|(?:不过|但|但是)?(?:缺点|坏处|优点|好处)也很明显[，,：:])"
+)
+_PR_SPIN_DRAWBACK_RE = re.compile(r"(?:(?:明确的|一定的)?时代局限|故意放弃了|战略性放弃|战略取舍)")
+_PRO_CUE_RE = re.compile(r"(?:好处是|优点是)")
+_CON_CUE_RE = re.compile(r"(?:坏处|缺点|劣势|代价|局限|不足|问题在于|问题是|撑不住|没做|风险)")
 _THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋庸置疑|众所周知|先坦诚说明)[，,：:]")
 _MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
 _THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,}(?:看|让|确保|从而)")
@@ -140,6 +187,21 @@ def load_privacy_config(privacy_path: Path) -> dict:
     }
 
 
+def load_personal_lexicon(lexicon_path: Path) -> dict:
+    """Load a locally compiled personal lexicon.json (zero raw text; aggregate term counts only)."""
+    data = json.loads(lexicon_path.read_text(encoding="utf-8"))
+    corpus_chars = int(data.get("corpus_non_ws_chars", 0))
+    min_chars = int(data.get("min_corpus_chars", 5000))
+    active = bool(data.get("active", corpus_chars >= min_chars))
+    zero_hit = [str(x) for x in (data.get("zero_hit_terms") or []) if str(x)]
+    return {
+        "active": active,
+        "corpus_non_ws_chars": corpus_chars,
+        "min_corpus_chars": min_chars,
+        "zero_hit_terms": zero_hit if active else [],
+    }
+
+
 def check_privacy(
     text: str,
     *,
@@ -192,6 +254,7 @@ def lint_text(
     disabled_rules: Iterable[str] | None = None,
     privacy_terms: Iterable[str] | None = None,
     privacy_patterns: Iterable[str] | None = None,
+    personal_zero_hit_terms: Iterable[str] | None = None,
 ) -> dict:
     """Run Stage-2 Track A (Defect) and Track B (Suggestion) checks on prose."""
     if register not in REGISTER_L1_LIMITS:
@@ -251,7 +314,15 @@ def lint_text(
             )
         if _ANTITHESIS_RE.search(stripped_m):
             suggestions.append(
-                _finding("suggestion", "zh-unprompted-negation", lineno, raw_line, "Drop dramatic '不是…而是…' reversal unless contrasting an explicit prior claim.")
+                _finding("suggestion", "zh-unprompted-negation", lineno, raw_line, "Drop dramatic '不是/没用…而是…' reversal unless contrasting an explicit prior claim.")
+            )
+        if _NARRATOR_SIGNPOST_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-narrator-signpost", lineno, raw_line, "Cut narrator signposting ('核心做了两件事：' / '缺点也很明显') and state the fact directly.")
+            )
+        if _PR_SPIN_DRAWBACK_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-fake-tradeoff", lineno, raw_line, "Replace PR-spin drawback framing ('时代局限/故意放弃/战略取舍') with a plain, unvarnished limitation.")
             )
         if _THROAT_CLEARING_RE.match(stripped_m):
             suggestions.append(
@@ -295,21 +366,45 @@ def lint_text(
                             _finding("suggestion", "speech-long-breath", lineno, clause.strip(), f"Spoken clause has {clause_nws} chars (>28); split for easier breath cadence.")
                         )
 
-    # Paragraph-level buzzword co-occurrence (>=3 hits outside quoted specimens)
+    # Paragraph-level buzzword co-occurrence, unpaired pros, and personal zero-hit jargon
+    zero_hit_set = [w.strip() for w in (personal_zero_hit_terms or ()) if w and w.strip()]
     offset = 0
     for para in re.split(r"(\n\s*\n)", full_masked):
         if para.strip() and not re.fullmatch(r"\n\s*\n", para):
+            p_line = _line_number_at(full_masked, offset)
             hits = [w for w in DEFAULT_BUZZWORDS if w in para]
             if len(hits) >= 3:
                 suggestions.append(
                     _finding(
                         "suggestion",
                         "zh-buzzword-cluster",
-                        _line_number_at(full_masked, offset),
+                        p_line,
                         text[offset : offset + 120].replace("\n", " "),
                         f"Paragraph packs {len(hits)} AI buzzwords ({', '.join(hits)}); replace with concrete mechanisms.",
                     )
                 )
+            if _PRO_CUE_RE.search(para) and not _CON_CUE_RE.search(para):
+                suggestions.append(
+                    _finding(
+                        "suggestion",
+                        "zh-fake-tradeoff",
+                        p_line,
+                        text[offset : offset + 120].replace("\n", " "),
+                        "Paragraph states '好处是/优点是' without an explicit concrete drawback; pair pros with a plain downside or drop the rubric frame.",
+                    )
+                )
+            if zero_hit_set:
+                oov_hits = [w for w in zero_hit_set if w in para]
+                if oov_hits:
+                    suggestions.append(
+                        _finding(
+                            "suggestion",
+                            "personal-oov-jargon",
+                            p_line,
+                            ", ".join(oov_hits),
+                            f"Foreign AI mannered jargon ({', '.join(oov_hits)}) has 0 hits in your personal corpus; swap for plain literal words you actually use.",
+                        )
+                    )
         offset += len(para)
 
     # L1 punctuation & 3+ long-sentence monotony checks

@@ -7,9 +7,9 @@
 [![AgentSkills](https://img.shields.io/badge/AgentSkills-Compatible-6f42c1?style=flat-square)](skills/replica/SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**Zero-dependency personal second-identity compiler & outbound gate: make AI reply to messages, draft emails, triage `.ics` calendars, and write speeches in your voice without leaking private notes or dropping metrics.**
+**Zero-dependency personal Language Normative Mask compiler & outbound gate: a from-zero methodology and stdlib CLI that lets anyone compile their own corpus and real edits into a personal AI writing mask, privacy gate, and critique precedent critic.**
 
-> This repository hosts pure engineering code, synthetic examples, and architecture specs only—zero personal PII or external proprietary assets.
+> This repository ships **pure methodology, generic tooling, and synthetic fixtures only**—zero pre-baked personal corpus, zero private critiques, and zero PII. Every user compiles their own local `.replica/` mask from scratch.
 
 ---
 
@@ -104,6 +104,8 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 
 - `identity.md` (`public` / `work` / `private` section markers)
 - `voice-card.md` + `replica.toml` (L1 baselines, non-overlapping MMR exemplars, 5 registers: `general`, `notes`, `email`, `sms`, `speech`)
+- `lexicon.json` (privacy-safe aggregate counts flagging foreign AI mannered idioms that appear 0 times in your own corpus)
+- `critiques.jsonl` (your personal `substance` / `structure` / `voice` critique precedents powering isolated cold-critic reviews via `replica critique`)
 - `privacy.toml` (`blocked_terms` and `blocked_patterns` hard-fail outbound lint with redacted logs)
 - `memory/` (`projects.md`, `people.md`, `prefs.toml` work hours, buffer minutes, and focus blocks)
 
@@ -122,7 +124,8 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 | Document | Scope |
 |---|---|
 | [`docs/product-thesis.md`](docs/product-thesis.md) | **Product Thesis & Dual-Pillar Keynote**: De-AI / Anti-Slop (subtractive gate) × Personal Fidelity & Distillation (additive kernel) |
-| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`46` SHA-256 pinned fixtures) |
+| [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | **From-Zero Language Normative Mask Methodology**: 3 Golden De-AI Methods, register de-confounding, and Dual-Brain Personal Critic (`lexicon.json` + `critiques.jsonl`) |
+| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`49` SHA-256 pinned fixtures) |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4-layer personal replica spec unifying OSS persona tools, `SOUL.md`, and deterministic gating |
 | [`ROADMAP.md`](ROADMAP.md) | Target scope, core innovations, and M0–M4 milestones |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant workflow with 1-line triggers |

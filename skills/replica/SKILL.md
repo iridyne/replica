@@ -23,6 +23,8 @@ Run Replica from **any working directory** without `PYTHONPATH` or temporary dra
 | `"写发言稿/口播提纲，主题 <topic>"` | `pack --scene speech --topic <topic>` -> draft (`<=28` chars/clause) -> pipe to `check --scene speech --strict --json --stdin` |
 | `"看下 <file.ics> 的日程冲突并约改期"` | `pack --scene calendar --ics <file.ics>` -> draft with verified free slots -> `check --scene general --before-text "<slots>" --json --stdin` |
 | `"从我的改稿对比 / git 历史学习写作习惯"` | `python3 scripts/replica_run.py learn --from-pairs <dir>` (or `--from-git <repo>`) and review candidate `replica.toml` rules |
+| `"记一条审稿判例：<理由>"` | `python3 scripts/replica_run.py critique add --category substance\|structure\|voice --reason "<reason>"` |
+| `"按我的判例做独立冷审稿"` | `python3 scripts/replica_run.py critique prompt --scene email --stdin` -> audit draft strictly against deterministic findings + `.replica/critiques.jsonl` |
 
 ---
 
@@ -51,12 +53,14 @@ If rewriting an existing source text, include `--before-text` (or `--before <pat
 printf '%s' "<candidate_draft>" | python3 scripts/replica_run.py check --scene email --before-text "<source_facts>" --strict --json --stdin
 ```
 
-- `check` automatically loads `.replica/replica.toml` and `.replica/privacy.toml` when present and outputs compact JSON (`ok`, `must_fix`, `suggestions`, `fact_gate`).
+- `check` automatically loads `.replica/replica.toml`, `.replica/privacy.toml`, and `.replica/lexicon.json` (personal zero-hit AI jargon gate when corpus `>= 5,000` chars) and outputs compact JSON (`ok`, `lexicon_active`, `must_fix`, `suggestions`, `fact_gate`).
 - If `ok` is `false`, patch the exact flagged spans once and re-run `check` before showing output to the user.
 
-## Step 3 (Optional): Evolve Rules from Real Edits (`learn`) & Benchmark (`eval`)
+## Step 3 (Optional): Critique Precedents (`critique`), Edit Learning (`learn`) & Eval (`eval`)
 
 ```bash
+python3 scripts/replica_run.py critique add --scene email --category substance --reason "<why rejected>" --bad "<bad span>"
+python3 scripts/replica_run.py critique prompt <draft.txt> --scene email
 python3 scripts/replica_run.py learn --from-pairs <pairs_dir>
 python3 scripts/replica_run.py eval
 ```

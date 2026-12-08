@@ -7,9 +7,9 @@
 [![AgentSkills](https://img.shields.io/badge/AgentSkills-Compatible-6f42c1?style=flat-square)](skills/replica/SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**零外部依赖的个人第二身份编译器与发送前门禁：让 AI 带着你的真实口吻、项目背景、日历约束与隐私红线去回微信、写邮件、排日程、起草发言稿。**
+**零外部依赖的个人语言规范性 Mask 编译器与发送前门禁：提供一套人人可从 0 上手的方法论与工具链，只要喂入你自己的历史语料并配合少量真实改稿，就能编译出专属于你的个人语言规范 Mask 与审稿门禁。**
 
-> 开源工具只保留纯工程实现、可复现样本与方法论，绝不包含个人真实隐私或外部商业机密。
+> 开源仓库只分享**方法、编译器引擎、合成演示样本与公开基准**，绝不预装任何个人真实语料、私人判例或商业机密——每个用户都在自己本地 `.replica/` 里从 0 训练并掌控自己的 Mask。
 
 ---
 
@@ -116,6 +116,8 @@ flowchart TD
 ├── identity.md        # 身份锚点（用 <!-- visibility: public|work|private --> 严格隔离）
 ├── voice-card.md      # 计量基线 + 去重挑选的 3-5 段原声正例
 ├── replica.toml       # 分语域标点阈值（general/notes/email/sms/speech）与自学习禁用词
+├── lexicon.json       # 从个人语料编译的零命中 AI 行话索引（仅存词频计数，零原文）
+├── critiques.jsonl    # 主观品味判例账本（substance/structure/voice，驱动独立冷审稿）
 ├── privacy.toml       # 发送前硬拦截词表与正则（命中即 exit 1 并自动打码日志）
 └── memory/
     ├── projects.md    # 问题 -> 机制 -> 已核验指标（支持 topic 关键词精准切片）
@@ -138,7 +140,8 @@ flowchart TD
 | 文档 | 内容说明 |
 |---|---|
 | [`docs/product-thesis.md`](docs/product-thesis.md) | **产品总纲与双支柱定位**：去 AI 化（De-AI / Anti-Slop）× 个人拟真与蒸馏（Personal Fidelity & Distillation） |
-| [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前真实中文开源语料与多场景写入基准（`46` 份 SHA-256 锁定样本与 `replica eval`） |
+| [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | **从 0 构建个人语言规范性 Mask 方法论**：三条去 AI 味金方法、语域去混杂教训与双脑 Personal Critic（`lexicon.json` + `critiques.jsonl`） |
+| [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前真实中文开源语料与多场景写入基准（`49` 份 SHA-256 锁定样本与 `replica eval`） |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4 层可执行个人副本架构规格与市场主流方案对抗对照 |
 | [`ROADMAP.md`](ROADMAP.md) | 项目定位、五项原创机制及 M0–M4 演进里程碑 |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | 兼容 Claude Code / Codex / Cursor / DSH 的标准 Agent Skill 定义 |

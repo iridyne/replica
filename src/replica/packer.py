@@ -8,7 +8,8 @@ import re
 import tomllib
 from pathlib import Path
 
-from .linter import REGISTER_L1_LIMITS, load_privacy_config
+from .critique import format_critiques_markdown, load_critiques
+from .linter import REGISTER_L1_LIMITS, load_personal_lexicon, load_privacy_config
 
 VALID_SCENES = ("sms", "email", "speech", "calendar")
 SCENE_TO_REGISTER = {
@@ -413,6 +414,13 @@ def pack_scene(
     if privacy_path.exists():
         privacy_cfg = load_privacy_config(privacy_path)
 
+    lexicon_cfg = {"active": False, "zero_hit_terms": [], "corpus_non_ws_chars": 0}
+    lexicon_path = bundle_dir / "lexicon.json"
+    if lexicon_path.exists():
+        lexicon_cfg = load_personal_lexicon(lexicon_path)
+
+    critiques = load_critiques(bundle_dir, scene=scene, limit=12)
+
     people_sections = _slice_h2_sections(people_txt)
     matched_people: list[tuple[str, str]] = []
     if to.strip():
@@ -475,6 +483,10 @@ def pack_scene(
         lines.append(
             f"- **Privacy Gate Active**: `{len(privacy_cfg['blocked_terms'])}` blocked terms and `{len(privacy_cfg['blocked_patterns'])}` patterns will hard-fail `replica lint`."
         )
+    if lexicon_cfg["active"]:
+        lines.append(
+            f"- **Personal Lexicon Mask Active**: `{len(lexicon_cfg['zero_hit_terms'])}` zero-hit AI idioms derived from `{lexicon_cfg['corpus_non_ws_chars']}` corpus chars will be flagged by `replica check`."
+        )
 
     lines.extend(["", "## 2. Identity Anchors (Privacy-Filtered)", ""])
     if identity_txt.strip():
@@ -535,13 +547,16 @@ def pack_scene(
         lines.extend(["", "## 6. Voice Exemplars", ""])
         lines.extend(exemplars)
 
+    if critiques:
+        lines.extend(["", "## 7. Author Critique Precedents (Post-Draft Self-Audit)", "", format_critiques_markdown(critiques)])
+
     lines.extend(
         [
             "",
-            "## 7. Post-Draft Verification Command",
+            "## 8. Post-Draft Verification Command",
             "",
             "```bash",
-            f"python3 -m replica lint <draft.txt> --config {bundle_dir}/replica.toml --register {register} --plain-text --strict",
+            f"python3 -m replica check <draft.txt> --bundle {bundle_dir} --scene {scene} --strict",
             "```",
             "",
         ]
@@ -555,6 +570,8 @@ def pack_scene(
         "matched_recipient": bool(matched_people),
         "matched_projects": len(matched_projects[:3]),
         "exemplar_count": len(exemplars),
+        "critique_count": len(critiques),
+        "lexicon_active": lexicon_cfg["active"],
         "calendar_analysis": cal_analysis,
         "markdown": markdown,
     }

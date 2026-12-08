@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from .linter import REGISTER_L1_LIMITS, lint_text
+from .linter import DEFAULT_MANNERED_JARGON, REGISTER_L1_LIMITS, lint_text
 from .stylometry import parse_corpus_file, profile_texts
 
 _SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl"})
@@ -435,6 +435,30 @@ def _scaffold_bundle_files(out_dir: Path, author_label: str) -> list[str]:
     return bundle_paths
 
 
+def compile_personal_lexicon(
+    docs: list[dict],
+    *,
+    candidate_terms: tuple[str, ...] = DEFAULT_MANNERED_JARGON,
+    min_corpus_chars: int = 5000,
+) -> dict:
+    """Compile a privacy-safe personal lexicon index (aggregate counts only, zero raw text)."""
+    joined = "\n".join(d["text"] for d in docs if d.get("text"))
+    non_ws_chars = len(re.sub(r"\s+", "", joined))
+    counts = {term: joined.count(term) for term in candidate_terms}
+    zero_hit = [term for term, cnt in counts.items() if cnt == 0]
+    active = non_ws_chars >= min_corpus_chars
+    return {
+        "schema_version": 1,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "corpus_docs": len(docs),
+        "corpus_non_ws_chars": non_ws_chars,
+        "min_corpus_chars": min_corpus_chars,
+        "active": active,
+        "zero_hit_terms": zero_hit,
+        "term_counts": counts,
+    }
+
+
 def compile_voice_kit(
     source: Path,
     out_dir: Path,
@@ -443,6 +467,7 @@ def compile_voice_kit(
     max_shots: int = 4,
     author_label: str = "",
     bundle: bool = False,
+    min_lexicon_chars: int = 5000,
 ) -> dict:
     """Compile a personal corpus directory or file into replica.toml and voice-card.md."""
     if register not in REGISTER_L1_LIMITS:
@@ -508,10 +533,16 @@ def compile_voice_kit(
     )
 
     bundle_files = _scaffold_bundle_files(out_dir, author_label) if bundle else []
+    lexicon = compile_personal_lexicon(docs, min_corpus_chars=min_lexicon_chars)
+    lexicon_path = out_dir / "lexicon.json"
+    lexicon_path.write_text(json.dumps(lexicon, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     return {
         "config_path": str(toml_path),
         "voice_card_path": str(card_path),
+        "lexicon_path": str(lexicon_path),
+        "lexicon_active": lexicon["active"],
+        "lexicon_zero_hit_count": len(lexicon["zero_hit_terms"]),
         "doc_count": len(docs),
         "register": register,
         "register_counts": reg_counts,

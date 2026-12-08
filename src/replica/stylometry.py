@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+from html.parser import HTMLParser
 import json
 import re
 import statistics
@@ -27,15 +28,58 @@ def _strip_html_content(block: str) -> str:
     return html.unescape(text).strip()
 
 
+class _MemoHTMLParser(HTMLParser):
+    """Extract individual note bodies from exported note HTML (e.g., Flomo/Notion) handling nested tags."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.memos: list[str] = []
+        self._in_content = False
+        self._depth = 0
+        self._buf: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        cls = (dict(attrs).get("class") or "").split()
+        if not self._in_content and tag == "div" and "content" in cls:
+            self._in_content = True
+            self._depth = 1
+            self._buf = []
+            return
+        if self._in_content:
+            if tag == "div":
+                self._depth += 1
+            elif tag == "br":
+                self._buf.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._in_content:
+            return
+        if tag in ("p", "li"):
+            self._buf.append("\n")
+        elif tag == "div":
+            self._depth -= 1
+            if self._depth == 0:
+                self._in_content = False
+                text = html.unescape("".join(self._buf)).strip()
+                text = re.sub(r"\n{3,}", "\n\n", text)
+                if text:
+                    self.memos.append(text)
+                self._buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_content:
+            self._buf.append(data)
+
+
 def parse_corpus_file(path: Path) -> list[str]:
     """Load documents from .md, .txt, .jsonl, or exported note .html files."""
     raw = path.read_text(encoding="utf-8", errors="replace")
     suffix = path.suffix.lower()
     if suffix in (".html", ".htm"):
-        contents = re.findall(r'<div class="content">(.*?)</div>', raw, re.DOTALL)
-        if contents:
-            docs = [_strip_html_content(c) for c in contents]
-            return [d for d in docs if d]
+        parser = _MemoHTMLParser()
+        parser.feed(raw)
+        if parser.memos:
+            return parser.memos
         body = _strip_html_content(raw)
         return [body] if body else []
 

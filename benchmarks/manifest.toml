@@ -420,6 +420,30 @@ plain_text = true
 expected_rule = "speech-long-breath"
 sha256 = "148aca88b3bc2b905c9784b6471755cf0d0d31a3e05ec3cf9f8453b667397bfe"
 
+[[ai_slop]]
+id = "S17"
+path = "ai_slop/S17_variant_contrast_crutch.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-unprompted-negation"
+sha256 = "ab0f0e4b2eb0440a34a50fca171c2ff78a08e66de13162a40f7ad40d6b03446d"
+
+[[ai_slop]]
+id = "S18"
+path = "ai_slop/S18_narrator_signpost.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-narrator-signpost"
+sha256 = "08493e5ad8ec40e0c8147559a9ae983a249514eb6ea2d91f16726260096b0c36"
+
+[[ai_slop]]
+id = "S19"
+path = "ai_slop/S19_fake_tradeoff_spin.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-fake-tradeoff"
+sha256 = "523ef006d4a302dc08b2493245a90290c7101565db0fb9e202e62589c29d5d6b"
+
 [[edit_pairs]]
 id = "E01"
 before = "edit_pairs/E01_valid_keep.before.txt"

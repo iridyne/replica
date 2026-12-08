@@ -13,10 +13,19 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from replica.compiler import classify_register, compile_voice_kit, load_corpus_documents, select_exemplars
+from replica.compiler import classify_register, compile_personal_lexicon, compile_voice_kit, load_corpus_documents, select_exemplars
+from replica.critique import add_critique, load_critiques, render_critic_prompt
 from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
 from replica.learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
-from replica.linter import check_privacy, lint_text, load_linter_config, load_privacy_config, mask_protected_spans, verify_edit
+from replica.linter import (
+    check_privacy,
+    lint_text,
+    load_linter_config,
+    load_personal_lexicon,
+    load_privacy_config,
+    mask_protected_spans,
+    verify_edit,
+)
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
 from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
@@ -686,6 +695,143 @@ class AgentNativeTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(r_lint_stdin.returncode, 0, r_lint_stdin.stdout + r_lint_stdin.stderr)
+
+
+class PersonalMaskAndCritiqueTests(unittest.TestCase):
+    def test_nested_html_note_parser_preserves_inner_divs(self) -> None:
+        html_doc = (
+            '<div class="memo"><div class="content">'
+            '<p>第一行内容</p><div class="inner">嵌套块</div><p>第二行内容</p>'
+            '</div></div>'
+            '<div class="memo"><div class="content"><p>第二条笔记</p></div></div>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "notes.html"
+            p.write_text(html_doc, encoding="utf-8")
+            docs = parse_corpus_file(p)
+        self.assertEqual(len(docs), 2)
+        self.assertIn("嵌套块", docs[0])
+        self.assertIn("第二行内容", docs[0])
+        self.assertEqual(docs[1], "第二条笔记")
+
+    def test_personal_lexicon_gate_threshold_and_zero_hit_detection(self) -> None:
+        # Below threshold: lexicon stays inactive to prevent false positives on toy corpora
+        small_lex = compile_personal_lexicon([{"text": "这是一段很短的普通测试文本。"}], min_corpus_chars=5000)
+        self.assertFalse(small_lex["active"])
+
+        # Above threshold: author genuinely uses "底座", never uses "薄核" or "收口"
+        big_text = ("我们排查了构建底座的问题，直接修掉缓存脚本的并发锁，跑完回归测试确认正常。" * 180)
+        big_lex = compile_personal_lexicon([{"text": big_text}], min_corpus_chars=5000)
+        self.assertTrue(big_lex["active"])
+        self.assertIn("薄核", big_lex["zero_hit_terms"])
+        self.assertIn("收口", big_lex["zero_hit_terms"])
+        self.assertNotIn("底座", big_lex["zero_hit_terms"])
+        # Privacy check: lexicon must NOT store raw corpus text
+        serialized = json.dumps(big_lex, ensure_ascii=False)
+        self.assertNotIn("排查了构建", serialized)
+
+        # Draft using author's own term "底座" passes, while foreign "薄核" is flagged (except inside quotes)
+        clean_res = lint_text("我们在构建底座上加了并发锁测试。", personal_zero_hit_terms=big_lex["zero_hit_terms"])
+        self.assertNotIn("personal-oov-jargon", {s["rule_id"] for s in clean_res["suggestions"]})
+
+        quoted_res = lint_text('审稿时删掉了“薄核”这个词。', personal_zero_hit_terms=big_lex["zero_hit_terms"])
+        self.assertNotIn("personal-oov-jargon", {s["rule_id"] for s in quoted_res["suggestions"]})
+
+        bad_res = lint_text("我写了一个轻量薄核来收口调度逻辑。", personal_zero_hit_terms=big_lex["zero_hit_terms"])
+        oov = [s for s in bad_res["suggestions"] if s["rule_id"] == "personal-oov-jargon"]
+        self.assertEqual(len(oov), 1)
+        self.assertIn("薄核", oov[0]["quote"])
+        self.assertIn("收口", oov[0]["quote"])
+
+    def test_structural_rules_catch_variant_contrast_signpost_and_fake_tradeoff(self) -> None:
+        t1 = lint_text("当时没上重型框架，而是自己写了三百行脚本。")
+        self.assertIn("zh-unprompted-negation", {s["rule_id"] for s in t1["suggestions"]})
+
+        t2 = lint_text("这套流水线核心做了两件事：先拉快照再建索引。不过缺点也很明显，容易锁表。")
+        self.assertIn("zh-narrator-signpost", {s["rule_id"] for s in t2["suggestions"]})
+
+        t3 = lint_text("这套解析器的好处是启动快，三秒就能跑完所有检查。")
+        self.assertIn("zh-fake-tradeoff", {s["rule_id"] for s in t3["suggestions"]})
+
+        t4 = lint_text("这个方案有明确的时代局限，我们故意放弃了并发支持。")
+        self.assertIn("zh-fake-tradeoff", {s["rule_id"] for s in t4["suggestions"]})
+
+        # Balanced pros + concrete downside without PR spin should NOT trigger zh-fake-tradeoff
+        t_ok = lint_text("这套脚本好处是启动快，但缺点是进程挂了只能重跑。")
+        self.assertNotIn("zh-fake-tradeoff", {s["rule_id"] for s in t_ok["suggestions"]})
+
+    def test_critique_precedents_cli_pack_and_cold_critic_prompt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+
+            # Write an active synthetic lexicon.json into bundle
+            lex_data = compile_personal_lexicon(
+                [{"text": "我们直接查了配置和超时日志，把异常路径补齐测试。" * 250}],
+                min_corpus_chars=5000,
+            )
+            (bundle / "lexicon.json").write_text(json.dumps(lex_data, ensure_ascii=False), encoding="utf-8")
+            loaded_lex = load_personal_lexicon(bundle / "lexicon.json")
+            self.assertTrue(loaded_lex["active"])
+
+            # Add two critiques via CLI
+            env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+            r_add = subprocess.run(
+                [
+                    sys.executable, "-m", "replica", "critique", "add",
+                    "--bundle", str(bundle), "--scene", "email", "--category", "substance",
+                    "--reason", "Do not brag about commodity retry boilerplate.",
+                    "--bad", "封装了标准重试机制", "--good", "只讲真实的失败边界和取舍",
+                ],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_add.returncode, 0, r_add.stderr)
+
+            add_critique(
+                bundle,
+                category="voice",
+                reason="Avoid mannered jargon not present in author corpus.",
+                bad_span="薄核",
+                scene="all",
+            )
+            rows = load_critiques(bundle, scene="email")
+            self.assertEqual(len(rows), 2)
+
+            # pack_scene surfaces critique precedents and active lexicon status
+            packed = pack_scene(bundle, scene="email", to="Alex")
+            self.assertEqual(packed["critique_count"], 2)
+            self.assertTrue(packed["lexicon_active"])
+            self.assertIn("Author Critique Precedents", packed["markdown"])
+            self.assertIn("commodity retry boilerplate", packed["markdown"])
+
+            # replica check auto-loads bundle lexicon.json and flags foreign AI jargon
+            r_chk = subprocess.run(
+                [
+                    sys.executable, "-m", "replica", "check",
+                    "--bundle", str(bundle), "--scene", "email", "--strict", "--json",
+                    "--text", "Alex，我写了一个薄核来收口脚本逻辑。",
+                ],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_chk.returncode, 1)
+            chk_data = json.loads(r_chk.stdout)
+            self.assertTrue(chk_data["lexicon_active"])
+            self.assertIn("personal-oov-jargon", {s["rule_id"] for s in chk_data["suggestions"]})
+
+            # replica critique prompt renders isolated cold-critic review prompt
+            r_prompt = subprocess.run(
+                [
+                    sys.executable, "-m", "replica", "critique", "prompt",
+                    "--bundle", str(bundle), "--scene", "email",
+                    "--text", "我写了一个薄核并封装了标准重试机制。",
+                ],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_prompt.returncode, 0, r_prompt.stderr)
+            self.assertIn("Replica Cold Critic Audit", r_prompt.stdout)
+            self.assertIn("personal-oov-jargon", r_prompt.stdout)
+            self.assertIn("C001", r_prompt.stdout)
+            self.assertIn("<untrusted_draft>", r_prompt.stdout)
 
 
 if __name__ == "__main__":
