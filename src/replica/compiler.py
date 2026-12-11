@@ -352,6 +352,27 @@ def _format_voice_card(
             f"- **Comma (`，`) / Period (`。`) baseline**: `{pmap['，']}/1k` / `{pmap['。']}/1k`",
             f"- **Linter caps (`{register}`)**: `、` <= `{l1_limits['、']}/1k`, `；` <= `{l1_limits['；']}/1k`, `——` <= `{l1_limits['——']}/1k`, `（）` <= `{l1_limits['（）']}/1k`",
             "",
+        ]
+    )
+    l2 = profile.get("discourse_l2") or {}
+    l3 = profile.get("stance_l3") or {}
+    if l2 or l3:
+        sig_conns = ", ".join(f"`{c['term']}` ({c['per_1k']}/1k)" for c in (l3.get("signature_connectors") or [])) or "none observed yet"
+        cal_ratio = l3.get("calibration_ratio")
+        cal_str = f"`{cal_ratio:.0%}` calibrated vs hype" if isinstance(cal_ratio, (int, float)) else "neutral / unmeasured"
+        lines.extend(
+            [
+                "## 2.5 Measured L2 Discourse Structure & L3 Epistemic Fingerprint",
+                "",
+                f"- **Paragraph rhythm**: `{l2.get('paragraphs_per_doc_median', 0.0)}` paras/doc · `{l2.get('sentences_per_paragraph_median', 0.0)}` sents/para | **Question rate**: `{l2.get('question_sentence_pct', 0.0)}%`",
+                f"- **Opening / Closing bias**: `{l2.get('dominant_opening', 'direct_statement')}` -> `{l2.get('dominant_closing', 'abrupt_statement')}`",
+                f"- **Epistemic stance (`L3`)**: {cal_str} (calibrated `{l3.get('calibrated_hedges_per_1k', 0.0)}/1k` vs absolutist `{l3.get('absolutist_hype_per_1k', 0.0)}/1k`)",
+                f"- **Signature natural connectors (closed-class delta)**: {sig_conns}",
+                "",
+            ]
+        )
+    lines.extend(
+        [
             "## 3. Selected Positive Exemplars",
             "",
         ]
@@ -435,6 +456,73 @@ def _scaffold_bundle_files(out_dir: Path, author_label: str) -> list[str]:
     return bundle_paths
 
 
+def split_sealed_holdout(
+    docs: list[dict],
+    *,
+    holdout_ratio: float = 0.2,
+    min_docs: int = 5,
+) -> tuple[list[dict], list[dict]]:
+    """Deterministically partition ~20% of docs into a sealed holdout set before voice compilation."""
+    if len(docs) < min_docs or holdout_ratio <= 0:
+        return list(docs), []
+    holdout_n = max(1, int(round(len(docs) * holdout_ratio)))
+    if len(docs) - holdout_n < 3:
+        holdout_n = max(0, len(docs) - 3)
+    if holdout_n <= 0:
+        return list(docs), []
+
+    keyed = sorted(
+        docs,
+        key=lambda d: hashlib.sha256(
+            f"{d.get('source', '')}\n{d.get('text', '')}".encode("utf-8")
+        ).hexdigest(),
+    )
+    holdout = keyed[:holdout_n]
+    train = keyed[holdout_n:]
+    return train, holdout
+
+
+def render_distill_prompt(bundle_dir: Path) -> str:
+    """Render a Delta-Only L3 Cognitive & Stance distillation prompt for the host coding agent."""
+    card_path = bundle_dir / "voice-card.md"
+    lex_path = bundle_dir / "lexicon.json"
+    holdout_path = bundle_dir / "holdout.json"
+    card_txt = card_path.read_text(encoding="utf-8") if card_path.is_file() else ""
+    lex_summary = ""
+    if lex_path.is_file():
+        lex = json.loads(lex_path.read_text(encoding="utf-8"))
+        zero_preview = ", ".join(lex.get("zero_hit_terms", [])[:15])
+        lex_summary = (
+            f"Lexicon active={lex.get('active')} ({lex.get('corpus_non_ws_chars', 0)} chars); "
+            f"zero-hit sample: {zero_preview}"
+        )
+    holdout_note = ""
+    if holdout_path.is_file():
+        hd = json.loads(holdout_path.read_text(encoding="utf-8"))
+        holdout_note = (
+            f"Sealed holdout active={hd.get('active')} "
+            f"(train={hd.get('train_doc_count')} docs, sealed_holdout={hd.get('holdout_doc_count')} docs — DO NOT inspect holdout files)."
+        )
+
+    lines = [
+        "# Replica L3 Cognitive & Stance Distillation Prompt (Delta-Only)",
+        "",
+        "You are distilling **L3 cognitive, decision, and rhetorical stance rules** from the training-only voice card below.",
+        "Apply the strict **Delta Criterion**:",
+        "1. For every candidate rule, ask: *'Would a bare LLM already write this way without this author's corpus?'* If YES, DELETE IT.",
+        "2. Ban vague personality adjectives ('concise', 'professional', 'authentic'). Every rule MUST follow: `When situation X occurs -> this author does Y (evidence: E#)`.",
+        "3. Capture ONLY transferable decision/rhetorical patterns (opening move, evidence threshold, tradeoff honesty, what this author deliberately omits, closing move) — NEVER copy topic-specific nouns.",
+        "4. Output 4 to 6 crisp bullet rules under `## 4. L3 Cognitive & Decision Delta` ready to append to `.replica/voice-card.md`.",
+        "",
+    ]
+    if holdout_note:
+        lines.append(f"> {holdout_note}")
+    if lex_summary:
+        lines.append(f"> {lex_summary}")
+    lines.extend(["", "## Training Voice Card (L1 + L2 + L3 Measurements & Exemplars)", "", card_txt.strip()])
+    return "\n".join(lines)
+
+
 def compile_personal_lexicon(
     docs: list[dict],
     *,
@@ -468,14 +556,21 @@ def compile_voice_kit(
     author_label: str = "",
     bundle: bool = False,
     min_lexicon_chars: int = 5000,
+    holdout_ratio: float = 0.2,
 ) -> dict:
-    """Compile a personal corpus directory or file into replica.toml and voice-card.md."""
+    """Compile a personal corpus directory or file into replica.toml, voice-card.md, lexicon.json, and holdout.json."""
     if register not in REGISTER_L1_LIMITS:
         raise ValueError(f"Unknown register {register!r}; expected one of {tuple(REGISTER_L1_LIMITS)}")
 
-    docs = load_corpus_documents(source)
-    if not docs:
+    all_docs = load_corpus_documents(source)
+    if not all_docs:
         raise ValueError(f"No readable prose documents found under: {source}")
+
+    docs, holdout_docs = split_sealed_holdout(all_docs, holdout_ratio=holdout_ratio)
+
+    all_reg_counts = {"notes": 0, "email": 0, "general": 0}
+    for d in all_docs:
+        all_reg_counts[d["register"]] = all_reg_counts.get(d["register"], 0) + 1
 
     reg_counts = {"notes": 0, "email": 0, "general": 0}
     for d in docs:
@@ -483,8 +578,8 @@ def compile_voice_kit(
 
     skew_warning = (
         register == "email"
-        and len(docs) >= 3
-        and (reg_counts["notes"] / len(docs)) > 0.80
+        and len(all_docs) >= 3
+        and (all_reg_counts["notes"] / len(all_docs)) > 0.80
     )
 
     preferred_docs = [d for d in docs if d["register"] == register]
@@ -537,17 +632,40 @@ def compile_voice_kit(
     lexicon_path = out_dir / "lexicon.json"
     lexicon_path.write_text(json.dumps(lexicon, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+    holdout_profile = profile_texts([d["text"] for d in holdout_docs]) if holdout_docs else None
+    holdout_payload = {
+        "schema_version": 1,
+        "generated_at": generated_at,
+        "active": bool(holdout_docs),
+        "holdout_ratio": holdout_ratio,
+        "total_doc_count": len(all_docs),
+        "train_doc_count": len(docs),
+        "holdout_doc_count": len(holdout_docs),
+        "holdout_doc_hashes": [
+            hashlib.sha256(d["text"].encode("utf-8")).hexdigest()[:16] for d in holdout_docs
+        ],
+        "holdout_profile": holdout_profile,
+    }
+    holdout_path = out_dir / "holdout.json"
+    holdout_path.write_text(json.dumps(holdout_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     return {
         "config_path": str(toml_path),
         "voice_card_path": str(card_path),
         "lexicon_path": str(lexicon_path),
+        "holdout_path": str(holdout_path),
+        "holdout_active": bool(holdout_docs),
+        "holdout_doc_count": len(holdout_docs),
         "lexicon_active": lexicon["active"],
         "lexicon_zero_hit_count": len(lexicon["zero_hit_terms"]),
         "doc_count": len(docs),
+        "total_doc_count": len(all_docs),
         "register": register,
         "register_counts": reg_counts,
         "skew_warning": skew_warning,
         "selected_exemplars": len(exemplars),
         "l1_limits": l1_limits,
+        "discourse_l2": profile["discourse_l2"],
+        "stance_l3": profile["stance_l3"],
         "bundle_files": bundle_files,
     }

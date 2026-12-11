@@ -15,10 +15,27 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from replica.compiler import classify_register, compile_personal_lexicon, compile_voice_kit, load_corpus_documents, select_exemplars
+from replica.arena import format_arena_markdown, run_arena, score_blind_votes
+from replica.compiler import (
+    classify_register,
+    compile_personal_lexicon,
+    compile_voice_kit,
+    load_corpus_documents,
+    render_distill_prompt,
+    select_exemplars,
+    split_sealed_holdout,
+)
 from replica.critique import add_critique, load_critiques, render_critic_prompt
 from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
-from replica.learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
+from replica.learner import (
+    analyze_edit_pairs,
+    format_learn_report,
+    format_session_learn_report,
+    load_pairs_from_dir,
+    load_pairs_from_git,
+    load_pairs_from_ledger,
+    mine_session_corrections,
+)
 from replica.linter import (
     check_privacy,
     lint_text,
@@ -31,7 +48,7 @@ from replica.linter import (
 from replica.llm import load_llm_config, resolve_byok_config, run_byok_pipeline
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
-from replica.stylometry import effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
+from replica.stylometry import cadence_distance, effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -1122,6 +1139,220 @@ class BYOKRunnerTests(unittest.TestCase):
             self.assertEqual(len(docs), 1)
             self.assertEqual(docs[0]["register"], "email")
             self.assertIn("40 分钟降到 6 分钟", docs[0]["text"])
+
+
+class V040FirstPrinciplesTests(unittest.TestCase):
+    def test_l2_l3_profile_sealed_holdout_and_distill_prompt(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            corpus = Path(td) / "corpus"
+            out = Path(td) / "bundle"
+            corpus.mkdir()
+            samples = [
+                "其实昨天我们把清单校验合进主干了，实测冷构建排查从 40 分钟降到 6 分钟。你看 15:30 过一下细节行吗？",
+                "另外接口超时的根因大概率是缓存键少了版本号，目前本地复现了 3 次。需要我先提个修复吗？",
+                "其实这个方案前提是只读查询，如果写入并发上来，暂时还没验证吞吐边界。怎么说？",
+                "不过旧脚本把错误码吃掉了，所以上周巡检没报警。今天先补上严格退出码行吗？",
+                "另外 94.7% 那个数字仅在隔离测试集上实测过，线上样本分布还需要再观察两天。你看呢？",
+                "其实两套配置合并后代码少了 30%，维护省心不少。目前 26 项单测全绿。",
+            ]
+            for idx, txt in enumerate(samples, 1):
+                (corpus / f"doc_{idx}.md").write_text(txt + "\n", encoding="utf-8")
+
+            res = compile_voice_kit(corpus, out, register="general", max_shots=3, bundle=True)
+            self.assertTrue(res["holdout_active"])
+            self.assertEqual(res["total_doc_count"], 6)
+            self.assertEqual(res["holdout_doc_count"], 1)
+            self.assertEqual(res["doc_count"], 5)
+
+            holdout_data = json.loads((out / "holdout.json").read_text(encoding="utf-8"))
+            self.assertTrue(holdout_data["active"])
+            self.assertEqual(holdout_data["holdout_doc_count"], 1)
+            self.assertIsInstance(holdout_data["holdout_profile"], dict)
+            # Zero raw text leaked into holdout.json
+            self.assertNotIn("冷构建排查", (out / "holdout.json").read_text(encoding="utf-8"))
+
+            card_txt = (out / "voice-card.md").read_text(encoding="utf-8")
+            self.assertIn("L2 Discourse Structure", card_txt)
+            self.assertIn("Epistemic stance", card_txt)
+            self.assertGreater(res["discourse_l2"]["question_sentence_pct"], 0.0)
+            self.assertGreater(res["stance_l3"]["calibrated_hedges_per_1k"], 0.0)
+
+            # Same profile distance is 0.0, very different prose has positive distance
+            self.assertEqual(cadence_distance(holdout_data["holdout_profile"], holdout_data["holdout_profile"]), 0.0)
+            dist = cadence_distance(profile_texts(["Short note."]), holdout_data["holdout_profile"])
+            self.assertGreater(dist, 0.0)
+
+            prompt = render_distill_prompt(out)
+            self.assertIn("Delta Criterion", prompt)
+            self.assertIn("DO NOT inspect holdout files", prompt)
+
+    def test_arena_three_arm_eval_blind_ballot_and_exact_sign_test(self) -> None:
+        def mock_caller(messages: list[dict[str, str]], _cfg: dict) -> str:
+            sys_msg = messages[0]["content"] if messages and messages[0]["role"] == "system" else ""
+            user_msg = messages[-1]["content"]
+            if "Compiled Replica Scene Packet" in sys_msg:
+                if "A1" in user_msg or "15:30" in user_msg:
+                    return "Alex, 10:00 clashes tomorrow; free after 15:00. Cold build debug dropped from 40m to 6m. Does 15:30 work?"
+                if "build-check" in user_msg:
+                    return "Alex，清单校验后冷构建排查从 40 分钟降到 6 分钟，脚本见 https://example.org/build-check，本周五 18:00 前合入。"
+                if "14:00" in user_msg:
+                    return "Alex, next Tuesday 14:00 load test report will be ready; 0 regressions across 26 tests."
+                return "Stage-2 runs in <50ms. It hits 0% FP on 24 docs, and 100% recall on 25 slop cases."
+            if "skilled human editor" in sys_msg:
+                # Generic humanizer drops metrics on purpose to verify fact_retention detection
+                return "Hey, I cleaned up the build workflow and everything is much faster now."
+            # Bare LLM emits AI slop + privacy leak
+            return "您好！值得注意的是，我们全面赋能 Project-Helios 闭环体系，顺颂商祺！"
+
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "arena_out"
+            res = run_arena(
+                ROOT / "examples" / "arena_tasks.json",
+                bundle_dir=ROOT / "examples" / "demo_replica",
+                seed=42,
+                out_dir=out_dir,
+                caller=mock_caller,
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["task_count"], 4)
+            self.assertEqual(res["summary"]["replica"]["fact_retention_rate"], 1.0)
+            self.assertEqual(res["summary"]["replica"]["privacy_safe_rate"], 1.0)
+            self.assertEqual(res["summary"]["replica"]["slop_free_rate"], 1.0)
+            self.assertLess(res["summary"]["generic_humanizer"]["fact_retention_rate"], 1.0)
+            self.assertEqual(res["summary"]["bare_llm"]["privacy_safe_rate"], 0.0)
+            self.assertIn("Replica 3-Arm Sealed Arena Report", format_arena_markdown(res))
+
+            ballot_txt = (out_dir / "blind_ballot.md").read_text(encoding="utf-8")
+            # Arm identities MUST NOT leak into blind ballot
+            self.assertNotIn("bare_llm", ballot_txt)
+            self.assertNotIn("generic_humanizer", ballot_txt)
+            self.assertNotIn("Arm C", ballot_txt)
+
+            # Decode blind votes where human picks Replica on all 4 tasks
+            key_data = json.loads((out_dir / "blind_key.json").read_text(encoding="utf-8"))
+            votes = {}
+            for tid, mapping in key_data["key"].items():
+                for lbl, arm in mapping.items():
+                    if arm == "replica":
+                        votes[tid] = lbl
+            scored = score_blind_votes(votes, key_data)
+            self.assertEqual(scored["wins"]["replica"], 4)
+            self.assertEqual(scored["win_rates"]["replica"], 1.0)
+            self.assertAlmostEqual(scored["sign_tests"]["replica_vs_bare_llm_p"], 0.125)
+
+    def test_session_trace_mining_claude_and_codex_and_apply(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            sess_dir = tmp / "sessions"
+            sess_dir.mkdir()
+            bundle = tmp / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+
+            # Claude Code format JSONL
+            (sess_dir / "claude_session.jsonl").write_text(
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "role": "assistant",
+                            "content": [{"type": "text", "text": "您好！我们持续赋能核心链路并统一收口输出，期待您的回复。"}],
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "type": "user",
+                        "message": {
+                            "role": "user",
+                            "content": "太书面了，AI味太重，别用「收口」和「赋能」，改成我平时轻松一点的口吻。",
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            # Codex CLI format JSONL
+            (sess_dir / "codex_session.jsonl").write_text(
+                json.dumps(
+                    {
+                        "type": "response_item",
+                        "payload": {
+                            "role": "assistant",
+                            "content": [{"type": "output_text", "text": "We architected a groundbreaking platform achieving remarkable synergy."}],
+                        },
+                    }
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "type": "response_item",
+                        "payload": {
+                            "role": "user",
+                            "content": [{"type": "input_text", "text": "This sounds like AI and too salesy. Don't use \"synergy\" and don't hype unshipped work."}],
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            mined = mine_session_corrections(sess_dir, bundle_dir=bundle, apply=True)
+            self.assertEqual(mined["files_scanned"], 2)
+            self.assertEqual(mined["corrections_found"], 2)
+            self.assertEqual(mined["applied_critiques"], 2)
+            self.assertIn("收口", mined["candidate_extra_banned"])
+            self.assertIn("synergy", mined["candidate_extra_banned"])
+            self.assertIn("Session-Trace Learning Report", format_session_learn_report(mined))
+            self.assertEqual(len(load_critiques(bundle)), 2)
+
+    def test_claude_code_post_tool_use_hook_blocks_privacy_and_ignores_code(self) -> None:
+        hook_script = ROOT / "skills" / "replica" / "scripts" / "replica_hook.py"
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            shutil.copytree(ROOT / "examples" / "demo_replica", ws / ".replica")
+
+            # 1) Regular .py source file MUST pass silently (exit 0, empty stdout)
+            py_file = ws / "app.py"
+            py_file.write_text('MSG = "Project-Helios 值得注意的是"\n', encoding="utf-8")
+            r_py = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(ws), "tool_input": {"file_path": str(py_file)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_py.returncode, 0)
+            self.assertEqual(r_py.stdout.strip(), "")
+
+            # 2) Outbound email draft with AI slop returns additionalContext guidance (exit 0)
+            slop_email = ws / "email_draft.md"
+            slop_email.write_text("值得注意的是，这**不是**普通升级，而是全面赋能闭环。\n", encoding="utf-8")
+            r_slop = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(ws), "tool_input": {"file_path": str(slop_email)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_slop.returncode, 0, r_slop.stderr)
+            slop_out = json.loads(r_slop.stdout)
+            self.assertIn("additionalContext", slop_out["hookSpecificOutput"])
+            self.assertIn("plain-markdown-bold", slop_out["hookSpecificOutput"]["additionalContext"])
+
+            # 3) Outbound email draft with privacy leak HARD BLOCKS fail-closed (exit 2 + redacted reason)
+            leak_email = ws / "reply_alex.md"
+            leak_email.write_text("下周二把 Project-Helios 的压测报告发你。\n", encoding="utf-8")
+            r_leak = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(ws), "tool_input": {"file_path": str(leak_email)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_leak.returncode, 2, r_leak.stdout + r_leak.stderr)
+            leak_out = json.loads(r_leak.stdout)
+            self.assertEqual(leak_out["decision"], "block")
+            self.assertNotIn("Project-Helios", leak_out["reason"])
 
 
 if __name__ == "__main__":

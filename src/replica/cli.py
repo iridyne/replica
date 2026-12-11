@@ -8,7 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .compiler import compile_voice_kit
+from .arena import format_arena_markdown, run_arena, score_blind_votes
+from .compiler import compile_voice_kit, render_distill_prompt
 from .critique import (
     VALID_CRITIQUE_CATEGORIES,
     VALID_CRITIQUE_SCENES,
@@ -18,7 +19,15 @@ from .critique import (
     render_critic_prompt,
 )
 from .evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
-from .learner import analyze_edit_pairs, format_learn_report, load_pairs_from_dir, load_pairs_from_git, load_pairs_from_ledger
+from .learner import (
+    analyze_edit_pairs,
+    format_learn_report,
+    format_session_learn_report,
+    load_pairs_from_dir,
+    load_pairs_from_git,
+    load_pairs_from_ledger,
+    mine_session_corrections,
+)
 from .linter import (
     REGISTER_L1_LIMITS,
     lint_text,
@@ -283,13 +292,45 @@ def _build_parser() -> argparse.ArgumentParser:
     p_lint.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects.")
     p_lint.add_argument("--json", action="store_true", dest="as_json")
 
-    p_learn = sub.add_parser("learn", help="Extract recurring deletions and cadence shifts from human edits.")
+    p_learn = sub.add_parser("learn", help="Extract recurring deletions, cadence shifts, or coding-agent session rejections.")
     learn_grp = p_learn.add_mutually_exclusive_group(required=True)
     learn_grp.add_argument("--from-pairs", type=Path, help="Directory with <name>.draft.md and <name>.final.md pairs.")
     learn_grp.add_argument("--from-ledger", type=Path, help="Observer JSONL ledger recorded via `replica observe`.")
     learn_grp.add_argument("--from-git", type=Path, help="Local git repo directory to scan recent .md/.txt commits.")
+    learn_grp.add_argument(
+        "--from-sessions",
+        type=Path,
+        help="Claude Code (~/.claude/projects), Codex (~/.codex/sessions), or generic JSONL session log directory/file.",
+    )
     p_learn.add_argument("--max-commits", type=int, default=10, help="Recent commits to scan for --from-git.")
+    p_learn.add_argument("--max-files", type=int, default=50, help="Maximum JSONL session files to scan for --from-sessions.")
+    p_learn.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle when using --apply with --from-sessions.")
+    p_learn.add_argument("--apply", action="store_true", help="Write mined session corrections directly into .replica/critiques.jsonl.")
     p_learn.add_argument("--json", action="store_true", dest="as_json")
+
+    p_distill = sub.add_parser(
+        "distill",
+        help="Render a Delta-Only L3 Cognitive & Stance distillation prompt from training-only voice measurements.",
+    )
+    p_distill.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+
+    p_arena = sub.add_parser(
+        "arena",
+        help="Run a 3-arm sealed blind evaluation (Bare LLM vs Generic Humanizer vs Replica) or score blind ballots.",
+    )
+    p_arena.add_argument("tasks", nargs="?", type=Path, default=None, help="Path to arena tasks JSON (defaults to examples/arena_tasks.json).")
+    p_arena.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+    p_arena.add_argument("--seed", type=int, default=42, help="Deterministic shuffle seed for blind ballots (default: 42).")
+    p_arena.add_argument("--max-retries", type=int, default=2, help="Max repair retries for Replica arm (default: 2).")
+    p_arena.add_argument("--out-dir", type=Path, default=None, help="Directory to save blind_ballot.md, blind_key.json, and arena_report.json.")
+    p_arena.add_argument("--score-votes", type=Path, default=None, help="Decode a JSON votes file ({task_id: 'A'|'B'|'C'}) instead of running generation.")
+    p_arena.add_argument("--key", type=Path, default=None, help="Path to blind_key.json paired with --score-votes.")
+    p_arena.add_argument("--provider", choices=VALID_PROVIDERS, default="auto")
+    p_arena.add_argument("--base-url", default=None)
+    p_arena.add_argument("--model", default=None)
+    p_arena.add_argument("--api-key-env", default=None)
+    p_arena.add_argument("--dry-run", action="store_true", help="Preview sealed arena plan and resolved BYOK config offline.")
+    p_arena.add_argument("--json", action="store_true", dest="as_json")
 
     p_eval = sub.add_parser("eval", help="Evaluate FP rate, slop recall, and fact parity against benchmarks/ or a local corpus.")
     p_eval.add_argument("manifest", nargs="?", type=Path, default=None, help="Path to benchmark manifest.toml or directory.")
@@ -609,6 +650,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok else 1
 
     if args.command == "learn":
+        if args.from_sessions is not None:
+            bundle_dir: Path | None = args.bundle
+            if args.apply and bundle_dir is None:
+                bundle_dir = find_replica_bundle()
+            session_res = mine_session_corrections(
+                args.from_sessions,
+                max_files=args.max_files,
+                bundle_dir=bundle_dir,
+                apply=args.apply,
+            )
+            if args.as_json:
+                print(json.dumps(session_res, ensure_ascii=False, indent=2))
+            else:
+                print(format_session_learn_report(session_res))
+            return 0
         if args.from_pairs is not None:
             pairs = load_pairs_from_dir(args.from_pairs)
         elif args.from_ledger is not None:
@@ -620,6 +676,47 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(analysis, ensure_ascii=False, indent=2))
         else:
             print(format_learn_report(analysis))
+        return 0
+
+    if args.command == "distill":
+        bundle_dir = args.bundle or find_replica_bundle()
+        print(render_distill_prompt(bundle_dir))
+        return 0
+
+    if args.command == "arena":
+        if args.score_votes is not None:
+            if args.key is None:
+                parser.error("--key <blind_key.json> is required with --score-votes.")
+            votes = json.loads(args.score_votes.read_text(encoding="utf-8"))
+            key_data = json.loads(args.key.read_text(encoding="utf-8"))
+            scored = score_blind_votes(votes, key_data)
+            print(json.dumps(scored, ensure_ascii=False, indent=2))
+            return 0
+
+        if args.bundle is not None:
+            bundle_dir = args.bundle
+        else:
+            try:
+                bundle_dir = find_replica_bundle()
+            except FileNotFoundError:
+                bundle_dir = None
+        tasks_path = args.tasks or (_resolve_examples_dir() / "arena_tasks.json")
+        res = run_arena(
+            tasks_path,
+            bundle_dir=bundle_dir,
+            seed=args.seed,
+            max_retries=max(0, args.max_retries),
+            dry_run=args.dry_run,
+            provider=args.provider,
+            base_url=args.base_url,
+            model=args.model,
+            api_key_env=args.api_key_env,
+            out_dir=args.out_dir,
+        )
+        if args.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(format_arena_markdown(res))
         return 0
 
     if args.command == "eval":

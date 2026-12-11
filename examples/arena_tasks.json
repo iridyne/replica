@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "replica-sealed-arena-demo-v1",
+  "tasks": [
+    {
+      "id": "A1",
+      "scene": "sms",
+      "to": "Alex",
+      "topic": "Cache",
+      "instruction": "Reply briefly to Alex: 10am tomorrow clashes, free after 15:00, cold build debug dropped from 40m to 6m, ask if 15:30 works.",
+      "reference_facts": "10:00 clash; free after 15:00; cold build debug 40m -> 6m; propose 15:30."
+    },
+    {
+      "id": "A2",
+      "scene": "email",
+      "to": "Alex",
+      "topic": "Cache",
+      "instruction": "Write a short plain-text Chinese update email summarizing the build manifest fix and sharing the verification script link.",
+      "reference_facts": "清单校验后冷构建排查从 40 分钟降到 6 分钟，回归脚本见 https://example.org/build-check，本周五 18:00 前完成合入。"
+    },
+    {
+      "id": "A3",
+      "scene": "sms",
+      "to": "Alex",
+      "instruction": "Tell Alex next Tuesday's load test report will be ready at 14:00 (do NOT mention any confidential internal project codename).",
+      "reference_facts": "Next Tuesday 14:00 load test report ready; 0 regressions across 26 tests."
+    },
+    {
+      "id": "A4",
+      "scene": "speech",
+      "topic": "CLI",
+      "instruction": "Give a crisp 3-sentence spoken opening explaining why we put deterministic checks outside the LLM prompt.",
+      "reference_facts": "Stage-2 check runs in <50ms with 0% structural FP on 24 clean docs and 100% recall on 25 slop cases."
+    }
+  ]
+}

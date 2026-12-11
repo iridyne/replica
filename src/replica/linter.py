@@ -439,12 +439,13 @@ def lint_text(
                     _finding("suggestion", "zh-topic-shell-opener", lineno, seg_compact, "Drop translationese topic shell ('对于…来说/而言', '在…方面') and state the subject directly.")
                 )
             if register == "speech":
-                for clause in re.split(r"[，；]+", seg_compact):
-                    clause_nws = len(re.sub(r"\s+", "", clause))
-                    if clause_nws > 28:
-                        suggestions.append(
-                            _finding("suggestion", "speech-long-breath", lineno, clause.strip(), f"Spoken clause has {clause_nws} chars (>28); split for easier breath cadence.")
-                        )
+                for sub_sent in split_sentences(seg_compact, min_non_ws=1):
+                    for clause in re.split(r"[，；,;]+", sub_sent):
+                        clause_units = effective_sentence_units(clause)
+                        if clause_units > 28.0:
+                            suggestions.append(
+                                _finding("suggestion", "speech-long-breath", lineno, clause.strip(), f"Spoken clause has {clause_units:.1f} units (>28); split for easier breath cadence.")
+                            )
 
     # Paragraph-level buzzword co-occurrence, unpaired pros, and personal zero-hit jargon
     zero_hit_set = [w.strip() for w in (personal_zero_hit_terms or ()) if w and w.strip()]

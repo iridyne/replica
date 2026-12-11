@@ -74,20 +74,37 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 - 确立并写死误报门禁：新增中文规则如果在人类正样本集上误报率超过 `5%`（`--max-fp-rate 0.05`），直接拒绝合入默认配置；同时支持 `--corpus <dir>` 在本地直接用真实写作历史复核误报率。
 - 仍留待后续完善：持续扩充多位不同人类作者的无 AI 辅助长短文，并将 `learn` 提取的高频改动习惯进一步自动化闭环进个人 `voice-card` 迭代。
 
-### M3：盲测评估协议与事实守恒验证
+### M3：端到端封存盲测、L2/L3 蒸馏、原生 Hook 与零摩擦会话挖掘（`v0.4.0` 核心引擎已落地）
 
-- 落地匿名化盲测配对工具：针对同一批封存提示词，匿名打乱原始输出、通用润色稿与 Replica 成稿，供作者或第三方盲选并统计胜率。
-- 在现有数字与链接对比之外，增强 `verify-edit` 对专有名词、版本约束与限定词强度的自动化核对，杜绝降调改写导致的语气失真。
-- 建立公开失败账本，实名记录各类试错后被推翻的规则或提示词设计，避免后续重复踩坑。
+- 已落地 **L1 + L2 + L3 风格指纹与 80/20 自动封存切分**（[`src/replica/stylometry.py`](src/replica/stylometry.py)、[`src/replica/compiler.py`](src/replica/compiler.py)）：除 L1 标点/句长外，提取 L2 段落与开篇/收尾结构、L3 校准立场与闭类连接词差量；语料达到 `>=5` 篇时在编译前确定性切出 20% 封存测试集（`.replica/holdout.json`，零原文泄露）并配套 `replica distill` Delta-Only 认知提炼提示词。
+- 已落地 **端到端三臂封存盲测竞技场**（[`src/replica/arena.py`](src/replica/arena.py)）：`replica arena` 同台对比 `bare_llm` / `generic_humanizer` / `replica`，客观计算数字链接留存率、隐私零泄露率、去 AI 味通过率与封存集节奏距离，生成确定性打乱的匿名选票，并用 `replica arena --score-votes` 计算精确双侧二项符号检验 $p$ 值。
+- 已落地 **Claude Code 原生确定性 Hook**（[`hooks/hooks.json`](hooks/hooks.json)、[`skills/replica/scripts/replica_hook.py`](skills/replica/scripts/replica_hook.py)）：仅拦截外发稿件路径，正常写代码零打扰；命中 `privacy.toml` 强制 `exit 2` fail-closed 阻断，命中 AI 味或缺陷通过 `PostToolUse` `additionalContext` 自动回传精确行号。
+- 已落地 **零摩擦会话追踪挖掘器**（`replica learn --from-sessions`，[`src/replica/learner.py`](src/replica/learner.py)）：直接解析本机 Claude Code / Codex JSONL 会话日志，自动抽取用户真实打回/纠偏回合生成 `critiques.jsonl` 判例与 `replica.toml` 禁用词补丁。
+- 已落地 **零依赖 BYOK 独立执行器**（[`src/replica/llm.py`](src/replica/llm.py)）与 `.eml` 原始邮件导入，支持 OpenAI 兼容接口、Anthropic 与本地 Ollama 自动门禁修补重试。
 
-### M4：对外开源发布与可选 Stage 3 数据导出
+### M4：对外多作者盲测实证与跨 Harness 深化（当前公开主攻方向）
 
-- 在至少 3 位不同写作者、2 种以上公开文体上验证盲测正收益并消除作者绑定痕迹后，评估将 `replica` 作为公开标准项目开放。
-- 面向在单语域积累 50 篇以上高质量 `original -> final` 改稿对的用户，提供标准 JSONL 偏好数据导出器，对接外部微调或对齐训练，同时保持核心包体持续零依赖。
+- 在至少 **3 位不同写作者 × 2 种以上公开文体 × 主流模型** 上运行 `replica arena` 真实封存盲测，公开可复现实验报告（含事实留存率、匿名胜率、符号检验 $p$ 值、Token 代价与失败案例账本），彻底用实证回答“端到端到底比裸模型和通用 Humanizer 强多少”。
+- 扩展 L3 认知与论证结构量化：从当前闭类连接词与立场校准指标，推进到**作者 vs 通用语料 Log-Odds N-gram 差量**与**跨语域论证转折拓扑**，同时严格防主题词过拟合。
+- 补齐 Codex / Cursor 原生 Hook 适配与可选 MCP 门禁，并将 `verify-edit` 从数字/URL/代码标识扩展至专有名词、版本约束与限定词强度守恒。
+- 面向在单语域积累 50 篇以上高质量 `original -> final` 改稿对的用户，提供标准 JSONL 偏好数据导出器（Stage 3 条件微调接口），核心包体持续零依赖。
 
 ---
 
-## 五、成功判据（Definition of Success）
+## 五、红队审视：4 大核心短板与长期攻坚账本（System Under Test）
+
+> 本节故意把 Replica 放到**“苛刻的资深工程师 60 秒红队审视”**之下，显式锁定 4 个决定本项目究竟是“普通正则脚本”还是“不可复制 Agent Harness 系统”的底层短板，防止在迭代中丢失焦点或自欺欺人：
+
+| # | 底层短板（第一性原理归因） | 面试官 / 审阅者 60 秒尖锐追问 | `v0.4.0` 已落地进度 | 下一阶段必须打穿的终态（M4+） |
+|---|---|---|---|---|
+| **G1** | **风格蒸馏深度不足**（信息论：Prior Collapse） | “你提取的不就是标点密度 + 挑 4 段话吗？和直接往 Prompt 里贴几段旧文有什么本质区别？” | 已升级至 **L1 节奏 + L2 段落/开篇收尾结构 + L3 校准立场与闭类连接词** + 自动 **20% 封存切分（`holdout.json`）** + `replica distill` Delta-Only 提炼提示词 | 引入**作者 vs 参照语料 Log-Odds 差量分布**与自动化跨文档论证结构提取，并用封存集实测验证 L2/L3 相对纯 L1 的增量收益 |
+| **G2** | **端到端生成盲测实证缺口**（评测科学：Authenticity Gap $r=0.244$） | “正则 100% 召回只能说明你的 Linter 没写错，能不能拿出端到端盲测数据证明 Replica 真的比裸模型和 `Humanizer-zh` 更像作者且不丢事实？” | 已建成 **`replica arena` 三臂封存盲测引擎**（客观事实/隐私/封存节奏距离 + 匿名打乱选票 + 精确二项符号检验）与 4 题合成样例 | 使用真实 BYOK 模型在 **≥20 题真实封存任务、≥3 位不同作者** 上跑完盲测，将原始匿名对、胜率表、Token 成本与反例全部公开落盘 |
+| **G3** | **Agent 侧机械强制覆盖面**（控制论：开环 Prompt 漂移） | “Prompt 让 Agent 调 `check`，短对话它跳过不调怎么办？非 Claude Code 运行时怎么办？” | 已交付 **Claude Code 原生 `PostToolUse` Hook**（`hooks/hooks.json`，外发稿件自动门禁，隐私词 `exit 2` 硬阻断，写代码零干扰） | 扩展支持 **Stop Hook 外发终检**、**Codex / Cursor 钩子适配**及可配置的 `.replica/replica.toml` `hook_globs` 白名单 |
+| **G4** | **真实反馈飞轮与数据清洗**（控制论：零摩擦闭环） | “现实里没人会每天手动建 `draft.md`/`final.md`，你的自我进化飞轮怎么防止一周后变僵尸？” | 已交付 **`replica learn --from-sessions`**，直接解析本机 Claude Code / Codex JSONL 会话日志，自动抽取纠偏判例与禁用词补丁 | 补齐“助手初稿 → 用户多轮修改 → 最终发出的真实版本（如 `.eml` / git commit）”自动配对，以及判例去重过期与回归防漂移测试 |
+
+---
+
+## 六、成功判据（Definition of Success）
 
 只有同时满足下面四条硬标准，Replica 才算真正从个人笔记升级为可推广的通用标准：
 

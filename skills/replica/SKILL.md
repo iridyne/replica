@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.12+ with standard library only; works standalone with BYOK LLMs (OpenAI/DeepSeek/OpenRouter/Anthropic/Ollama) and across Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, and any Agent Skills compatible runtime.
 metadata:
   author: iridyne
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Replica: Agent-Native Personal Identity & Outbound Gate Workflow
@@ -17,8 +17,11 @@ Run Replica from **any working directory** without `PYTHONPATH` or temporary dra
 
 | User Says | Execute Automatically |
 |---|---|
-| `"帮我建个人副本"` / `"init replica from <dir>"` | `python3 scripts/replica_run.py quickstart <dir> --out .replica` (supports `.md/.txt/.html/.eml/.jsonl`; omit `<dir>` to trial `demo_corpus`) |
+| `"帮我建个人副本"` / `"init replica from <dir>"` | `python3 scripts/replica_run.py quickstart <dir> --out .replica` (L1+L2+L3 + 80/20 sealed `holdout.json`; supports `.md/.txt/.html/.eml/.jsonl`) |
+| `"提炼我的 L3 表达与决策差量"` / `"distill my voice delta"` | `python3 scripts/replica_run.py distill` -> append 4-6 Delta-Only rules under `## 4. L3 Cognitive & Decision Delta` in `.replica/voice-card.md` |
 | `"用 BYOK 模型按我的语气起草 / 改写"` | `python3 scripts/replica_run.py draft --scene email "<task>"` or `rewrite --scene email <file>` (supports `--dry-run`, OpenAI/DeepSeek/Anthropic/Ollama) |
+| `"从我的 Claude Code / Codex 会话自动学习纠偏习惯"` | `python3 scripts/replica_run.py learn --from-sessions ~/.claude/projects` (add `--apply` to write into `.replica/critiques.jsonl`) |
+| `"盲测裸模型、通用去 AI 味和 Replica"` | `python3 scripts/replica_run.py arena --out-dir ./arena_run` (supports `--dry-run` and `--score-votes`) |
 | `"用我的口吻回微信/短信给 <name>"` | `pack --scene sms --to <name>` -> draft short reply -> `check --scene sms --strict --json --text "<draft>"` |
 | `"用我的口吻写邮件/回复 <name> 关于 <topic>"` | `pack --scene email --to <name> --topic <topic>` -> draft -> pipe draft to `check --scene email --strict --json --stdin` |
 | `"写发言稿/口播提纲，主题 <topic>"` | `pack --scene speech --topic <topic>` -> draft (`<=28` chars/clause) -> pipe to `check --scene speech --strict --json --stdin` |

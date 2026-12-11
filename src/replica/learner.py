@@ -9,11 +9,30 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+from .critique import add_critique
 from .linter import DEFAULT_BUZZWORDS
 from .stylometry import profile_texts
 
 _DEFAULT_PAIR_STOPWORDS = frozenset({"我们", "一个", "这个", "那个", "可以", "就是", "进行", "通过"})
 _SUBSTRING_CLEAN_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9_-]+")
+
+_SESSION_VOICE_CUE_RE = re.compile(
+    r"(?:AI\s*味|太\s*AI|机器味|太书面|太紧绷|太正式|不像我|口吻|语气|说人话|改轻松|太客套|自嗨|太吹|套话|"
+    r"too\s+formal|too\s+stiff|too\s+robotic|sounds?\s+like\s+ai|ai\s*slop|sound\s+like\s+me|more\s+casual|less\s+salesy)",
+    re.IGNORECASE,
+)
+_SESSION_STRUCT_CUE_RE = re.compile(
+    r"(?:太长|啰嗦|精简|太散|压缩|分段|去掉废话|别铺垫|直接说重点|too\s+wordy|too\s+long|shorter|cut\s+the\s+fluff)",
+    re.IGNORECASE,
+)
+_SESSION_SUB_CUE_RE = re.compile(
+    r"(?:别吹|不要吹|没落地|没上线|归档|定级|外部锚|面试官看不懂|不要写|删掉这段|don't\s+hype|not\s+shipped|remove\s+this\s+claim)",
+    re.IGNORECASE,
+)
+_SESSION_REJECT_QUOTE_RE = re.compile(
+    r"(?:别用|不要用|去掉|删掉|禁用|replace|drop|avoid|don't\s+use)\s*[「『\"'“‘`]?([\u4e00-\u9fffA-Za-z0-9_-]{2,20})[」』\"'”’`]?",
+    re.IGNORECASE,
+)
 
 
 def load_pairs_from_dir(pairs_dir: Path) -> list[dict]:
@@ -292,6 +311,176 @@ def format_learn_report(analysis: dict) -> str:
             "",
             "```toml",
             analysis["suggested_toml_patch"].rstrip(),
+            "```",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _extract_content_text(content: object) -> str:
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, str) and item.strip():
+                parts.append(item.strip())
+            elif isinstance(item, dict) and item.get("type") in ("text", "input_text", "output_text"):
+                txt = item.get("text")
+                if isinstance(txt, str) and txt.strip():
+                    parts.append(txt.strip())
+        return "\n".join(parts).strip()
+    return ""
+
+
+def _parse_session_turns(jsonl_path: Path) -> list[tuple[str, str]]:
+    """Extract normalized (role, text) turns from Claude Code, Codex CLI, or generic JSONL logs."""
+    turns: list[tuple[str, str]] = []
+    for raw in jsonl_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(row, dict):
+            continue
+
+        role = ""
+        text = ""
+        # 1) Claude Code JSONL format: {"type": "user"|"assistant", "message": {"role": ..., "content": ...}}
+        if isinstance(row.get("message"), dict):
+            msg = row["message"]
+            role = str(msg.get("role") or row.get("type") or "").lower()
+            text = _extract_content_text(msg.get("content"))
+        # 2) Codex CLI JSONL format: {"type": "response_item", "payload": {"role": ..., "content": [...]}}
+        elif isinstance(row.get("payload"), dict) and row.get("payload", {}).get("role"):
+            payload = row["payload"]
+            role = str(payload.get("role", "")).lower()
+            text = _extract_content_text(payload.get("content"))
+        # 3) Generic chat JSONL: {"role": "user"|"assistant", "content": "..."}
+        elif row.get("role"):
+            role = str(row.get("role", "")).lower()
+            text = _extract_content_text(row.get("content") or row.get("text"))
+
+        if role in ("user", "assistant") and text:
+            turns.append((role, text))
+    return turns
+
+
+def mine_session_corrections(
+    source: Path,
+    *,
+    max_files: int = 50,
+    bundle_dir: Path | None = None,
+    apply: bool = False,
+) -> dict:
+    """Zero-friction feedback miner: extract style/voice/substance rejections from Claude Code or Codex JSONL sessions."""
+    if not source.exists():
+        raise FileNotFoundError(f"Session path not found: {source}")
+
+    files = [source] if source.is_file() else sorted(source.rglob("*.jsonl"))[:max_files]
+    mined: list[dict] = []
+    rejected_terms: Counter[str] = Counter()
+    seen_reasons: set[str] = set()
+    files_scanned = 0
+
+    for fp in files:
+        if not fp.is_file():
+            continue
+        files_scanned += 1
+        turns = _parse_session_turns(fp)
+        for idx in range(1, len(turns)):
+            prev_role, prev_text = turns[idx - 1]
+            curr_role, curr_text = turns[idx]
+            if prev_role != "assistant" or curr_role != "user":
+                continue
+            # Skip short/non-prose assistant outputs (e.g., pure command echoes)
+            if len(prev_text) < 25:
+                continue
+
+            is_sub = bool(_SESSION_SUB_CUE_RE.search(curr_text))
+            is_voice = bool(_SESSION_VOICE_CUE_RE.search(curr_text))
+            is_struct = bool(_SESSION_STRUCT_CUE_RE.search(curr_text))
+            if not (is_sub or is_voice or is_struct):
+                continue
+
+            category = "substance" if is_sub else ("voice" if is_voice else "structure")
+            quoted_bad = [
+                m.group(1).strip()
+                for m in _SESSION_REJECT_QUOTE_RE.finditer(curr_text)
+                if m.group(1).strip() not in _DEFAULT_PAIR_STOPWORDS
+            ]
+            for term in quoted_bad:
+                rejected_terms[term] += 1
+
+            compact_reason = re.sub(r"\s+", " ", curr_text).strip()[:220]
+            dedup_key = f"{category}:{compact_reason.lower()}"
+            if dedup_key in seen_reasons:
+                continue
+            seen_reasons.add(dedup_key)
+            mined.append(
+                {
+                    "source_file": fp.name,
+                    "category": category,
+                    "reason": compact_reason,
+                    "bad_terms": quoted_bad,
+                    "assistant_excerpt": re.sub(r"\s+", " ", prev_text).strip()[:140],
+                }
+            )
+
+    applied_count = 0
+    if apply and bundle_dir is not None and mined:
+        for item in mined:
+            add_critique(
+                bundle_dir,
+                category=item["category"],
+                reason=item["reason"],
+                bad_span=", ".join(item["bad_terms"]) if item["bad_terms"] else item["assistant_excerpt"][:80],
+                scene="all",
+            )
+            applied_count += 1
+
+    top_banned = [term for term, _cnt in rejected_terms.most_common(12)]
+    patch_terms = ", ".join(json.dumps(t, ensure_ascii=False) for t in top_banned)
+    return {
+        "files_scanned": files_scanned,
+        "corrections_found": len(mined),
+        "applied_critiques": applied_count,
+        "candidate_extra_banned": top_banned,
+        "suggested_toml_patch": f"[linter]\nextra_banned = [{patch_terms}]\n",
+        "corrections": mined,
+    }
+
+
+def format_session_learn_report(result: dict) -> str:
+    """Render a privacy-safe Markdown summary of mined coding-agent correction turns."""
+    lines = [
+        "# Replica Session-Trace Learning Report",
+        "",
+        f"- **Session files scanned**: `{result['files_scanned']}`",
+        f"- **Voice/structure/substance corrections mined**: `{result['corrections_found']}`",
+        f"- **Applied to `.replica/critiques.jsonl`**: `{result['applied_critiques']}`",
+        "",
+    ]
+    if result["candidate_extra_banned"]:
+        lines.append("## Explicitly Rejected Terms")
+        lines.append("")
+        lines.append(", ".join(f"`{t}`" for t in result["candidate_extra_banned"]))
+        lines.append("")
+    if result["corrections"]:
+        lines.append("## Mined Correction Precedents")
+        lines.append("")
+        for idx, item in enumerate(result["corrections"][:15], 1):
+            lines.append(f"{idx}. **[{item['category']}]** `{item['source_file']}` — {item['reason']}")
+        lines.append("")
+    lines.extend(
+        [
+            "## Suggested `replica.toml` Patch",
+            "",
+            "```toml",
+            result["suggested_toml_patch"].rstrip(),
             "```",
         ]
     )

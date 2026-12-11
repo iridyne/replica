@@ -1,7 +1,7 @@
 {
   "name": "replica",
   "description": "Agent-native personal voice library compiler, BYOK voice runner, and deterministic anti-AI-slop & privacy gate.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "iridyne",
     "url": "https://github.com/iridyne"
@@ -18,5 +18,6 @@
     "byok",
     "privacy-gate"
   ],
-  "skills": ["./skills/replica"]
+  "skills": ["./skills/replica"],
+  "hooks": "./hooks/hooks.json"
 }

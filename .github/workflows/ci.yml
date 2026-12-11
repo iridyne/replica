@@ -22,5 +22,8 @@ jobs:
         run: PYTHONPATH=src python3 -m replica demo
       - name: Run SHA-256 pinned real-prose benchmark gate
         run: PYTHONPATH=src python3 -m replica eval --max-fp-rate 0.05 --min-recall 0.90
-      - name: Verify offline BYOK dry-run prompt compiler
-        run: PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Sync tomorrow after 15:00"
+      - name: Verify offline BYOK dry-run, arena dry-run, and distill prompt
+        run: |
+          PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Sync tomorrow after 15:00"
+          PYTHONPATH=src python3 -m replica arena --bundle examples/demo_replica --dry-run
+          PYTHONPATH=src python3 -m replica distill --bundle examples/demo_replica > /dev/null

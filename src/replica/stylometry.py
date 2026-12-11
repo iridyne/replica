@@ -21,6 +21,24 @@ _ANTITHESIS_RE = re.compile(
     r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
 )
 _LIST_LINE_RE = re.compile(r"(?m)^(?:\d+[.、]|[-•*])\s+")
+_OPEN_PLEASANTRY_RE = re.compile(r"^\s*(?:您好|你好|早上好|下午好|打扰|感谢|Hi\b|Hello\b|Dear\b|Hope you)", re.IGNORECASE)
+_OPEN_EVIDENCE_RE = re.compile(r"^\s*(?:[\d$¥€]|v\d|PR\s*#|https?://|[a-zA-Z0-9_./-]+\.[a-z]{1,4}\b)")
+_CLOSE_FORMAL_RE = re.compile(r"(?:祝好|顺颂商祺|期待(?:您的)?回复|此致敬礼|敬上|Best regards|Sincerely|Warm regards|Thanks in advance)[！!。\.\s]*$", re.IGNORECASE)
+_CLOSE_ACTION_RE = re.compile(r"(?:[？?]|行吗|怎么样|怎么说|聊聊|看下|确认一下|let me know|works\?|thoughts\?)[！!。.\s]*$", re.IGNORECASE)
+
+_CALIBRATED_MARKERS: tuple[str, ...] = (
+    "大概率", "前提是", "仅在", "取决于", "实测", "目前", "暂时", "未验证", "待核", "样本", "边界", "假设",
+    "currently", "measured", "scoped", "caveat", "assumption", "depends on", "baseline", "likely",
+)
+_ABSOLUTIST_MARKERS: tuple[str, ...] = (
+    "必然", "彻底", "全面", "完美", "绝对", "颠覆", "极致", "革命性", "史无前例", "全方位", "无懈可击",
+    "seamlessly", "transformative", "revolutionary", "unprecedented", "guarantee", "flawless",
+)
+# Closed-class discourse connectors only (never domain topic nouns)
+_DISCOURSE_CONNECTORS: tuple[str, ...] = (
+    "其实", "不过", "另外", "顺便", "具体来说", "先说结论", "所以", "但是", "如果", "直接", "反正", "实际上", "换句话说", "也就是说", "一方面", "另一方面",
+    "however", "specifically", "instead", "otherwise", "basically", "short version", "also", "still",
+)
 _CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
 _EN_ABBREV_RE = re.compile(
     r"(?:^|[\s(\[\"'])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|vs|etc|e\.g|i\.e|Fig|No|St|Inc|Ltd|Co|U\.S|U\.K|B\.Eng|M\.S|Ph\.D|[A-Z])$",
@@ -212,6 +230,83 @@ def profile_texts(texts: Iterable[str]) -> dict:
     antithesis_hits = len(_ANTITHESIS_RE.findall(cleaned))
     punct_per_1k = {p: round(joined.count(p) * scale, 2) for p in PUNCTUATION_KEYS}
 
+    # --- L2 Discourse & Rhetorical Structure ---
+    para_counts: list[int] = []
+    sents_per_para: list[int] = []
+    open_counts = {"pleasantry": 0, "evidence_or_number": 0, "question": 0, "direct_statement": 0}
+    close_counts = {"formal_signoff": 0, "action_or_question": 0, "abrupt_statement": 0}
+    for doc in docs:
+        paras = [p.strip() for p in re.split(r"\n\s*\n", doc.strip()) if p.strip()]
+        if not paras:
+            continue
+        para_counts.append(len(paras))
+        for p in paras:
+            ps = split_sentences(_URL_RE.sub("", p), min_non_ws=4)
+            sents_per_para.append(max(1, len(ps)))
+        first_line = paras[0].splitlines()[0].strip()
+        if _OPEN_PLEASANTRY_RE.search(first_line):
+            open_counts["pleasantry"] += 1
+        elif first_line.endswith(("?", "？")):
+            open_counts["question"] += 1
+        elif _OPEN_EVIDENCE_RE.search(first_line):
+            open_counts["evidence_or_number"] += 1
+        else:
+            open_counts["direct_statement"] += 1
+
+        last_line = paras[-1].splitlines()[-1].strip()
+        if _CLOSE_FORMAL_RE.search(last_line):
+            close_counts["formal_signoff"] += 1
+        elif _CLOSE_ACTION_RE.search(last_line):
+            close_counts["action_or_question"] += 1
+        else:
+            close_counts["abrupt_statement"] += 1
+
+    question_marks = len(re.findall(r"[？?]+", cleaned))
+    question_pct = round(min(100.0, question_marks * 100.0 / len(sentences)), 1) if sentences else 0.0
+    dominant_opening = max(open_counts.items(), key=lambda kv: (kv[1], kv[0]))[0] if docs else "direct_statement"
+    dominant_closing = max(close_counts.items(), key=lambda kv: (kv[1], kv[0]))[0] if docs else "abrupt_statement"
+
+    discourse_l2 = {
+        "paragraphs_per_doc_median": round(float(statistics.median(para_counts)), 1) if para_counts else 0.0,
+        "sentences_per_paragraph_median": round(float(statistics.median(sents_per_para)), 1) if sents_per_para else 0.0,
+        "question_sentence_pct": question_pct,
+        "dominant_opening": dominant_opening,
+        "dominant_closing": dominant_closing,
+        "opening_counts": open_counts,
+        "closing_counts": close_counts,
+    }
+
+    # --- L3 Epistemic Stance & Author Discourse Delta ---
+    lowered = cleaned.lower()
+    cal_hits = 0
+    for marker in _CALIBRATED_MARKERS:
+        if marker.isascii():
+            cal_hits += len(re.findall(rf"\b{re.escape(marker)}\b", lowered))
+        else:
+            cal_hits += cleaned.count(marker)
+    abs_hits = 0
+    for marker in _ABSOLUTIST_MARKERS:
+        if marker.isascii():
+            abs_hits += len(re.findall(rf"\b{re.escape(marker)}\b", lowered))
+        else:
+            abs_hits += cleaned.count(marker)
+
+    conn_counts: list[tuple[str, int, float]] = []
+    for conn in _DISCOURSE_CONNECTORS:
+        cnt = len(re.findall(rf"\b{re.escape(conn)}\b", lowered)) if conn.isascii() else cleaned.count(conn)
+        if cnt >= 2:
+            conn_counts.append((conn, cnt, round(cnt * scale, 2)))
+    conn_counts.sort(key=lambda item: (-item[2], -item[1], item[0]))
+
+    stance_l3 = {
+        "calibrated_hedges_per_1k": round(cal_hits * scale, 2),
+        "absolutist_hype_per_1k": round(abs_hits * scale, 2),
+        "calibration_ratio": round(cal_hits / (cal_hits + abs_hits), 3) if (cal_hits + abs_hits) > 0 else None,
+        "signature_connectors": [
+            {"term": t, "count": c, "per_1k": r} for t, c, r in conn_counts[:6]
+        ],
+    }
+
     return {
         "doc_count": len(docs),
         "non_ws_chars": total_chars,
@@ -226,7 +321,34 @@ def profile_texts(texts: Iterable[str]) -> dict:
         "ascii_letter_pct": ascii_pct,
         "antithesis_per_1k": round(antithesis_hits * scale, 2),
         "punctuation_per_1k": punct_per_1k,
+        "discourse_l2": discourse_l2,
+        "stance_l3": stance_l3,
     }
+
+
+def cadence_distance(candidate_profile: dict, reference_profile: dict) -> float:
+    """Compute bounded normalized L1+L2 stylistic distance to a held-out author baseline (0.0 = identical)."""
+    if not candidate_profile.get("non_ws_chars") or not reference_profile.get("non_ws_chars"):
+        return 1.0
+
+    def _rel(a: float, b: float, floor: float) -> float:
+        denom = max(floor, abs(b))
+        return min(2.0, abs(a - b) / denom)
+
+    c_p = candidate_profile.get("punctuation_per_1k") or {}
+    r_p = reference_profile.get("punctuation_per_1k") or {}
+    c_l2 = candidate_profile.get("discourse_l2") or {}
+    r_l2 = reference_profile.get("discourse_l2") or {}
+
+    diffs = [
+        _rel(float(candidate_profile.get("sentence_len_median", 0.0)), float(reference_profile.get("sentence_len_median", 0.0)), 12.0),
+        _rel(float(candidate_profile.get("clause_len_median", 0.0)), float(reference_profile.get("clause_len_median", 0.0)), 6.0),
+        _rel(float(candidate_profile.get("ascii_letter_pct", 0.0)), float(reference_profile.get("ascii_letter_pct", 0.0)), 15.0),
+        _rel(float(c_p.get("，", 0.0)), float(r_p.get("，", 0.0)), 15.0),
+        _rel(float(c_p.get("。", 0.0)), float(r_p.get("。", 0.0)), 10.0),
+        _rel(float(c_l2.get("question_sentence_pct", 0.0)), float(r_l2.get("question_sentence_pct", 0.0)), 15.0),
+    ]
+    return round(sum(diffs) / len(diffs), 3)
 
 
 def format_markdown_report(profile: dict, label: str) -> str:

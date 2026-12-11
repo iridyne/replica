@@ -10,7 +10,7 @@
 
 **Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop while preserving every number, URL, relationship, and calendar slot.**
 
-> Zero third-party dependencies (pure Python 3.12+ stdlib), built **Agent-first** for coding-agent harnesses. This repository ships methodology, deterministic gates, synthetic fixtures, and pinned open benchmarks only—zero pre-baked personal data or secrets. Every user compiles and owns their local `.replica/` voice library from scratch.
+> Pure Python 3.12+ stdlib with zero third-party dependencies, built **Agent-first** for coding-agent harnesses. Ships methodology, deterministic gates, native Claude Code hooks, synthetic fixtures, and pinned open benchmarks only—zero pre-baked personal data or secrets.
 
 ---
 
@@ -20,54 +20,77 @@
 |---|---|---|
 | **Raw LLM** | *"Hope this helps! We continue empowering closed-loop synergy... Happy to chat anytime tomorrow!"* | Stuffed with AI filler, ignores that Alex is a close peer, and invents wide-open availability. |
 | **Generic Anti-Slop Prompt** | *"I updated the build script recently; let me know if tomorrow works to sync."* | Scrubs cliché phrasing, yet wipes out your `40m -> 6m` metric and calendar constraints. |
-| **Replica + Your Agent** | *"Alex, 10am clashes tomorrow; I'm open after 15:00. Manifest checks cut cold-build debugging from 40m to 6m—want to sync at 15:30?"* | Your agent packs positive voice exemplars, recipient tone, verified facts, and `.ics` free slots (stripping private blocks), then runs a zero-LLM gate before showing output. |
+| **Replica + Your Agent** | *"Alex, 10am clashes tomorrow; I'm open after 15:00. Manifest checks cut cold-build debugging from 40m to 6m—want to sync at 15:30?"* | Packs positive voice exemplars, recipient tone, verified facts, and `.ics` free slots (stripping private blocks), then enforces a zero-LLM gate and native hook before output. |
 
 ---
 
 ## 30-Second Setup for Your AI Agent (Primary Mode: Claude Code / Codex / Cursor)
 
-No CLI flags to memorize—install the skill once and let your agent run the full loop automatically.
-
-### 1. Install (Pick Any)
-
-**Zero-terminal: paste directly into Claude Code / Codex / Cursor**
+No CLI memorization required—install once and let your coding agent run the full loop automatically.
 
 ```text
+# Zero-terminal: paste directly into Claude Code / Codex / Cursor
 Install this skill for me: https://github.com/iridyne/replica
 ```
 
-**Or one command across AgentSkills-compatible runtimes**
-
 ```bash
+# Or one command across AgentSkills-compatible runtimes
 npx skills add https://github.com/iridyne/replica
 ```
 
-**Or native Claude Code plugin marketplace**
-
 ```text
+# Or native Claude Code plugin (installs Skill + deterministic PostToolUse privacy/slop Hook)
 /plugin marketplace add iridyne/replica
 /plugin install replica@replica
 ```
 
-### 2. Point Your Agent at Your Writing Folder and Talk Normally
+Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, exported `.eml` emails, `.jsonl`), then prompt naturally:
 
-Drop your past prose into a folder (supports `.md`, `.txt`, Flomo/Notion `.html`, exported `.eml` emails, and `.jsonl`), then prompt your agent in plain language:
-
-| Tell Your Agent | What Replica Runs Automatically |
+| Tell Your Agent | What Replica Executes Automatically |
 |---|---|
-| `Build my .replica voice library from ./my-notes using replica` | `quickstart` extracts your cadence baselines, MMR-deduped voice exemplars, personal zero-hit AI jargon index (`lexicon.json`), and memory templates |
-| `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` → agent drafts → `check --stdin --strict --json` gates slop, privacy, and register before replying |
-| `Check schedule.ics and write Alex a reschedule email in my voice` | Computes free buffered slots + matches project facts → strips `private` blocks → enforces `verify-edit` numeric/URL parity |
-| `Learn what AI phrases I keep deleting from ./my-edits` | `learn --from-pairs` (or `--from-git`) mines your real human edits into reviewable `replica.toml` rules |
+| `Build my .replica voice library from ./my-notes using replica` | `quickstart` compiles L1 cadence, L2 opening/paragraph/closing structure, L3 epistemic calibration & closed-class connector deltas, `lexicon.json`, and an automatic **20% sealed holdout (`holdout.json`)** |
+| `Run replica distill to extract my L3 decision & stance delta` | Renders a Delta-Only cognitive distillation prompt (rejecting anything a bare LLM already does) without peeking at the sealed holdout |
+| `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` strips private blocks → agent drafts → `check --stdin --strict --json` + native Hook gates slop, privacy, and metrics |
+| `Mine my local Claude Code / Codex sessions for style corrections` | `learn --from-sessions` scans local JSONL traces and converts your real in-chat rejections into `critiques.jsonl` and `replica.toml` patches |
+| `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on sealed tasks, scores objective fact retention, privacy safety, and holdout cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
 
 ---
 
-## Pinned Real-Prose Benchmark (`55` SHA-256 Fixtures, Verified on Every CI Run)
+## Why Existing Tools Only Solve Half the Problem (First-Principles Breakdown)
 
-Backed by [`benchmarks/`](benchmarks/README.md) (`9` unmodified pre-2022 MIT/Apache Chinese open-source engineering docs + `15` curated register fixtures + `25` AI-slop/privacy probes + `6` edit-parity pairs):
+Prompt tweaking alone cannot overcome three structural failure modes:
+
+1. **Information Theory — Prior Collapse & Register Confounding**
+   - Vague style adjectives carry near-zero bits against an LLM's RLHF prior; dumping raw diaries into context leaks spoken fillers and unrelated topics into formal outreach.
+   - **Replica's fix**: Extracts deterministic **L1 cadence + L2 discourse structure (opening/closing/paragraph rhythm) + L3 epistemic stance & closed-class connector delta**, seals **20% of your corpus into `holdout.json`** prior to compilation, and pairs it with `replica distill` Delta filtering.
+2. **Control Theory — Open-Loop Prompts Drift; Manual Feedback Loops Die in Week 1**
+   - Advisory `SKILL.md` reminders get silently skipped on short turns (`CE07`), long blocklists in drafting prompts cause attention priming (`CE01`), and nobody keeps saving manual `draft.md`/`final.md` folders every week.
+   - **Replica's fix**: Decouples positive Stage-1 drafting from zero-LLM Stage-2 gating; ships a native **Claude Code `PostToolUse` Hook ([`hooks/hooks.json`](hooks/hooks.json))** that stays invisible during coding, hard-blocks `privacy.toml` leaks fail-closed (`exit 2`), and flags outbound draft issues automatically; and adds **`replica learn --from-sessions`** to mine real rejections directly from Claude Code / Codex JSONL logs at zero workflow friction.
+3. **Evaluation Science — The Authenticity Gap (`arXiv:2604.24444`: $r = 0.244$) & Linter Illusion**
+   - Human self-judged authenticity correlates weakly ($r = 0.244$) with measured style similarity, and zero regex hits still allow structural AI prose or silently dropped metrics (`Humanizer-zh#37`).
+   - **Replica's fix**: Two-layer verification—pinned **`replica eval`** (`55` SHA-256 fixtures including `9` unmodified pre-2022 MIT/Apache open-source docs, `0.0%` structural FP) PLUS end-to-end 3-arm **`replica arena`** scoring objective fact retention, privacy safety, holdout cadence distance, and shuffled blind ballots with exact sign-test p-values.
+
+---
+
+## Bridging Two Split Tracks: Comparison Against Open-Source Peers
+
+Open-source writing skills split into two incomplete camps: **stateless anti-slop rewriters** (lose your context and frequently drop metrics, `Humanizer-zh#37`) and **persona/DNA distillers** (retain AI writing tells, `writing-dna-skill#3`, and lack outbound guards). Replica unifies both inside one zero-dependency deterministic harness:
+
+| Engineering Capability | Stateless Anti-Slop Skills<br>(`humanizer` / `Humanizer-zh` / `stop-slop` / `shuorenhua`) | Persona & Voice DNA Skills<br>(`nuwa-skill` / `distilly` / `writing-dna-skill`) | **Replica** |
+|---|---|---|---|
+| **Multi-register personal library & privacy stripping** | No (stateless) | Partial (long Markdown cards, no scene/`.ics` slicing) | **Built-in** (`L1+L2+L3` + `.ics` slots + default `private` stripping) |
+| **Deterministic `<50ms` zero-LLM outbound gate** | Mostly LLM self-review | Rarely present | **Built-in** (anti-slop + personal 0-hit lexicon + fail-closed `privacy.toml`) |
+| **Strict numeric & URL parity (`verify-edit`)** | Rare | No | **Built-in** (auto-rejects dropped metrics / invented URLs) |
+| **Mechanical Agent Harness enforcement (Hook)** | No (advisory prompt only) | No | **Built-in** (Claude Code `PostToolUse` Hook scoped to outbound drafts) |
+| **Zero-friction feedback from real agent traces** | No / manual pairs | Manual append | **Built-in** (`learn --from-sessions` for Claude Code & Codex JSONL) |
+| **Pre-2022 FP benchmark + 3-arm blind arena** | Partial (`shuorenhua` blind eval; few pre-LLM FP sets) | Partial (`nuwa` holdout; no deterministic linter eval) | **Both built-in** (`55`-fixture `eval` + 3-arm blind `arena`) |
+
+---
+
+## Pinned Real-Prose Benchmark (`replica eval`, `55` SHA-256 Fixtures, CI-Verified)
 
 - **Human Clean Structural FP**: **`0.0%`** (`0/24`, CI gate `<= 5.0%`)
-- **AI-Slop & Privacy Leak Recall**: **`100.0%`** (`25/25`, including bilingual sentence-unit calibration & 17 structural rules)
+- **AI-Slop & Privacy Leak Recall**: **`100.0%`** (`25/25`, bilingual sentence-unit calibration & 17 structural rules)
 - **Edit Parity Fact Gate**: **`100.0%`** (`6/6`)
 
 ```bash
@@ -77,62 +100,41 @@ PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --co
 
 ---
 
-## Two-Stage Architecture (Additive Voice Kernel × Subtractive Deterministic Gate)
-
-```mermaid
-flowchart TD
-    A["Your Corpus (.md/.txt/.html/.eml/.jsonl)"] --> B["Layer 1: Local Plain-Text Voice Library (.replica/)<br/>voice-card · replica.toml · lexicon.json · privacy.toml"]
-    B --> C["Layer 2: Scene Compiler (pack)<br/>Slice sms/email/speech/calendar + Strip private blocks"]
-    C --> D["Your AI Agent / BYOK LLM Drafts<br/>(Stage 1 sees positive exemplars only — no banned-word pollution)"]
-    D --> E["Layer 3: Zero-LLM Deterministic Gate (check)<br/>Anti-slop + Personal lexicon + Privacy fail-closed + Numeric/URL parity"]
-    E -- "Flagged -> Targeted surgical repair" --> D
-    E -- "Clean" --> F["Ready-to-Send Output"]
-    F --> G["Layer 4: Diff Learner & Precedents (learn / critique)<br/>Continuously align from pairs / git diff / critiques.jsonl"]
-```
-
----
-
 ## Secondary Mode: Standalone BYOK CLI (Headless Scripts / No Coding Agent)
 
-Need to run your `.replica/` voice library directly from scripts or a terminal with your own API key? Replica ships zero-dependency `replica draft` and `replica rewrite` supporting OpenAI-compatible APIs (OpenAI, DeepSeek, OpenRouter, Ollama/vLLM) and Anthropic Messages API with automatic gate-driven surgical repair:
+Run your `.replica/` library directly from any terminal or cron script using OpenAI-compatible APIs (OpenAI, DeepSeek, OpenRouter, Ollama/vLLM) or Anthropic Messages API with automatic gate-driven surgical repair:
 
 ```bash
-# 10-second zero-side-effect demo (no API key required)
 git clone https://github.com/iridyne/replica.git && cd replica
+
+# 10-second offline walkthrough & dry runs (zero tokens spent)
 PYTHONPATH=src python3 -m replica demo
-
-# Inspect compiled Stage-1 prompt offline without spending a token
 PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Sync tomorrow at 15:30"
+PYTHONPATH=src python3 -m replica arena --bundle examples/demo_replica --dry-run
 
-# Run with your own BYOK key (OPENAI_API_KEY / DEEPSEEK_API_KEY / OPENROUTER_API_KEY / ANTHROPIC_API_KEY)
+# Run live with your BYOK key (OPENAI_API_KEY / DEEPSEEK_API_KEY / OPENROUTER_API_KEY / ANTHROPIC_API_KEY / local Ollama)
 export DEEPSEEK_API_KEY="sk-..."
 PYTHONPATH=src python3 -m replica draft --scene email --to Alex --topic Cache "Tell Alex I'm free after 15:00 and cold builds dropped from 40m to 6m"
 PYTHONPATH=src python3 -m replica rewrite --scene email ai_draft.txt
-
-# Local Ollama / vLLM (no key needed; bypasses local system HTTP proxies)
-PYTHONPATH=src python3 -m replica draft --base-url http://localhost:11434/v1 --model qwen2.5:14b --scene sms --to Alex "Does 15:30 work tomorrow?"
+PYTHONPATH=src python3 -m replica arena --bundle .replica --out-dir ./arena_run
 ```
 
-Optional defaults can live in `.replica/llm.toml` (stores only `api_key_env` var names; refuses plaintext `api_key` fail-closed).
+Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses plaintext `api_key` fail-closed); localhost endpoints (e.g., Ollama) require no key and bypass local HTTP proxies automatically.
 
 ---
 
-## Honest Boundaries & Privacy Guarantee
+## Honest Boundaries & Documentation Index
 
-- **Zero AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning; enforces factual/numeric conservation, register clarity, and strict outbound privacy.
-- **No Diary Bleed**: `pack` strips `<!-- visibility: private -->` and `<!-- private:start -->...<!-- private:end -->` by default; `privacy.toml` matches fail closed and withhold leaked drafts.
-- **Zero Personal Data Checked In**: `.replica/`, `raw-corpus/`, `private/`, and `*.jsonl` are gitignored; all `examples/` files are synthetic.
-
----
-
-## Documentation Index
+- **No AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning.
+- **No Diary Bleed**: Strips `private` sections by default; `privacy.toml` fails closed.
+- **Explicit Scope Honesty**: `v0.4.0` ships L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; multi-author published blind leaderboards, Codex/Cursor native hooks, and Stage-3 preference export remain tracked openly in [`ROADMAP.md`](ROADMAP.md).
 
 | Document | Scope |
 |---|---|
-| [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant Agent Skill trigger specification |
+| [`ROADMAP.md`](ROADMAP.md) | **Red-Team 4-Gap Roadmap** (60-second System-Under-Test audit + M0–M5 milestones) |
+| [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant Agent Skill & Claude Code Hook guide |
 | [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose & multi-register benchmark (`55` SHA-256 fixtures) |
 | [`docs/product-thesis.md`](docs/product-thesis.md) | Dual-pillar thesis: De-AI / Anti-Slop (subtractive gate) × Personal Distillation (additive kernel) |
-| [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | Language Normative Mask methodology & Dual-Brain Personal Critic |
+| [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | From-Zero Language Normative Mask methodology & Dual-Brain Personal Critic |
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | Code teardown of `13` anti-slop repos (`E01–E11`, counter-examples `CE01–CE08`) |
 | [`docs/research/voice-distillation-methods.md`](docs/research/voice-distillation-methods.md) | Code & issue audit of `6` voice distillation repos |
-| [`ROADMAP.md`](ROADMAP.md) | Five core innovations and M0–M4 roadmap |
