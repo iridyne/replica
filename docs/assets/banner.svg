@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img" aria-label="Replica — Zero-Dependency Agent-First Voice Compiler and Deterministic Outbound Gate">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.8" fill="#30363D" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Main card canvas -->
+  <rect x="1" y="1" width="1278" height="338" rx="14" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1276" height="336" rx="13" fill="url(#grid)"/>
+
+  <!-- Left Brand Block -->
+  <g transform="translate(46, 46)">
+    <!-- Embedded geometric mark (78x78) -->
+    <rect x="0" y="0" width="78" height="78" rx="14" fill="#161B22" stroke="#30363D" stroke-width="1.5"/>
+    <line x1="13" y1="22" x2="33" y2="22" stroke="#F85149" stroke-width="3.5" stroke-dasharray="6 3" stroke-opacity="0.85"/>
+    <line x1="17" y1="34" x2="33" y2="34" stroke="#F85149" stroke-width="3.5" stroke-dasharray="8 3" stroke-opacity="0.65"/>
+    <line x1="12" y1="46" x2="33" y2="46" stroke="#D29922" stroke-width="3.5" stroke-dasharray="5 3" stroke-opacity="0.9"/>
+    <line x1="19" y1="58" x2="33" y2="58" stroke="#F85149" stroke-width="3.5" stroke-dasharray="4 3" stroke-opacity="0.7"/>
+    <line x1="39" y1="12" x2="39" y2="66" stroke="#E6EDF3" stroke-width="2"/>
+    <line x1="35" y1="12" x2="43" y2="12" stroke="#E6EDF3" stroke-width="1.5"/>
+    <line x1="35" y1="66" x2="43" y2="66" stroke="#E6EDF3" stroke-width="1.5"/>
+    <rect x="46" y="20" width="20" height="4" rx="1" fill="#3FB950"/>
+    <rect x="46" y="32" width="12" height="4" rx="1" fill="#E6EDF3"/>
+    <rect x="46" y="44" width="18" height="4" rx="1" fill="#3FB950"/>
+    <rect x="46" y="56" width="10" height="4" rx="1" fill="#E6EDF3"/>
+
+    <!-- Wordmark + Badges -->
+    <text x="98" y="44" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="4">REPLICA</text>
+    <rect x="334" y="18" width="66" height="24" rx="4" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+    <text x="367" y="34" text-anchor="middle" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">v0.4.2</text>
+    <rect x="410" y="18" width="166" height="24" rx="4" fill="#0F261A" stroke="#238636" stroke-width="1"/>
+    <text x="493" y="34" text-anchor="middle" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">AGENT-FIRST HARNESS</text>
+
+    <text x="98" y="72" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Voice Library Compiler · Information-Theoretic Outbound Gate</text>
+
+    <!-- Positioning statements -->
+    <text x="0" y="128" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600">Feed your writing to Claude Code / Codex. Strip AI slop—keep every fact.</text>
+    <text x="0" y="158" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="13.5">把你的旧笔记和邮件编成风格库：用信息论量化选词品味，拦住 AI 腔与无锚自吹，死锁事实。</text>
+
+    <!-- Command bar -->
+    <rect x="0" y="196" width="634" height="44" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+    <text x="16" y="223" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700">$</text>
+    <text x="34" y="223" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">npx skills add https://github.com/iridyne/replica</text>
+    <text x="618" y="223" text-anchor="end" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">MIT · 0 DEPS</text>
+  </g>
+
+  <!-- Right Cold-Objective Telemetry Console -->
+  <g transform="translate(716, 36)">
+    <rect x="0" y="0" width="518" height="268" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+    <!-- Console header -->
+    <rect x="0" y="0" width="518" height="36" rx="8" fill="#1C2128"/>
+    <rect x="0" y="28" width="518" height="8" fill="#1C2128"/>
+    <line x1="0" y1="36" x2="518" y2="36" stroke="#30363D" stroke-width="1"/>
+    <circle cx="18" cy="18" r="4.5" fill="#3FB950"/>
+    <text x="32" y="22" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">CI BENCHMARK GATE · 55 SHA-256 FIXTURES</text>
+    <text x="502" y="22" text-anchor="end" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">PASS</text>
+
+    <!-- Grid dividers -->
+    <line x1="259" y1="36" x2="259" y2="224" stroke="#21262D" stroke-width="1"/>
+    <line x1="0" y1="130" x2="518" y2="130" stroke="#21262D" stroke-width="1"/>
+    <line x1="0" y1="224" x2="518" y2="224" stroke="#30363D" stroke-width="1"/>
+
+    <!-- Cell 1 -->
+    <text x="20" y="76" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" font-weight="700">0.0%</text>
+    <text x="20" y="98" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Structural False Positives (0/24)</text>
+    <text x="20" y="116" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Pre-2022 MIT/Apache OSS Docs</text>
+
+    <!-- Cell 2 -->
+    <text x="279" y="76" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" font-weight="700">100%</text>
+    <text x="279" y="98" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Slop &amp; Leak Recall (25/25)</text>
+    <text x="279" y="116" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">17 Structural + Fail-Closed Privacy</text>
+
+    <!-- Cell 3 -->
+    <text x="20" y="170" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" font-weight="700">100%</text>
+    <text x="20" y="192" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Numeric &amp; URL Parity (6/6)</text>
+    <text x="20" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Deterministic verify-edit Guard</text>
+
+    <!-- Cell 4 -->
+    <text x="279" y="170" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" font-weight="700">&lt;50ms</text>
+    <text x="279" y="192" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Zero-LLM Claude Code Hook</text>
+    <text x="279" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Python 3.12+ Stdlib · 35 Tests</text>
+
+    <!-- Bottom formula strip -->
+    <text x="259" y="250" text-anchor="middle" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">δ(w) = log₂[(r_AI + α) / (r_author + α)]  ·  SFR = (Anchors + 1) / (Fluff + 1)</text>
+  </g>
+</svg>

@@ -1,28 +1,35 @@
-# Replica
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Replica — Agent-First Personal Voice Library Compiler & Deterministic Outbound Gate" width="100%"/>
+</p>
 
-简体中文 | [English](README.en.md)
+<p align="center">
+  <b>简体中文</b> · <a href="README.en.md">English</a> &nbsp;|&nbsp;
+  <a href="https://github.com/iridyne/replica/actions/workflows/ci.yml"><img src="https://github.com/iridyne/replica/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-%3E%3D3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python"/></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Dependencies-Stdlib%20Only-2ea44f?style=flat-square" alt="Zero Dependencies"/></a>
+  <a href="skills/replica/SKILL.md"><img src="https://img.shields.io/badge/AgentSkills-Claude%20Code%20%7C%20Codex%20%7C%20Cursor-6f42c1?style=flat-square" alt="AgentSkills"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
+</p>
 
-[![CI](https://github.com/iridyne/replica/actions/workflows/ci.yml/badge.svg)](https://github.com/iridyne/replica/actions/workflows/ci.yml)
-[![Python >=3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Stdlib%20Only-2ea44f?style=flat-square)](pyproject.toml)
-[![AgentSkills](https://img.shields.io/badge/AgentSkills-Claude%20Code%20%7C%20Codex%20%7C%20Cursor-6f42c1?style=flat-square)](skills/replica/SKILL.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
-
-**把你自己的笔记和旧邮件喂给 AI Agent，让 Claude Code / Codex / Cursor（或你自配的 BYOK 模型）用你的语气说话。删掉 AI 套话，但数字、链接、对象关系和日程原样保留。**
+**把你自己的笔记和旧邮件喂给 AI Agent，让 Claude Code / Codex / Cursor（或你自配的 BYOK 模型）用你的语气说话。删掉 AI 套话与无锚自吹，但数字、链接、对象关系和日程原样保留。**
 
 > 纯 Python 3.12+ 标准库零依赖，为 AI Agent Harness 原生设计。开源仓库只包含方法论、确定性门禁、Claude Code 原生 Hook、合成样本与公开基准，绝不预装任何个人语料或密钥——你在本地 `.replica/` 里用自己的历史文本几秒编译风格库，全程归自己掌控。
 
 ---
 
-## 10 秒看懂差别：高风险实战「远程工程岗自荐信」（附实测信息论评分）
+## 10 秒看懂差别：为什么普通去 AI 味仍会在高风险实战里翻车？
 
-真正让工程师翻车的从来不是“明天三点开个会”，而是**求职自荐信、简历和关键技术沟通**——选错两个词或塞进一句面试官无法定级的自造词，整封信就直接进回收站：
+真正让工程师翻车的从来不是“明天三点开个会”，而是**求职自荐信、简历和关键技术沟通**——选错两个本人从不用的 AI 词藻，或者塞进一句面试官 10 秒内定不了级的自造词，整封信就直接进回收站。下面这张 **Git Diff 归因实测图** 直接拆解了三个版本的数学差距：
 
-| 方案 | 实际输出（脱敏实战对照） | `replica score` 实测数学指标 | 为什么会翻车 / 为什么能打动人 |
-|---|---|---|---|
-| **裸大模型直出** | *“您好！拜读贵司招聘深感共鸣。我长期深耕 AI Agent 领域，深度赋能核心链路收口，独立主导多套企业级中台落地，显著提升系统稳定性与核心竞争力。期待进一步交流，顺颂商祺！”* | Taste **`0.0/100`** · SFR `0.20x` · 外来词惊异度 **`20.41 bits/100字`** · 无锚自吹 `1` | 满篇高熵零信息废话和本人语料 0 命中的 AI 行话（`收口`/`赋能`/`顺颂商祺`），收件人 3 秒直接关闭。 |
-| **普通去 AI 味 Prompt** | *“你好，看到你们招 AI 工程师，我平时在私有框架里搭了三道守卫拦截风险，也独立设计了一套自进化系统，技术栈比较匹配，方便聊聊吗？”* | Taste **`50.0/100`** · SFR `1.00x` · 外来词惊异度 `0.00` · **无锚自吹 `1`** | 表面套话洗掉了，但**依然致命**：`三道守卫` 和 `自进化系统` 没有任何外部链接/PR/实测数据可验证，面试官 10 秒定不了级，按风控一律当玩具处理。 |
-| **Replica 高品味校准输出** | *“你好，看到你们在招远程全栈/AI 工程岗，自荐一下。之前在生产环境做过 Python/TypeScript Agent 与 RAG 向量检索，落地过 LLM 离线录制回放回归，也给开源项目合过 PR（如 SSH 终端销毁内存泄漏修复 #412、异步 MCP 评测阻塞修复 #109），代码在 https://github.com/example/demo 可直接看。请问团队目前主力做什么方向？合适的话可以细聊。”* | Taste **`100.0/100`** · SFR **`9.00x`**（`8` 处可验证硬锚点 / `0` 废话）· 外来词惊异度 **`0.00`** · 无锚自吹 **`0`** | 平实同行口吻、零自造词、每一条主张都绑着外部可核验的代码/PR/技术锚点，信息密度拉满。 |
+<p align="center">
+  <img src="docs/assets/diff-anatomy.svg" alt="Replica Git Diff 数学归因与实测对比图" width="100%"/>
+</p>
+
+| 方案 | `replica score` 实测数学指标 | 为什么会翻车 / 为什么能打动人 |
+|---|---|---|
+| **裸大模型直出** | Taste **`0.0/100`** · SFR `0.20x` · 外来词惊异度 **`20.41 bits/100字`** · 无锚自吹 `1` | 满篇零信息废话和本人语料 0 命中的 AI 行话（`收口`/`赋能`/`顺颂商祺`），收件人 3 秒直接关闭。 |
+| **普通去 AI 味 Prompt** | Taste **`50.0/100`** · SFR `1.00x` · 外来词惊异度 `0.00` · **无锚自吹 `1`** | 表面套话洗掉了，但**依然致命**：`三道守卫` 和 `自进化系统` 没有外部链接/PR/实测数据可核验，面试官无法定级，按风控一律当玩具处理。 |
+| **Replica 高品味校准** | Taste **`100.0/100`** · SFR **`9.00x`**（`8` 处可验证硬锚点 / `0` 废话）· 外来词惊异度 **`0.00`** · 无锚自吹 **`0`** | 平实同行口吻、零自造词、每一条主张都绑着外部可核验的代码/PR/技术锚点，信息密度拉满。 |
 
 ---
 
@@ -141,7 +148,7 @@ PYTHONPATH=src python3 -m replica arena --bundle .replica --out-dir ./arena_run
 
 - **不做 AI 检测器绕过洗稿**：不搞概率对抗或同义词替换，只管语言自然、数字链接不丢、语域不串台。
 - **不把私密日记混进工作邮件**：`pack` 默认剥离所有 `<!-- visibility: private -->` 与 `<!-- private:start -->...<!-- private:end -->` 块；`privacy.toml` 命中直接阻断输出并打码日志。
-- **不夸大当前完成度与严格自用审查（Strict Dogfooding）**：`v0.4.1` 已落地信息论品味评分（`replica score`）、L1+L2+L3 测量、80/20 封存切分、三臂盲测工具、Claude Code Hook 与会话日志挖掘；长期高风险真实求职/简历自用验收（`G5`）、跨多作者公开盲测排行榜、Codex/Cursor 原生 Hook 与 Stage-3 偏好微调导出仍在 [`ROADMAP.md`](ROADMAP.md) 中持续推进。
+- **不夸大当前完成度与严格自用审查（Strict Dogfooding）**：`v0.4.2` 已落地信息论品味评分（`replica score`）、L1+L2+L3 测量、80/20 封存切分、三臂盲测工具、Claude Code Hook 与会话日志挖掘；所有尚未打穿的已知漏洞（开放词表 Log-Odds 替代固定先验词表、防堆砌技术词刷分、真实 BYOK 多作者 `arena` 公开榜单与长期 `G5` 自用门禁）全部透明记录在 [`ROADMAP.md`](ROADMAP.md)。
 
 ---
 

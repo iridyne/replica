@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.12+ with standard library only; works standalone with BYOK LLMs (OpenAI/DeepSeek/OpenRouter/Anthropic/Ollama) and across Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, and any Agent Skills compatible runtime.
 metadata:
   author: iridyne
-  version: "0.4.1"
+  version: "0.4.2"
 ---
 
 # Replica: Agent-Native Personal Identity & Outbound Gate Workflow

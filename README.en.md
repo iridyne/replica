@@ -1,28 +1,35 @@
-# Replica
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Replica — Agent-First Personal Voice Library Compiler & Deterministic Outbound Gate" width="100%"/>
+</p>
 
-[简体中文](README.md) | English
+<p align="center">
+  <a href="README.md">简体中文</a> · <b>English</b> &nbsp;|&nbsp;
+  <a href="https://github.com/iridyne/replica/actions/workflows/ci.yml"><img src="https://github.com/iridyne/replica/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-%3E%3D3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python"/></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Dependencies-Stdlib%20Only-2ea44f?style=flat-square" alt="Zero Dependencies"/></a>
+  <a href="skills/replica/SKILL.md"><img src="https://img.shields.io/badge/AgentSkills-Claude%20Code%20%7C%20Codex%20%7C%20Cursor-6f42c1?style=flat-square" alt="AgentSkills"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
+</p>
 
-[![CI](https://github.com/iridyne/replica/actions/workflows/ci.yml/badge.svg)](https://github.com/iridyne/replica/actions/workflows/ci.yml)
-[![Python >=3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Stdlib%20Only-2ea44f?style=flat-square)](pyproject.toml)
-[![AgentSkills](https://img.shields.io/badge/AgentSkills-Claude%20Code%20%7C%20Codex%20%7C%20Cursor-6f42c1?style=flat-square)](skills/replica/SKILL.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
-
-**Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop while preserving every number, URL, relationship, and calendar slot.**
+**Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop and unanchored boasts while preserving every number, URL, relationship, and calendar slot.**
 
 > Pure Python 3.12+ stdlib with zero third-party dependencies, built **Agent-first** for coding-agent harnesses. Ships methodology, deterministic gates, native Claude Code hooks, synthetic fixtures, and pinned open benchmarks only—zero pre-baked personal data or secrets.
 
 ---
 
-## 10-Second Diff: High-Stakes Remote Job Outreach (With Live Information-Theoretic Scores)
+## 10-Second Diff: Why Generic Humanizers Still Fail High-Stakes Writing
 
-Low-stakes calendar demos hide what actually kills credibility in real life. In high-stakes outreach and resumes, **two foreign AI buzzwords or one unanchored self-coined phrase** send your email straight to the trash:
+Low-stakes calendar demos hide what actually kills credibility in real life. In cold outreach and resumes, **two foreign AI buzzwords or one unanchored self-coined phrase** send your email straight to the trash. Here is the exact line-by-line Git Diff and mathematical attribution:
 
-| Approach | Sample Output (Desensitized High-Stakes Case) | Live `replica score` Math | Why It Fails / Why It Lands |
-|---|---|---|---|
-| **Raw LLM** | *"Dear Hiring Team! Deeply inspired by your mission. I deeply empower core pipelines, spearheaded enterprise platforms, and dramatically elevate robustness. Looking forward to synergy!"* *(ZH benchmark sample)* | Taste **`0.0/100`** · SFR `0.20x` · Foreign Surprisal **`20.41 bits/100c`** · Unanchored `1` | Packed with zero-entropy hype and foreign AI mannerisms never used in the author's real corpus (`0` verifiable facts). |
-| **Generic Anti-Slop Prompt** | *"Hi, saw your AI engineer post. In my private framework I built 'Three Guards' to intercept risk and designed a self-evolving system. Stack matches—open to chat?"* | Taste **`50.0/100`** · SFR `1.00x` · Foreign Surprisal `0.00` · **Unanchored `1`** | Surface clichés are gone, yet **still fatal**: self-coined labels (`Three Guards` / `self-evolving system`) with zero clickable PR/metric/repo give the reader no external anchor to calibrate seniority. |
-| **Replica High-Taste Output** | *"Hi, saw your remote full-stack/AI engineer role. I've shipped Python/TypeScript Agents, RAG retrieval, and LLM record-replay offline regressions in production, plus merged upstream PRs (SSH teardown heap-leak fix #412, async MCP eval fix #109) at https://github.com/example/demo. What is the team focused on next? Happy to chat if relevant."* | Taste **`100.0/100`** · SFR **`9.00x`** (`8` verifiable anchors / `0` fluff) · Foreign Surprisal **`0.00`** · Unanchored **`0`** | Plain peer tone, zero coined jargon, every single claim anchored to verifiable engineering proof. |
+<p align="center">
+  <img src="docs/assets/diff-anatomy-en.svg" alt="Replica Git Diff & Mathematical Attribution Anatomy" width="100%"/>
+</p>
+
+| Approach | Live `replica score` Math | Why It Fails / Why It Lands |
+|---|---|---|
+| **Raw LLM** | Taste **`0.0/100`** · SFR `0.20x` · Foreign Surprisal **`20.41 bits/100c`** · Unanchored `1` | Packed with zero-entropy hype and foreign AI mannerisms absent from the author's real corpus (`0` verifiable facts). |
+| **Generic Anti-Slop Prompt** | Taste **`50.0/100`** · SFR `1.00x` · Foreign Surprisal `0.00` · **Unanchored `1`** | Surface clichés are gone, yet **still fatal**: self-coined labels (`Three Guards` / `self-evolving system`) with zero clickable PR/metric/repo give the reader no external anchor to calibrate seniority. |
+| **Replica High-Taste Output** | Taste **`100.0/100`** · SFR **`9.00x`** (`8` verifiable anchors / `0` fluff) · Foreign Surprisal **`0.00`** · Unanchored **`0`** | Plain peer tone, zero coined jargon, every single claim anchored to verifiable engineering proof. |
 
 ---
 
@@ -133,7 +140,7 @@ Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses p
 
 - **No AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning.
 - **No Diary Bleed**: Strips `private` sections by default; `privacy.toml` fails closed.
-- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.1` ships information-theoretic taste scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; continuous high-stakes dogfooding (`G5`), multi-author published blind leaderboards, Codex/Cursor native hooks, and Stage-3 preference export remain tracked openly in [`ROADMAP.md`](ROADMAP.md).
+- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.2` ships information-theoretic taste scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; all open red-team vulnerabilities (open-vocab Log-Odds beyond the 78-term prior, anti-Goodhart keyword-stuffing guard, published multi-author `arena` runs, and continuous `G5` dogfooding) are tracked transparently in [`ROADMAP.md`](ROADMAP.md).
 
 | Document | Scope |
 |---|---|

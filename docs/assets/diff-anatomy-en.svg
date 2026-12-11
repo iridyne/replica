@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="Replica Git-Diff Mathematical Attribution Diagram (English)">
+  <!-- Outer frame -->
+  <rect x="1" y="1" width="1278" height="858" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+
+  <!-- Top terminal header -->
+  <rect x="2" y="2" width="1276" height="44" rx="11" fill="#161B22"/>
+  <rect x="2" y="34" width="1276" height="12" fill="#161B22"/>
+  <line x1="2" y1="46" x2="1278" y2="46" stroke="#30363D" stroke-width="1"/>
+  <circle cx="24" cy="24" r="4.5" fill="#30363D"/>
+  <circle cx="40" cy="24" r="4.5" fill="#30363D"/>
+  <circle cx="56" cy="24" r="4.5" fill="#30363D"/>
+  <text x="78" y="28" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600">$ replica score --before ai_outreach.txt calibrated_outreach.txt</text>
+  <rect x="976" y="12" width="282" height="24" rx="4" fill="#0F261A" stroke="#238636" stroke-width="1"/>
+  <text x="1117" y="28" text-anchor="middle" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">STAGE-2 AUDIT · 38ms · EXIT 0</text>
+
+  <!-- Sub-header column labels -->
+  <rect x="2" y="47" width="1276" height="32" fill="#0D1117"/>
+  <line x1="2" y1="79" x2="1278" y2="79" stroke="#30363D" stroke-width="1"/>
+  <line x1="766" y1="47" x2="766" y2="598" stroke="#30363D" stroke-width="1"/>
+  <text x="20" y="67" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">GIT DIFF · HIGH-STAKES REMOTE OUTREACH (RED: NOISE · GREEN: VERIFIED SIGNAL)</text>
+  <text x="784" y="67" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">MATHEMATICAL &amp; MECHANISM ATTRIBUTION</text>
+
+  <!-- ==================== HUNK 1 (y=80..244) ==================== -->
+  <rect x="2" y="80" width="763" height="28" fill="#131D2E"/>
+  <text x="18" y="98" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">@@ -1,2 +1,1 @@  Hunk 1 · Opening &amp; Foreign-Word Surprisal (Personal Log-Odds Δ_LO)</text>
+
+  <rect x="2" y="108" width="763" height="62" fill="#2A1215"/>
+  <rect x="2" y="108" width="4" height="62" fill="#F85149"/>
+  <text x="18" y="131" fill="#F85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">-</text>
+  <text x="34" y="131" fill="#FFDCD7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Dear Hiring Team! Deeply inspired by your mission, I seamlessly</text>
+  <text x="18" y="157" fill="#F85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">-</text>
+  <text x="34" y="157" fill="#FFDCD7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">empower AI pipelines &amp; leverage robust synergy.</text>
+  <rect x="516" y="141" width="114" height="20" rx="3" fill="#49171B" stroke="#F85149" stroke-width="0.8"/>
+  <text x="573" y="155" text-anchor="middle" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">seamlessly +4.4b</text>
+  <rect x="638" y="141" width="112" height="20" rx="3" fill="#49171B" stroke="#F85149" stroke-width="0.8"/>
+  <text x="694" y="155" text-anchor="middle" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">leverage +3.9b</text>
+
+  <rect x="2" y="176" width="763" height="44" fill="#0F261A"/>
+  <rect x="2" y="176" width="4" height="44" fill="#3FB950"/>
+  <text x="18" y="203" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="203" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Hi — saw your remote full-stack/AI engineer role, quick note:</text>
+  <rect x="614" y="188" width="136" height="20" rx="3" fill="#133822" stroke="#3FB950" stroke-width="0.8"/>
+  <text x="682" y="202" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">L2 DIRECT OPEN</text>
+
+  <!-- Right attribution card 1 -->
+  <rect x="782" y="90" width="480" height="142" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <rect x="782" y="90" width="3.5" height="142" rx="1.5" fill="#F85149"/>
+  <text x="798" y="113" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700">01 · Personal Log-Odds Surprisal (Δ_LO)</text>
+  <rect x="1088" y="98" width="160" height="20" rx="3" fill="#2A1215" stroke="#F85149" stroke-width="0.8"/>
+  <text x="1168" y="112" text-anchor="middle" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">20.41 → 0.00 bits/100c</text>
+  <text x="798" y="139" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Cause: 0 occurrences in the author's real corpus; δ(w) scores</text>
+  <text x="798" y="159" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">  high Shannon bits against the AI-prose reference prior.</text>
+  <text x="798" y="182" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Fix: Strip RLHF opener; match L2 direct_statement baseline.</text>
+  <text x="798" y="208" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">→ Words you genuinely use score δ(w) ≤ 0 (zero false penalties).</text>
+
+  <line x1="2" y1="244" x2="1278" y2="244" stroke="#21262D" stroke-width="1"/>
+
+  <!-- ==================== HUNK 2 (y=244..442) ==================== -->
+  <rect x="2" y="245" width="763" height="28" fill="#131D2E"/>
+  <text x="18" y="263" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">@@ -3,2 +2,3 @@  Hunk 2 · Unanchored Claim Bomb → Verifiable Proof (SFR)</text>
+
+  <rect x="2" y="273" width="763" height="62" fill="#2A1C10"/>
+  <rect x="2" y="273" width="4" height="62" fill="#D29922"/>
+  <text x="18" y="296" fill="#D29922" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">-</text>
+  <text x="34" y="296" fill="#F2CC60" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">In my private framework I engineered "Three Guards" and</text>
+  <text x="18" y="322" fill="#D29922" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">-</text>
+  <text x="34" y="322" fill="#F2CC60" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">architected a self-evolving trading platform from scratch.</text>
+  <rect x="590" y="280" width="160" height="20" rx="3" fill="#3D2B10" stroke="#D29922" stroke-width="0.8"/>
+  <text x="670" y="294" text-anchor="middle" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">UNANCHORED CLAIM ×1</text>
+
+  <rect x="2" y="341" width="763" height="86" fill="#0F261A"/>
+  <rect x="2" y="341" width="4" height="86" fill="#3FB950"/>
+  <text x="18" y="364" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="364" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Shipped Python/TS Agents, RAG search, and LLM record-replay</text>
+  <text x="18" y="389" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="389" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">offline regressions in production, plus merged upstream PRs</text>
+  <text x="18" y="414" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="414" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">(SSH teardown heap leak #412, async MCP eval fix #109).</text>
+
+  <!-- Right attribution card 2 -->
+  <rect x="782" y="255" width="480" height="174" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <rect x="782" y="255" width="3.5" height="174" rx="1.5" fill="#D29922"/>
+  <text x="798" y="278" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700">02 · External Anchor Rule + Signal-to-Fluff (SFR)</text>
+  <rect x="1126" y="263" width="122" height="20" rx="3" fill="#0F261A" stroke="#238636" stroke-width="0.8"/>
+  <text x="1187" y="277" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">SFR 0.20x → 9.00x</text>
+  <text x="798" y="305" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Hidden Trap: Generic humanizers leave self-coined labels</text>
+  <text x="798" y="325" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">  ("Three Guards") that readers cannot calibrate in 10s.</text>
+  <text x="798" y="349" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Fix: Drop unanchored claims (1 → 0); bind every line to</text>
+  <text x="798" y="369" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">  verifiable PR #412/#109 &amp; standard tech anchors (0 → 8).</text>
+  <text x="798" y="398" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">→ Operationalizes senior editing taste as hard math, not vibes.</text>
+
+  <line x1="2" y1="442" x2="1278" y2="442" stroke="#21262D" stroke-width="1"/>
+
+  <!-- ==================== HUNK 3 (y=442..598) ==================== -->
+  <rect x="2" y="443" width="763" height="28" fill="#131D2E"/>
+  <text x="18" y="461" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">@@ -5,1 +5,2 @@  Hunk 3 · RLHF Closer → Peer Register + Numeric/URL Parity</text>
+
+  <rect x="2" y="471" width="763" height="38" fill="#2A1215"/>
+  <rect x="2" y="471" width="4" height="38" fill="#F85149"/>
+  <text x="18" y="495" fill="#F85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">-</text>
+  <text x="34" y="495" fill="#FFDCD7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Dramatically elevating stability! Looking forward to synergy!</text>
+
+  <rect x="2" y="515" width="763" height="66" fill="#0F261A"/>
+  <rect x="2" y="515" width="4" height="66" fill="#3FB950"/>
+  <text x="18" y="540" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="540" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Code is at https://github.com/example/demo.</text>
+  <text x="18" y="566" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">+</text>
+  <text x="34" y="566" fill="#AFF5B4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">What is the team focused on next? Happy to chat if relevant.</text>
+  <rect x="590" y="524" width="160" height="20" rx="3" fill="#133822" stroke="#3FB950" stroke-width="0.8"/>
+  <text x="670" y="538" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">URL/NUM PARITY 100%</text>
+
+  <!-- Right attribution card 3 -->
+  <rect x="782" y="453" width="480" height="130" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <rect x="782" y="453" width="3.5" height="130" rx="1.5" fill="#3FB950"/>
+  <text x="798" y="476" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700">03 · L2 Closing Bias + Harness Enforcement</text>
+  <rect x="1116" y="461" width="132" height="20" rx="3" fill="#0F261A" stroke="#238636" stroke-width="0.8"/>
+  <text x="1182" y="475" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">HOOK FAIL-CLOSED</text>
+  <text x="798" y="502" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Cause: Cut zero-entropy hype and sycophantic letter sign-off.</text>
+  <text x="798" y="523" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Fix: Match L2 peer question_closer cadence.</text>
+  <text x="798" y="544" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Enforcement: verify-edit locks URLs/PRs verbatim; Claude Code</text>
+  <text x="798" y="564" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5">  PostToolUse Hook blocks privacy.toml leaks fail-closed (exit 2).</text>
+
+  <!-- ==================== BOTTOM QUANTITATIVE PROOF DECK ==================== -->
+  <line x1="2" y1="598" x2="1278" y2="598" stroke="#30363D" stroke-width="1.5"/>
+
+  <rect x="18" y="614" width="602" height="228" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="36" y="639" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">MATHEMATICAL CORE · ZERO-DEPENDENCY STDLIB FORMULAS</text>
+
+  <rect x="34" y="652" width="570" height="72" rx="5" fill="#0D1117" stroke="#21262D" stroke-width="1"/>
+  <text x="48" y="672" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">1) Dirichlet-Smoothed Personal Log-Odds Surprisal (Monroe et al., 2008)</text>
+  <text x="48" y="696" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.2" font-weight="700">δ(w) = log₂ [ ( r_AI(w) + α ) / ( r_author(w) + α ) ]</text>
+  <text x="590" y="696" text-anchor="end" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">α = 0.25</text>
+  <text x="48" y="715" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11">Normalized per 10k chars: δ(w) &gt; 0 flags foreign AI prose; native words score ≤ 0.</text>
+
+  <rect x="34" y="734" width="570" height="58" rx="5" fill="#0D1117" stroke="#21262D" stroke-width="1"/>
+  <text x="48" y="754" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">2) Verifiable Signal-to-Fluff Ratio &amp; Unanchored Claim Penalty</text>
+  <text x="48" y="778" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">SFR = ( N_anchors + 1 ) / ( N_fluff + 1 )</text>
+  <text x="590" y="778" text-anchor="end" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="600">Taste ∈ [0, 100]</text>
+
+  <text x="36" y="818" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">3) 80/20 Sealed Holdout Cadence Dist + Exact Two-Sided Sign Test (replica arena)</text>
+
+  <rect x="638" y="614" width="624" height="228" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="656" y="639" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">MEASURED PROGRESSION · LIVE `replica score` OUTPUT (0 PII)</text>
+
+  <text x="656" y="672" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Raw LLM</text>
+  <text x="1244" y="672" text-anchor="end" fill="#F85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">0.0 / 100</text>
+  <rect x="656" y="680" width="330" height="12" rx="3" fill="#0D1117" stroke="#21262D" stroke-width="1"/>
+  <rect x="656" y="680" width="6" height="12" rx="2" fill="#F85149"/>
+  <text x="998" y="690" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SFR 0.20x · 20.41b · 0 anchors</text>
+
+  <text x="656" y="726" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Generic Humanizer</text>
+  <text x="1244" y="726" text-anchor="end" fill="#D29922" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">50.0 / 100</text>
+  <rect x="656" y="734" width="330" height="12" rx="3" fill="#0D1117" stroke="#21262D" stroke-width="1"/>
+  <rect x="656" y="734" width="165" height="12" rx="2" fill="#D29922"/>
+  <text x="998" y="744" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SFR 1.00x · 1 unanchored bomb</text>
+
+  <text x="656" y="780" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700">Replica v0.4.2</text>
+  <text x="1244" y="780" text-anchor="end" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">100.0 / 100</text>
+  <rect x="656" y="788" width="330" height="12" rx="3" fill="#0D1117" stroke="#21262D" stroke-width="1"/>
+  <rect x="656" y="788" width="330" height="12" rx="2" fill="#3FB950"/>
+  <text x="998" y="798" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SFR 9.00x · 0.00b · 8 anchors</text>
+
+  <text x="656" y="828" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8">* Reproducible via: PYTHONPATH=src python3 -m replica score --before-text ...</text>
+</svg>
