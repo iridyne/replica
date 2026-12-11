@@ -27,6 +27,13 @@ from replica.compiler import (
 )
 from replica.critique import add_critique, load_critiques, render_critic_prompt
 from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
+from replica.information import (
+    compare_before_after_taste,
+    compute_personal_log_odds,
+    detect_unanchored_claims,
+    format_taste_score_markdown,
+    score_information_taste,
+)
 from replica.learner import (
     analyze_edit_pairs,
     format_learn_report,
@@ -1353,6 +1360,72 @@ class V040FirstPrinciplesTests(unittest.TestCase):
             leak_out = json.loads(r_leak.stdout)
             self.assertEqual(leak_out["decision"], "block")
             self.assertNotIn("Project-Helios", leak_out["reason"])
+
+    def test_information_theoretic_taste_quantification_and_high_stakes_monotonicity(self) -> None:
+        # Synthetic high-stakes job outreach 3-way progression
+        raw_ai = (
+            "您好！拜读贵司招聘深感共鸣。我长期深耕 AI Agent 领域，深度赋能核心链路收口，"
+            "独立主导多套企业级中台落地，显著提升系统稳定性与核心竞争力。期待进一步交流，顺颂商祺！"
+        )
+        generic_humanizer = (
+            "你好，看到你们招 AI 工程师，我平时在私有框架里搭了三道守卫拦截风险，"
+            "也独立设计了一套自进化系统，技术栈比较匹配，方便聊聊吗？"
+        )
+        high_taste_replica = (
+            "你好，看到你们在招远程全栈/AI 工程岗，自荐一下。"
+            "之前在生产环境做过 Python/TypeScript Agent 与 RAG 向量检索，落地过 LLM 离线录制回放回归，"
+            "也给开源项目合过 PR（如 SSH 终端销毁内存泄漏修复 #412、异步 MCP 评测阻塞修复 #109），"
+            "代码在 https://github.com/example/demo 可直接看。请问团队目前主力做什么方向？合适的话可以细聊。"
+        )
+
+        # Simulated personal corpus where "收口" and "赋能" have 0 hits, while "落地" appears often
+        personal_counts = {"收口": 0, "赋能": 0, "闭环": 0, "顺颂商祺": 0, "落地": 18}
+        s_raw = score_information_taste(raw_ai, personal_term_counts=personal_counts, personal_corpus_chars=120000)
+        s_hum = score_information_taste(generic_humanizer, personal_term_counts=personal_counts, personal_corpus_chars=120000)
+        s_rep = score_information_taste(high_taste_replica, personal_term_counts=personal_counts, personal_corpus_chars=120000)
+
+        # Strict mathematical ordering: High-Taste >> Generic Humanizer > Raw AI
+        self.assertGreater(s_rep["taste_signal_index"], s_hum["taste_signal_index"])
+        self.assertGreater(s_hum["taste_signal_index"], s_raw["taste_signal_index"])
+        self.assertGreater(s_rep["signal_to_fluff_ratio"], s_hum["signal_to_fluff_ratio"])
+        self.assertGreater(s_raw["personal_log_odds"]["foreign_surprisal_bits_per_100c"], 5.0)
+        self.assertEqual(s_rep["personal_log_odds"]["foreign_surprisal_bits_per_100c"], 0.0)
+        # Unanchored claim detector catches "三道守卫" & "独立设计了一套自进化系统" in generic humanizer
+        self.assertGreaterEqual(len(s_hum["unanchored_claims"]), 1)
+        self.assertEqual(len(s_rep["unanchored_claims"]), 0)
+
+        # Personalized log-odds respects terms the author legitimately uses heavily
+        lo_native = compute_personal_log_odds("我们把方案落地了。", personal_term_counts={"落地": 180}, personal_corpus_chars=100000)
+        lo_foreign = compute_personal_log_odds("我们把链路收口了。", personal_term_counts={"收口": 0}, personal_corpus_chars=100000)
+        self.assertLess(lo_native["total_surprisal_bits"], lo_foreign["total_surprisal_bits"])
+
+        # Before -> After delta CLI roundtrip
+        comp = compare_before_after_taste(raw_ai, high_taste_replica, personal_term_counts=personal_counts, personal_corpus_chars=120000)
+        self.assertGreater(comp["delta"]["taste_signal_index"], 40.0)
+        self.assertLess(comp["delta"]["foreign_surprisal_bits_per_100c"], -5.0)
+        self.assertIn("Taste & Signal Index", format_taste_score_markdown(s_rep))
+
+        r_cli = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "replica",
+                "score",
+                "--text",
+                high_taste_replica,
+                "--before-text",
+                generic_humanizer,
+                "--json",
+            ],
+            cwd=str(ROOT),
+            env={"PYTHONPATH": str(ROOT / "src")},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_cli.returncode, 0, r_cli.stdout + r_cli.stderr)
+        cli_payload = json.loads(r_cli.stdout)
+        self.assertGreater(cli_payload["delta"]["taste_signal_index"], 15.0)
+        self.assertLess(cli_payload["delta"]["unanchored_claims"], 0)
 
 
 if __name__ == "__main__":

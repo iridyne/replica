@@ -254,11 +254,14 @@ def load_personal_lexicon(lexicon_path: Path) -> dict:
     min_chars = int(data.get("min_corpus_chars", 5000))
     active = bool(data.get("active", corpus_chars >= min_chars))
     zero_hit = [str(x) for x in (data.get("zero_hit_terms") or []) if str(x)]
+    raw_counts = data.get("term_counts") or {}
+    term_counts = {str(k): int(v) for k, v in raw_counts.items() if str(k)}
     return {
         "active": active,
         "corpus_non_ws_chars": corpus_chars,
         "min_corpus_chars": min_chars,
         "zero_hit_terms": zero_hit if active else [],
+        "term_counts": term_counts if active else {},
     }
 
 

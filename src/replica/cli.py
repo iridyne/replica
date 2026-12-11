@@ -19,6 +19,11 @@ from .critique import (
     render_critic_prompt,
 )
 from .evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
+from .information import (
+    compare_before_after_taste,
+    format_taste_score_markdown,
+    score_information_taste,
+)
 from .learner import (
     analyze_edit_pairs,
     format_learn_report,
@@ -313,6 +318,18 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Render a Delta-Only L3 Cognitive & Stance distillation prompt from training-only voice measurements.",
     )
     p_distill.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+
+    p_score = sub.add_parser(
+        "score",
+        help="Quantify personal log-odds surprisal (bits), signal-to-fluff ratio, and unanchored claims (single or Before/After).",
+    )
+    p_score.add_argument("path", nargs="?", default=None, help="Draft file path or '-' for stdin.")
+    p_score.add_argument("--text", default=None, help="Inline draft text to score.")
+    p_score.add_argument("--stdin", action="store_true", help="Read draft text from stdin.")
+    p_score.add_argument("--before", type=Path, default=None, help="Optional earlier draft file to measure Before -> After taste gain.")
+    p_score.add_argument("--before-text", default=None, help="Optional earlier draft inline string to measure Before -> After taste gain.")
+    p_score.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+    p_score.add_argument("--json", action="store_true", dest="as_json")
 
     p_arena = sub.add_parser(
         "arena",
@@ -621,6 +638,11 @@ def main(argv: list[str] | None = None) -> int:
             before_txt = args.before.read_text(encoding="utf-8")
         fact_gate = verify_edit(before_txt, text) if before_txt is not None else None
 
+        taste = score_information_taste(
+            text,
+            personal_term_counts=lex["term_counts"] if lex else None,
+            personal_corpus_chars=lex["corpus_non_ws_chars"] if lex else 0,
+        )
         ok = (
             not res["defects"]
             and not (args.strict and bool(res["suggestions"]))
@@ -635,6 +657,12 @@ def main(argv: list[str] | None = None) -> int:
             "must_fix": res["defects"],
             "suggestions": res["suggestions"],
             "fact_gate": fact_gate,
+            "taste": {
+                "taste_signal_index": taste["taste_signal_index"],
+                "signal_to_fluff_ratio": taste["signal_to_fluff_ratio"],
+                "foreign_surprisal_bits_per_100c": taste["personal_log_odds"]["foreign_surprisal_bits_per_100c"],
+                "unanchored_claims": taste["unanchored_claims"],
+            },
         }
         if args.as_json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -681,6 +709,77 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "distill":
         bundle_dir = args.bundle or find_replica_bundle()
         print(render_distill_prompt(bundle_dir))
+        return 0
+
+    if args.command == "score":
+        if args.text is not None:
+            text = args.text
+        elif args.stdin or args.path == "-":
+            text = sys.stdin.read()
+        elif args.path is not None:
+            text = Path(args.path).read_text(encoding="utf-8")
+        elif not sys.stdin.isatty():
+            text = sys.stdin.read()
+        else:
+            parser.error("Provide --text, --stdin, or a file path to 'replica score'.")
+
+        if args.bundle is not None:
+            bundle_dir = args.bundle
+        else:
+            try:
+                bundle_dir = find_replica_bundle()
+            except FileNotFoundError:
+                bundle_dir = None
+
+        lex = None
+        holdout_prof = None
+        if bundle_dir is not None:
+            lex_p = bundle_dir / "lexicon.json"
+            if lex_p.exists():
+                lex = load_personal_lexicon(lex_p)
+            hp = bundle_dir / "holdout.json"
+            if hp.exists():
+                hp_data = json.loads(hp.read_text(encoding="utf-8"))
+                if isinstance(hp_data.get("holdout_profile"), dict):
+                    holdout_prof = hp_data["holdout_profile"]
+
+        before_txt = args.before_text
+        if before_txt is None and args.before is not None:
+            before_txt = args.before.read_text(encoding="utf-8")
+
+        if before_txt is not None:
+            comp = compare_before_after_taste(
+                before_txt,
+                text,
+                personal_term_counts=lex["term_counts"] if lex else None,
+                personal_corpus_chars=lex["corpus_non_ws_chars"] if lex else 0,
+                reference_profile=holdout_prof,
+            )
+            if args.as_json:
+                print(json.dumps(comp, ensure_ascii=False, indent=2))
+            else:
+                d = comp["delta"]
+                print(
+                    f"# Replica Before -> After Taste Gain\n\n"
+                    f"- **Taste & Signal Index**: `{comp['before']['taste_signal_index']}` -> `{comp['after']['taste_signal_index']}` (`{d['taste_signal_index']:+.1f}`)\n"
+                    f"- **Signal-to-Fluff Ratio**: `{comp['before']['signal_to_fluff_ratio']}x` -> `{comp['after']['signal_to_fluff_ratio']}x` (`{d['signal_to_fluff_ratio']:+.3f}x`)\n"
+                    f"- **Personal Log-Odds Surprisal**: `{comp['before']['personal_log_odds']['foreign_surprisal_bits_per_100c']}` -> `{comp['after']['personal_log_odds']['foreign_surprisal_bits_per_100c']}` bits/100c (`{d['foreign_surprisal_bits_per_100c']:+.3f}`)\n"
+                    f"- **Unanchored Claims**: `{len(comp['before']['unanchored_claims'])}` -> `{len(comp['after']['unanchored_claims'])}` (`{d['unanchored_claims']:+d}`)\n"
+                    f"- **Verifiable Anchors**: `{comp['before']['verifiable_anchors']['total']}` -> `{comp['after']['verifiable_anchors']['total']}` (`{d['verifiable_anchors']:+d}`)"
+                )
+            return 0
+
+        sc = score_information_taste(
+            text,
+            personal_term_counts=lex["term_counts"] if lex else None,
+            personal_corpus_chars=lex["corpus_non_ws_chars"] if lex else 0,
+            reference_profile=holdout_prof,
+        )
+        if args.as_json:
+            print(json.dumps(sc, ensure_ascii=False, indent=2))
+        else:
+            label = str(args.path) if args.path and args.path != "-" else "Draft"
+            print(format_taste_score_markdown(sc, label=label))
         return 0
 
     if args.command == "arena":

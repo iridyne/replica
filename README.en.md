@@ -14,13 +14,15 @@
 
 ---
 
-## 10-Second Diff: Rescheduling Thursday + Sending a Project Update
+## 10-Second Diff: High-Stakes Remote Job Outreach (With Live Information-Theoretic Scores)
 
-| Approach | Sample Output | What Goes Wrong |
-|---|---|---|
-| **Raw LLM** | *"Hope this helps! We continue empowering closed-loop synergy... Happy to chat anytime tomorrow!"* | Stuffed with AI filler, ignores that Alex is a close peer, and invents wide-open availability. |
-| **Generic Anti-Slop Prompt** | *"I updated the build script recently; let me know if tomorrow works to sync."* | Scrubs cliché phrasing, yet wipes out your `40m -> 6m` metric and calendar constraints. |
-| **Replica + Your Agent** | *"Alex, 10am clashes tomorrow; I'm open after 15:00. Manifest checks cut cold-build debugging from 40m to 6m—want to sync at 15:30?"* | Packs positive voice exemplars, recipient tone, verified facts, and `.ics` free slots (stripping private blocks), then enforces a zero-LLM gate and native hook before output. |
+Low-stakes calendar demos hide what actually kills credibility in real life. In high-stakes outreach and resumes, **two foreign AI buzzwords or one unanchored self-coined phrase** send your email straight to the trash:
+
+| Approach | Sample Output (Desensitized High-Stakes Case) | Live `replica score` Math | Why It Fails / Why It Lands |
+|---|---|---|---|
+| **Raw LLM** | *"Dear Hiring Team! Deeply inspired by your mission. I deeply empower core pipelines, spearheaded enterprise platforms, and dramatically elevate robustness. Looking forward to synergy!"* *(ZH benchmark sample)* | Taste **`0.0/100`** · SFR `0.20x` · Foreign Surprisal **`20.41 bits/100c`** · Unanchored `1` | Packed with zero-entropy hype and foreign AI mannerisms never used in the author's real corpus (`0` verifiable facts). |
+| **Generic Anti-Slop Prompt** | *"Hi, saw your AI engineer post. In my private framework I built 'Three Guards' to intercept risk and designed a self-evolving system. Stack matches—open to chat?"* | Taste **`50.0/100`** · SFR `1.00x` · Foreign Surprisal `0.00` · **Unanchored `1`** | Surface clichés are gone, yet **still fatal**: self-coined labels (`Three Guards` / `self-evolving system`) with zero clickable PR/metric/repo give the reader no external anchor to calibrate seniority. |
+| **Replica High-Taste Output** | *"Hi, saw your remote full-stack/AI engineer role. I've shipped Python/TypeScript Agents, RAG retrieval, and LLM record-replay offline regressions in production, plus merged upstream PRs (SSH teardown heap-leak fix #412, async MCP eval fix #109) at https://github.com/example/demo. What is the team focused on next? Happy to chat if relevant."* | Taste **`100.0/100`** · SFR **`9.00x`** (`8` verifiable anchors / `0` fluff) · Foreign Surprisal **`0.00`** · Unanchored **`0`** | Plain peer tone, zero coined jargon, every single claim anchored to verifiable engineering proof. |
 
 ---
 
@@ -52,6 +54,7 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, exporte
 | `Run replica distill to extract my L3 decision & stance delta` | Renders a Delta-Only cognitive distillation prompt (rejecting anything a bare LLM already does) without peeking at the sealed holdout |
 | `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` strips private blocks → agent drafts → `check --stdin --strict --json` + native Hook gates slop, privacy, and metrics |
 | `Mine my local Claude Code / Codex sessions for style corrections` | `learn --from-sessions` scans local JSONL traces and converts your real in-chat rejections into `critiques.jsonl` and `replica.toml` patches |
+| `Score my outreach draft vs the previous version with replica score` | `score --before-text` quantifies exact Before → After deltas in Personal Log-Odds Surprisal (bits/100c), Signal-to-Fluff Ratio (SFR), and unanchored claims |
 | `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on sealed tasks, scores objective fact retention, privacy safety, and holdout cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
 
 ---
@@ -60,9 +63,12 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, exporte
 
 Prompt tweaking alone cannot overcome three structural failure modes:
 
-1. **Information Theory — Prior Collapse & Register Confounding**
-   - Vague style adjectives carry near-zero bits against an LLM's RLHF prior; dumping raw diaries into context leaks spoken fillers and unrelated topics into formal outreach.
-   - **Replica's fix**: Extracts deterministic **L1 cadence + L2 discourse structure (opening/closing/paragraph rhythm) + L3 epistemic stance & closed-class connector delta**, seals **20% of your corpus into `holdout.json`** prior to compilation, and pairs it with `replica distill` Delta filtering.
+1. **Information Theory — Prior Collapse, Foreign-Word Surprisal & Unanchored Claims**
+   - Vague style adjectives carry near-zero bits against an LLM's RLHF prior; dumping raw diaries leaks spoken fillers into formal outreach; and high-stakes drafts fail on **foreign mannered wording** and **unanchored claims**.
+   - **Replica's mathematical fix**:
+     - **Dirichlet-smoothed Personal Log-Odds Surprisal (`replica score`)**: scores every candidate term via $\delta(w) = \log_2 \frac{r_{\text{AI}}(w)+\alpha}{r_{\text{author}}(w)+\alpha}$ normalized per 10k chars, quantifying foreign AI idioms in Shannon bits while leaving terms you legitimately use at `0 bits`;
+     - **Signal-to-Fluff Ratio (`SFR`) & Unanchored Claim Risk**: measures concrete verifiable anchors (PR refs, URLs, metrics, tech IDs) vs zero-entropy hype and flags coined architecture boasts lacking external calibration;
+     - **L1 + L2 + L3 Fingerprinting + 20% Sealed Holdout (`holdout.json`)** paired with `replica distill` Delta filtering.
 2. **Control Theory — Open-Loop Prompts Drift; Manual Feedback Loops Die in Week 1**
    - Advisory `SKILL.md` reminders get silently skipped on short turns (`CE07`), long blocklists in drafting prompts cause attention priming (`CE01`), and nobody keeps saving manual `draft.md`/`final.md` folders every week.
    - **Replica's fix**: Decouples positive Stage-1 drafting from zero-LLM Stage-2 gating; ships a native **Claude Code `PostToolUse` Hook ([`hooks/hooks.json`](hooks/hooks.json))** that stays invisible during coding, hard-blocks `privacy.toml` leaks fail-closed (`exit 2`), and flags outbound draft issues automatically; and adds **`replica learn --from-sessions`** to mine real rejections directly from Claude Code / Codex JSONL logs at zero workflow friction.
@@ -127,7 +133,7 @@ Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses p
 
 - **No AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning.
 - **No Diary Bleed**: Strips `private` sections by default; `privacy.toml` fails closed.
-- **Explicit Scope Honesty**: `v0.4.0` ships L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; multi-author published blind leaderboards, Codex/Cursor native hooks, and Stage-3 preference export remain tracked openly in [`ROADMAP.md`](ROADMAP.md).
+- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.1` ships information-theoretic taste scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; continuous high-stakes dogfooding (`G5`), multi-author published blind leaderboards, Codex/Cursor native hooks, and Stage-3 preference export remain tracked openly in [`ROADMAP.md`](ROADMAP.md).
 
 | Document | Scope |
 |---|---|

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.12+ with standard library only; works standalone with BYOK LLMs (OpenAI/DeepSeek/OpenRouter/Anthropic/Ollama) and across Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, and any Agent Skills compatible runtime.
 metadata:
   author: iridyne
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # Replica: Agent-Native Personal Identity & Outbound Gate Workflow
@@ -21,6 +21,7 @@ Run Replica from **any working directory** without `PYTHONPATH` or temporary dra
 | `"提炼我的 L3 表达与决策差量"` / `"distill my voice delta"` | `python3 scripts/replica_run.py distill` -> append 4-6 Delta-Only rules under `## 4. L3 Cognitive & Decision Delta` in `.replica/voice-card.md` |
 | `"用 BYOK 模型按我的语气起草 / 改写"` | `python3 scripts/replica_run.py draft --scene email "<task>"` or `rewrite --scene email <file>` (supports `--dry-run`, OpenAI/DeepSeek/Anthropic/Ollama) |
 | `"从我的 Claude Code / Codex 会话自动学习纠偏习惯"` | `python3 scripts/replica_run.py learn --from-sessions ~/.claude/projects` (add `--apply` to write into `.replica/critiques.jsonl`) |
+| `"给这份稿件做信息论品味打分"` / `"score draft taste"` | `python3 scripts/replica_run.py score --stdin` (add `--before-text` to measure exact Before -> After gain in Log-Odds Surprisal, SFR, and unanchored claims) |
 | `"盲测裸模型、通用去 AI 味和 Replica"` | `python3 scripts/replica_run.py arena --out-dir ./arena_run` (supports `--dry-run` and `--score-votes`) |
 | `"用我的口吻回微信/短信给 <name>"` | `pack --scene sms --to <name>` -> draft short reply -> `check --scene sms --strict --json --text "<draft>"` |
 | `"用我的口吻写邮件/回复 <name> 关于 <topic>"` | `pack --scene email --to <name> --topic <topic>` -> draft -> pipe draft to `check --scene email --strict --json --stdin` |

@@ -27,3 +27,4 @@ jobs:
           PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Sync tomorrow after 15:00"
           PYTHONPATH=src python3 -m replica arena --bundle examples/demo_replica --dry-run
           PYTHONPATH=src python3 -m replica distill --bundle examples/demo_replica > /dev/null
+          PYTHONPATH=src python3 -m replica score --text "你好，修复了 SSH 终端销毁内存泄漏 PR #412，代码见 https://github.com/example/demo" --json > /dev/null
