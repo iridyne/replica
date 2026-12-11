@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run stdlib unit tests
+        run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+      - name: Run zero-side-effect demo
+        run: PYTHONPATH=src python3 -m replica demo
+      - name: Run SHA-256 pinned real-prose benchmark gate
+        run: PYTHONPATH=src python3 -m replica eval --max-fp-rate 0.05 --min-recall 0.90
+      - name: Verify offline BYOK dry-run prompt compiler
+        run: PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Sync tomorrow after 15:00"

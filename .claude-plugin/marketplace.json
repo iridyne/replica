@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "replica",
+  "owner": {
+    "name": "iridyne",
+    "url": "https://github.com/iridyne"
+  },
+  "description": "Install Replica as a Claude Code plugin to compile your personal writing library and gate AI output deterministically.",
+  "plugins": [
+    {
+      "name": "replica",
+      "source": "./",
+      "description": "Compile your own notes/emails into a local .replica/ voice library so your coding agent writes in your exact voice without AI slop, metric drift, or privacy leaks.",
+      "license": "MIT",
+      "keywords": [
+        "agent-skills",
+        "writing",
+        "voice-cloning",
+        "anti-ai-slop",
+        "byok"
+      ]
+    }
+  ]
+}
