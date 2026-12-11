@@ -19,6 +19,52 @@ _ANTITHESIS_RE = re.compile(
     r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
 )
 _LIST_LINE_RE = re.compile(r"(?m)^(?:\d+[.、]|[-•*])\s+")
+_CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
+_EN_ABBREV_RE = re.compile(
+    r"(?:^|[\s(\[\"'])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|vs|etc|e\.g|i\.e|Fig|No|St|Inc|Ltd|Co|U\.S|U\.K|B\.Eng|M\.S|Ph\.D|[A-Z])$",
+    re.IGNORECASE,
+)
+_EN_BOUNDARY_RE = re.compile(r"([.!?]+)(?=\s+(?:[\"'“”‘’(\[]?[A-Z0-9\u4e00-\u9fff])|\s*$)")
+
+
+def split_sentences(text: str, *, min_non_ws: int = 4) -> list[str]:
+    """Split Chinese, English, and bilingual prose into sentences without breaking dotted identifiers or decimals."""
+    out: list[str] = []
+    for raw_chunk in re.split(r"[。！？\n]+", text):
+        chunk = raw_chunk.strip()
+        if not chunk:
+            continue
+        start = 0
+        for m in _EN_BOUNDARY_RE.finditer(chunk):
+            punct = m.group(1)
+            # Skip ellipses (...)
+            if punct.startswith(".."):
+                continue
+            prefix = chunk[start : m.start()]
+            # Skip leading numbered list markers like "1. " or "12. "
+            if punct == "." and re.fullmatch(r"\s*\d{1,2}", prefix):
+                continue
+            # Skip common English abbreviations & single-letter initials
+            if punct == "." and _EN_ABBREV_RE.search(prefix):
+                continue
+            seg = chunk[start : m.end()].strip()
+            if len(re.sub(r"\s+", "", seg)) >= min_non_ws:
+                out.append(seg)
+            start = m.end()
+        tail = chunk[start:].strip()
+        if len(re.sub(r"\s+", "", tail)) >= min_non_ws:
+            out.append(tail)
+    return out
+
+
+def effective_sentence_units(sentence: str) -> float:
+    """Compute CJK-equivalent sentence length (1 CJK char = 1.0 unit, 1 non-CJK non-ws char = 0.42 unit)."""
+    non_ws = re.sub(r"\s+", "", sentence)
+    if not non_ws:
+        return 0.0
+    cjk = len(_CJK_CHAR_RE.findall(non_ws))
+    other = len(non_ws) - cjk
+    return cjk + 0.42 * other
 
 
 def _strip_html_content(block: str) -> str:
@@ -111,9 +157,8 @@ def profile_texts(texts: Iterable[str]) -> dict:
     cleaned = _URL_RE.sub("", joined)
     cleaned = re.sub(r"#[^\s#]+", "", cleaned)
 
-    sentences = [s.strip() for s in re.split(r"[。！？\n]+", cleaned) if len(s.strip()) >= 4]
+    sentences = split_sentences(cleaned, min_non_ws=4)
     sent_lens = [len(re.sub(r"\s+", "", s)) for s in sentences]
-    sent_lens = [n for n in sent_lens if n >= 4]
 
     if sent_lens:
         sent_med = statistics.median(sent_lens)

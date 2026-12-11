@@ -444,6 +444,54 @@ plain_text = true
 expected_rule = "zh-fake-tradeoff"
 sha256 = "523ef006d4a302dc08b2493245a90290c7101565db0fb9e202e62589c29d5d6b"
 
+[[ai_slop]]
+id = "S20"
+path = "ai_slop/S20_meta_colon_cue.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-meta-colon-cue"
+sha256 = "d47652e994fae55812960090bc73d9fdf385073f245d6173d309b6d0102b5c1f"
+
+[[ai_slop]]
+id = "S21"
+path = "ai_slop/S21_light_verb_padding.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-light-verb-padding"
+sha256 = "e3e7518d8242ad1863d3303e2f74f7b8c33e81d48bb6bbecbd03bf5ebd4c758a"
+
+[[ai_slop]]
+id = "S22"
+path = "ai_slop/S22_anthro_metaphor.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-anthropomorphic-metaphor"
+sha256 = "5c3d996e039e79e01e30fc48b5cd25830ade87d162edf7ee931ea45860fe42fe"
+
+[[ai_slop]]
+id = "S23"
+path = "ai_slop/S23_era_rally_cliche.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-era-or-rally-cliche"
+sha256 = "1723dda5d610cabe4cb6d4833abf60a07e60b511a98496447b88273efec6fb46"
+
+[[ai_slop]]
+id = "S24"
+path = "ai_slop/S24_essay_enum_scaffold.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-essay-enum-scaffold"
+sha256 = "47211343d6489f5719aa9931af5cd8dba96f0df6d9f4efd741a352603bb3b2d1"
+
+[[ai_slop]]
+id = "S25"
+path = "ai_slop/S25_mid_paragraph_throat_clearing.txt"
+register = "general"
+plain_text = true
+expected_rule = "zh-throat-clearing"
+sha256 = "51ffd87e3e8f3786dbce943afdbcbdf101a2d96f99d32000c8a3434c5a9b34da"
+
 [[edit_pairs]]
 id = "E01"
 before = "edit_pairs/E01_valid_keep.before.txt"

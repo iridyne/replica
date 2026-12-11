@@ -28,7 +28,7 @@ from replica.linter import (
 )
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
-from replica.stylometry import format_markdown_report, parse_corpus_file, profile_texts
+from replica.stylometry import effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -145,8 +145,9 @@ class LinterTests(unittest.TestCase):
 
         # Parenthesized enumeration density acceptable for email register, flagged under notes register
         enum_text = (
-            "我们在系统交付阶段核对了接口契约、鉴权配置与状态恢复流程（均跑过离线验证）。\n"
-            + ("这套验证脚本不依赖外部模型，每次提交前都会自动检查请求载荷与返回值结构。\n" * 6)
+            "我们在系统交付阶段核对了接口契约、鉴权配置、回滚剧本、日志字段与状态恢复流程（均跑过离线验证）。\n"
+            "联调清单同步覆盖了超时重试（限三次）和只读白名单（阻断写入）。\n"
+            + ("这套验证脚本不依赖外部模型，每次提交前都会自动检查请求载荷与返回值结构。\n" * 16)
         ).strip()
         email_res = lint_text(enum_text, register="email")
         notes_res = lint_text(enum_text, register="notes")
@@ -832,6 +833,96 @@ class PersonalMaskAndCritiqueTests(unittest.TestCase):
             self.assertIn("personal-oov-jargon", r_prompt.stdout)
             self.assertIn("C001", r_prompt.stdout)
             self.assertIn("<untrusted_draft>", r_prompt.stdout)
+
+
+    def test_english_sentence_splitting_and_cjk_equivalent_monotony_threshold(self) -> None:
+        text = (
+            "1. I traced the bug across server/runner.ts and web/Chat.tsx (v0.2.0, e.g. Node.js 94.7%). "
+            "It fixed the crash! Does it still pass?\n"
+            "Wait... everything stayed green."
+        )
+        sents = split_sentences(text)
+        self.assertEqual(
+            sents,
+            [
+                "1. I traced the bug across server/runner.ts and web/Chat.tsx (v0.2.0, e.g. Node.js 94.7%).",
+                "It fixed the crash!",
+                "Does it still pass?",
+                "Wait... everything stayed green.",
+            ],
+        )
+
+        # Normal natural English outreach email must NOT trigger false-positive long-sentence-monotony
+        natural_en = (
+            "Hi Alex,\n\n"
+            "Saw your post for the Software Engineer role. I'm based in UTC+8, "
+            "mostly write TypeScript and Python, and attached my CV.\n\n"
+            "I spent some time reading the codebase and opened PR #1407 for #1369. "
+            "When a task's provider gets deleted, the runner fell back to a generic failure instead of telling "
+            "the user what broke, so I wired the hint from server/runner.ts through to web/Chat.tsx with tests.\n\n"
+            "As for something I built: at Acme Systems I pulled a few duplicated internal LLM table tools "
+            "into one shared Python framework on our data platform. Adding a graph check before "
+            "commit stopped the agent from making up signal nodes, and offline record-replay tests caught "
+            "knowledge-base data leaking into our eval set.\n\n"
+            "More of my open-source work is at https://github.com/example/tooling. Happy to chat if this looks like a fit.\n"
+        )
+        en_res = lint_text(natural_en, register="email", plain_text=True)
+        self.assertEqual(en_res["defects"], [])
+        self.assertFalse(any(f["rule_id"] == "long-sentence-monotony" for f in en_res["suggestions"]))
+        self.assertGreaterEqual(en_res["profile"]["sentence_count"], 6)
+
+        # Three genuinely bloated English AI run-on sentences (>180 non-ws chars each) MUST still trigger
+        bloated_en = (
+            "In addition to seamlessly orchestrating comprehensive cross-functional engineering initiatives across "
+            "multiple distributed cloud environments while continuously optimizing operational throughput and maintaining "
+            "stringent observability standards across every downstream microservice dependency in production.\n"
+            "Furthermore our overarching architectural modernization strategy systematically consolidates fragmented "
+            "legacy integration pipelines into an enterprise-grade unified execution platform designed specifically "
+            "for resilient multi-tenant scalability and automated regulatory compliance verification workflows.\n"
+            "Consequently this transformative end-to-end engineering transformation empowers agile product delivery "
+            "organizations to accelerate release velocity dramatically while simultaneously mitigating operational "
+            "regression risks across complex heterogeneous deployment topologies at global scale.\n"
+        )
+        bloated_en_res = lint_text(bloated_en, register="email", plain_text=True)
+        self.assertTrue(any(f["rule_id"] == "long-sentence-monotony" for f in bloated_en_res["suggestions"]))
+
+        # Pure Chinese 3 consecutive >75-char sentences remain unchanged
+        zh_long = "这是一句专门用来验证中文长句单调规则仍然保持七十五字原始门槛而不会因为引入英文权重校准就被意外放宽的测试长句内容示例并且需要确保连续出现三句时能够准确触发告警。"
+        self.assertGreater(effective_sentence_units(zh_long), 75.0)
+        zh_res = lint_text(zh_long * 3, register="email")
+        self.assertTrue(any(f["rule_id"] == "long-sentence-monotony" for f in zh_res["suggestions"]))
+
+    def test_chinese_oss_calibrated_rules_and_small_sample_l1_floor(self) -> None:
+        # 1. New empirical Chinese AI-slop rules fire accurately
+        slop_mix = (
+            "在当今高速演进的软件时代，我们需要新思路。值得注意的是，系统不在于堆功能而在于稳定性。\n"
+            "一句话总结：我们对核心队列进行了优化，它就像一位经验丰富的管家，以一种极其优雅的方式保障了链路。\n"
+            "首先，我们在入口层拦截了非法字段。\n"
+            "其次，在任务队列里加入了去重键。\n"
+            "最后，把失败告警接入了值班通道。综上所述，这是一次质的飞跃。让我们一起迎接未来吧。\n"
+        )
+        res = lint_text(slop_mix, register="general", plain_text=True)
+        rids = {f["rule_id"] for f in res["suggestions"]}
+        for expected in (
+            "zh-era-or-rally-cliche",
+            "zh-throat-clearing",
+            "zh-unprompted-negation",
+            "zh-meta-colon-cue",
+            "zh-light-verb-padding",
+            "zh-anthropomorphic-metaphor",
+            "zh-translationese-shell",
+            "zh-essay-enum-scaffold",
+            "zh-moralizing-closer",
+        ):
+            self.assertIn(expected, rids, f"Missing expected rule {expected}; got {rids}")
+
+        # 2. Small-sample L1 punctuation floor prevents 1-3 normal marks in short notes from false-flagging
+        short_human_note = (
+            "今天排查了一个路由超时问题，把日志、指标、追踪三块串起来查了一遍（只改了超时参数）。\n"
+            + ("本地回放跑了十组真实样本，没有复现卡顿，明天再继续观察线上水位变化。\n" * 6)
+        )
+        short_res = lint_text(short_human_note, register="notes")
+        self.assertFalse(any(f["rule_id"] == "l1-punctuation-drift" for f in short_res["suggestions"]))
 
 
 if __name__ == "__main__":

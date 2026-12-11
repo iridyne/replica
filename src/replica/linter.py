@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable
 
-from .stylometry import profile_texts
+from .stylometry import effective_sentence_units, profile_texts, split_sentences
 
 DEFAULT_BUZZWORDS = (
     "抓手",
@@ -59,6 +59,33 @@ DEFAULT_MANNERED_JARGON = (
     "护航",
     "筑牢",
     "彰显",
+    "底层逻辑",
+    "顶层设计",
+    "商业闭环",
+    "价值闭环",
+    "能力沉淀",
+    "认知跃迁",
+    "认知增量",
+    "价值释放",
+    "打开想象空间",
+    "结构性机会",
+    "关键命题",
+    "深层逻辑",
+    "技术底座",
+    "核心变量",
+    "迭代闭环",
+    "微光",
+    "丰盈",
+    "滚烫",
+    "安放",
+    "抵达",
+    "重塑",
+    "范式转移",
+    "核心引擎",
+    "不可或缺",
+    "深度融合",
+    "全面升级",
+    "质的飞跃",
 )
 
 REGISTER_L1_LIMITS = {
@@ -69,6 +96,10 @@ REGISTER_L1_LIMITS = {
     "speech": {"、": 2.5, "；": 0.5, "——": 0.5, "（）": 1.0},
 }
 DEFAULT_L1_LIMITS = REGISTER_L1_LIMITS["general"]
+# Minimum raw occurrence counts before firing rate-based punctuation drift (prevents
+# small-sample Poisson noise such as 1-3 normal marks in a 250-char note tripping /1k caps).
+# Ignored when a register's cap is 0.0 (e.g., sms banning ';' or '——' outright).
+L1_MIN_RAW_COUNTS = {"、": 4, "；": 2, "——": 2, "（）": 3}
 
 _FENCED_CODE_RE = re.compile(r"(?m)^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$")
 _INLINE_CODE_RE = re.compile(r"(?<!`)(`+)([^`\n]+?)\1(?!`)")
@@ -89,22 +120,51 @@ _NOUN_STACK_SLOGAN_RE = re.compile(
     r"(?:包括|通过|基于)[^，。\n]{4,28}(?:校验|白名单|检查|机制)(?:阻断|保证|确保|保障|提升|打通)"
 )
 _ANTITHESIS_RE = re.compile(
-    r"(?:(?:不是|并非|绝非)[^，。；\n]{1,24}[，,]\s*而是"
-    r"|没(?:有)?(?:上|用|选|采用|选择)[^，。；\n]{1,24}[，,]\s*而是"
-    r"|与其说[^，。；\n]{1,20}[，,]\s*不如说"
-    r"|看似[^，。；\n]{1,20}[，,]\s*实则"
-    r"|表面上[^，。；\n]{1,20}[，,]\s*(?:实则|实际上))"
+    r"(?:(?:(?:并)?不是|并非|绝非|不(?:仅仅|仅|只|单)是)[^，。；！？\n]{1,28}[，,]?\s*而是"
+    r"|没(?:有)?(?:上|用|选|采用|选择)[^，。；！？\n]{1,24}[，,]?\s*而是"
+    r"|不在于[^，。；！？\n]{1,28}[，,]?\s*而在于"
+    r"|与其说[^，。；！？\n]{1,24}[，,]?\s*(?:倒)?不如说?"
+    r"|看似[^，。；！？\n]{1,20}[，,]\s*实则"
+    r"|表面上[^，。；！？\n]{1,20}[，,]\s*(?:实则|实际上)"
+    r"|[。！？]\s*而是)"
 )
 _NARRATOR_SIGNPOST_RE = re.compile(
     r"(?:(?:核心|重点|主要|一共)做了(?:两|三|四)件事[：:]"
     r"|(?:难点|痛点|挑战)会?(?:集中|转)到(?:两|三|四)个[^，。：\n]{0,8}[：:]"
     r"|(?:不过|但|但是)?(?:缺点|坏处|优点|好处)也很明显[，,：:])"
 )
+_META_COLON_CUE_RE = re.compile(
+    r"(?:(?:一句话(?:总结|说|概括)|简单说|说白了|说穿了|先说结论|核心观点|核心在于|关键在于|本质在于|换句话说|也就是说|我的(?:观点|判断|结论))[：:]"
+    r"|(?:^|(?<=[。！？\n]))\s*(?:说白了|说穿了|先说结论)[，,])"
+)
+_LIGHT_VERB_PADDING_RE = re.compile(
+    r"(?:(?:进行了|进行一次|进行一场|作出|做出|给予|予以)了?[^，。！？\n]{0,6}(?:调整|优化|升级|分析|讨论|沟通|梳理|复盘|迭代|探索|规划|说明|处理|评估|决定)"
+    r"|完成了?对[^，。！？\n]{1,16}的"
+    r"|起到了?[^，。！？\n]{1,12}的作用)"
+)
+_ANTHROPOMORPHIC_METAPHOR_RE = re.compile(
+    r"(?:像|如同|好比|犹如|相当于)[^，。！？\n]{0,6}一[位名个][^，。！？\n]{0,14}"
+    r"(?:导师|秘书|助手|顾问|管家|审查员|实习生|军师|教练|伙伴|专家|舵手|灯塔)"
+)
+_ERA_OR_RALLY_CLICHE_RE = re.compile(
+    r"(?:^|(?<=[。！？\n]))\s*(?:在当今[^，。！？\n]{0,16}(?:时代|社会|世界)"
+    r"|在这个[^，。！？\n]{0,16}的(?:时代|年代)"
+    r"|(?:[^，。！？\n]{1,6}，)?让我们[^。！？\n]{0,30}吧)"
+)
+_ESSAY_ENUM_SCAFFOLD_RE = re.compile(
+    r"(?:^|[。！？；\n])\s*首先[，,][\s\S]{6,500}(?:^|[。！？；\n])\s*(?:其次|再次)[，,][\s\S]{6,500}(?:^|[。！？；\n])\s*最后[，,]"
+)
+_TRANSLATIONESE_SHELL_RE = re.compile(
+    r"(?:受到[^，。！？\n]{1,12}的(?:关注|重视|挑战)|以一种[^，。！？\n]{2,12}的(?:方式|形式))"
+)
 _PR_SPIN_DRAWBACK_RE = re.compile(r"(?:(?:明确的|一定的)?时代局限|故意放弃了|战略性放弃|战略取舍)")
 _PRO_CUE_RE = re.compile(r"(?:好处是|优点是)")
 _CON_CUE_RE = re.compile(r"(?:坏处|缺点|劣势|代价|局限|不足|问题在于|问题是|撑不住|没做|风险)")
-_THROAT_CLEARING_RE = re.compile(r"^(?:值得注意的是|需要指出的是|毋庸置疑|众所周知|先坦诚说明)[，,：:]")
-_MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|归根结底)[，,]")
+_THROAT_CLEARING_RE = re.compile(
+    r"^(?:值得注意的是|需要指出的是|值得一提的是|毋庸置疑|众所周知|先坦诚说明"
+    r"|不可否认|换言之|换句话说|与此同时|从某种意义上(?:说|讲)|更微妙的是)[，,、：:]"
+)
+_MORALIZING_CLOSER_RE = re.compile(r"^(?:展望未来|总而言之|综上所述|归根结底)[，,：:]")
 _THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,}(?:看|让|确保|从而)")
 _LONG_PRE_MODIFIER_RE = re.compile(
     r"(?:(?:一个|一种|一套|一项)(?:能够|可以|用于|用来|面向|基于|具备|围绕)[^，。；！？\n()（）]{10,}的[\u4e00-\u9fff]{2,6}"
@@ -324,13 +384,25 @@ def lint_text(
             suggestions.append(
                 _finding("suggestion", "zh-fake-tradeoff", lineno, raw_line, "Replace PR-spin drawback framing ('时代局限/故意放弃/战略取舍') with a plain, unvarnished limitation.")
             )
-        if _THROAT_CLEARING_RE.match(stripped_m):
+        if _META_COLON_CUE_RE.search(stripped_m):
             suggestions.append(
-                _finding("suggestion", "zh-throat-clearing", lineno, raw_line, "Remove filler transition opener and state the point directly.")
+                _finding("suggestion", "zh-meta-colon-cue", lineno, raw_line, "Drop meta-announcement cue ('一句话总结：/先说结论：/说白了，') and state the conclusion directly.")
             )
-        if _MORALIZING_CLOSER_RE.match(stripped_m):
+        if _LIGHT_VERB_PADDING_RE.search(stripped_m):
             suggestions.append(
-                _finding("suggestion", "zh-moralizing-closer", lineno, raw_line, "Remove essay/poster moralizing closer.")
+                _finding("suggestion", "zh-light-verb-padding", lineno, raw_line, "Replace padded light-verb nominalization ('进行了优化/予以处理/起到了作用') with the direct action verb.")
+            )
+        if _ANTHROPOMORPHIC_METAPHOR_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-anthropomorphic-metaphor", lineno, raw_line, "Replace anthropomorphic AI metaphor ('像一位导师/秘书/管家') with what the system actually does.")
+            )
+        if _ERA_OR_RALLY_CLICHE_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-era-or-rally-cliche", lineno, raw_line, "Cut generic era opener ('在当今…时代') or rallying closer ('让我们…吧').")
+            )
+        if _TRANSLATIONESE_SHELL_RE.search(stripped_m):
+            suggestions.append(
+                _finding("suggestion", "zh-translationese-shell", lineno, raw_line, "Unpack English translationese shell ('以一种…的方式' / '受到…的关注') into direct Chinese.")
             )
         if register == "sms" and _SMS_FORMAL_WRAPPER_RE.search(stripped_m):
             suggestions.append(
@@ -345,6 +417,14 @@ def lint_text(
             seg_compact = re.sub(r"\s{2,}", " ", seg).strip()
             if not seg_compact:
                 continue
+            if _THROAT_CLEARING_RE.match(seg_compact):
+                suggestions.append(
+                    _finding("suggestion", "zh-throat-clearing", lineno, seg_compact, "Remove filler transition opener and state the point directly.")
+                )
+            if _MORALIZING_CLOSER_RE.match(seg_compact):
+                suggestions.append(
+                    _finding("suggestion", "zh-moralizing-closer", lineno, seg_compact, "Remove essay/poster moralizing closer.")
+                )
             seg_nws = len(re.sub(r"\s+", "", seg_compact))
             if seg_nws >= 40 and _THREE_STEP_PIPELINE_RE.search(seg_compact):
                 suggestions.append(
@@ -407,6 +487,19 @@ def lint_text(
                     )
         offset += len(para)
 
+    # Document-level essay enumeration scaffold (首先…其次/再次…最后…)
+    m_enum = _ESSAY_ENUM_SCAFFOLD_RE.search(full_masked)
+    if m_enum:
+        suggestions.append(
+            _finding(
+                "suggestion",
+                "zh-essay-enum-scaffold",
+                _line_number_at(full_masked, m_enum.start()),
+                m_enum.group(0).replace("\n", " "),
+                "Break textbook '首先…其次…最后…' essay scaffolding into direct points or natural transitions.",
+            )
+        )
+
     # L1 punctuation & 3+ long-sentence monotony checks
     prof = profile_texts([text])
     limits = dict(REGISTER_L1_LIMITS[register])
@@ -415,6 +508,12 @@ def lint_text(
 
     if prof["non_ws_chars"] >= 200:
         pmap = prof["punctuation_per_1k"]
+        raw_counts = {
+            "、": text.count("、"),
+            "；": text.count("；"),
+            "——": text.count("——"),
+            "（）": (text.count("（") + text.count("）")) // 2,
+        }
         checks = [
             ("、", pmap["、"]),
             ("；", pmap["；"]),
@@ -423,20 +522,29 @@ def lint_text(
         ]
         for label, rate in checks:
             cap = limits.get(label)
-            if cap is not None and rate > cap:
+            if cap is None or rate <= cap:
+                continue
+            min_raw = 1 if cap == 0.0 else L1_MIN_RAW_COUNTS.get(label, 1)
+            if raw_counts[label] >= min_raw:
                 suggestions.append(
                     _finding("suggestion", "l1-punctuation-drift", 1, f"{label}={rate}/1k", f"Punctuation '{label}' density {rate}/1k exceeds target limit {cap}/1k.")
                 )
 
-    # 3+ consecutive sentences > 75 non-whitespace chars
-    sents = [s.strip() for s in re.split(r"[。！？\n]+", code_url_masked) if len(re.sub(r"\s+", "", s)) >= 4]
+    # 3+ consecutive long sentences (> 75 CJK-equivalent units: ~75 zh chars or ~179 en non-ws chars)
+    sents = split_sentences(code_url_masked, min_non_ws=4)
     consec = 0
     for s in sents:
-        if len(re.sub(r"\s+", "", s)) > 75:
+        if effective_sentence_units(s) > 75.0:
             consec += 1
             if consec == 3:
                 suggestions.append(
-                    _finding("suggestion", "long-sentence-monotony", 1, s, "Three consecutive sentences exceed 75 non-whitespace chars; insert a crisp short verdict.")
+                    _finding(
+                        "suggestion",
+                        "long-sentence-monotony",
+                        1,
+                        s,
+                        "Three consecutive sentences exceed 75 CJK-equivalent units (~75 zh chars / ~180 en non-ws chars); insert a crisp short verdict.",
+                    )
                 )
                 break
         else:
