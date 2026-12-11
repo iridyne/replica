@@ -16,10 +16,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from replica.arena import format_arena_markdown, run_arena, score_blind_votes
+from replica.awareness import diagnose_bundle_readiness, format_status_markdown
 from replica.compiler import (
     classify_register,
     compile_personal_lexicon,
     compile_voice_kit,
+    ingest_gold_exemplar,
     load_corpus_documents,
     render_distill_prompt,
     select_exemplars,
@@ -53,8 +55,9 @@ from replica.linter import (
     verify_edit,
 )
 from replica.llm import load_llm_config, resolve_byok_config, run_byok_pipeline
+from replica.media import INPUT_MEDIUM_PROFILES, OUTPUT_SCENE_SPECS, detect_asr_spoken_noise, get_output_scene_spec, infer_input_medium
 from replica.observer import record_final, record_original, summarize_ledger
-from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
+from replica.packer import find_replica_bundle, pack_scene, strip_private_sections
 from replica.stylometry import cadence_distance, effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -377,7 +380,7 @@ class CLISmokeTests(unittest.TestCase):
             self.assertEqual(r_qs.returncode, 0, r_qs.stdout + r_qs.stderr)
             self.assertTrue((bundle / "identity.md").exists())
             self.assertTrue((bundle / "privacy.toml").exists())
-            self.assertTrue((bundle / "memory" / "prefs.toml").exists())
+            self.assertTrue((bundle / "memory" / "people.md").exists())
 
             leak_file = Path(td) / "leak.txt"
             leak_file.write_text("关于 Project-Helios 的进度下周同步。", encoding="utf-8")
@@ -402,13 +405,13 @@ class CLISmokeTests(unittest.TestCase):
             self.assertNotIn("Project-Helios", r_leak.stdout)
 
         r_pack = self._run_cli(
-            "pack", "examples/demo_replica", "--scene", "calendar", "--ics", "examples/demo_calendar.ics", "--json"
+            "pack", "examples/demo_replica", "--scene", "outreach", "--topic", "Cache", "--json"
         )
         self.assertEqual(r_pack.returncode, 0, r_pack.stdout + r_pack.stderr)
         pack_data = json.loads(r_pack.stdout)
-        self.assertEqual(pack_data["scene"], "calendar")
+        self.assertEqual(pack_data["scene"], "outreach")
         self.assertGreaterEqual(pack_data["stripped_private_sections"], 1)
-        self.assertIn("conflicts", pack_data["calendar_analysis"])
+        self.assertEqual(pack_data["allowed_exemplar_tiers"], [1, 2])
 
         r_learn = self._run_cli("learn", "--from-pairs", "examples/demo_pairs", "--json")
         self.assertEqual(r_learn.returncode, 0, r_learn.stdout + r_learn.stderr)
@@ -441,7 +444,7 @@ class V020ReplicaCoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / ".replica"
             first = compile_voice_kit(ROOT / "examples" / "demo_corpus", out, register="general", max_shots=3, bundle=True)
-            self.assertEqual(len(first["bundle_files"]), 5)
+            self.assertEqual(len(first["bundle_files"]), 4)
             custom_id = out / "identity.md"
             custom_id.write_text("# Custom Identity Keep Me\n", encoding="utf-8")
             compile_voice_kit(ROOT / "examples" / "demo_corpus", out, register="general", max_shots=3, bundle=True)
@@ -472,7 +475,7 @@ class V020ReplicaCoreTests(unittest.TestCase):
         direct = check_privacy("No secret here", blocked_terms=["SecretToken"])
         self.assertEqual(direct, [])
 
-    def test_strip_private_ics_and_pack_scene(self) -> None:
+    def test_strip_private_and_pack_scene(self) -> None:
         sample = (
             "<!-- visibility: public -->\n## Public\nKeep this.\n\n"
             "<!-- visibility: private -->\n## Secret\nDo not leak this.\n\n"
@@ -486,25 +489,12 @@ class V020ReplicaCoreTests(unittest.TestCase):
         self.assertNotIn("Do not leak this.", cleaned)
         self.assertNotIn("hidden inline", cleaned)
 
-        events = parse_ics(ROOT / "examples" / "demo_calendar.ics")
-        self.assertEqual(len(events), 3)
-        analysis = analyze_calendar(
-            events,
-            target_date="2026-12-10",
-            prefs={"work_hours": ["09:30", "18:30"], "buffer_minutes": 15, "focus_blocks": ["09:30-11:30"]},
-        )
-        self.assertEqual(len(analysis["conflicts"]), 1)
-        self.assertEqual(len(analysis["focus_violations"]), 2)
-        slot_strs = [f"{s['start']}-{s['end']}" for s in analysis["free_slots"]]
-        self.assertIn("15:00-18:30", slot_strs)
-
-        for sc in ("sms", "email", "speech", "calendar"):
+        for sc in ("sms", "email", "outreach", "resume", "speech"):
             res = pack_scene(
                 ROOT / "examples" / "demo_replica",
                 scene=sc,
                 to="Alex",
                 topic="Cache",
-                ics_path=ROOT / "examples" / "demo_calendar.ics" if sc == "calendar" else None,
             )
             self.assertNotIn("INTERNAL-KEY-9042", res["markdown"])
             self.assertNotIn("Project-Helios", res["markdown"])
@@ -1426,6 +1416,435 @@ class V040FirstPrinciplesTests(unittest.TestCase):
         cli_payload = json.loads(r_cli.stdout)
         self.assertGreater(cli_payload["delta"]["taste_signal_index"], 15.0)
         self.assertLess(cli_payload["delta"]["unanchored_claims"], 0)
+
+    def test_session_miner_dogfood_regressions_and_media_trust_casualness_matrices(self) -> None:
+        # 1. Verify Input Medium Trust hierarchy & Output Casualness spectrum invariants
+        self.assertGreater(
+            INPUT_MEDIUM_PROFILES["curated_outbound"]["trust_weight"],
+            INPUT_MEDIUM_PROFILES["deliberate_prose"]["trust_weight"],
+        )
+        self.assertGreater(
+            INPUT_MEDIUM_PROFILES["deliberate_prose"]["trust_weight"],
+            INPUT_MEDIUM_PROFILES["informal_notes"]["trust_weight"],
+        )
+        self.assertGreater(
+            INPUT_MEDIUM_PROFILES["informal_notes"]["trust_weight"],
+            INPUT_MEDIUM_PROFILES["agent_session"]["trust_weight"],
+        )
+        self.assertFalse(INPUT_MEDIUM_PROFILES["agent_session"]["allow_l1_cadence"])
+        self.assertLess(
+            get_output_scene_spec("resume")["casualness"],
+            get_output_scene_spec("outreach")["casualness"],
+        )
+        self.assertLess(
+            get_output_scene_spec("outreach")["casualness"],
+            get_output_scene_spec("sms")["casualness"],
+        )
+        self.assertEqual(infer_input_medium("flomo_export.html", "general"), "informal_notes")
+        self.assertEqual(infer_input_medium("sent.eml", "email"), "curated_outbound")
+
+        # 2. Dogfood regressions from wild Claude Code / OMP sessions
+        with tempfile.TemporaryDirectory() as td:
+            sess_dir = Path(td)
+            noisy_log = sess_dir / "wild_dogfood.jsonl"
+            rows = [
+                # Pseudo-user <task-notification> with "drop -vsync" MUST be ignored
+                {"type": "assistant", "message": {"role": "assistant", "content": "审片已经做完，正在渲染视频输出版本。"}},
+                {"type": "user", "message": {"role": "user", "content": "<task-notification> ffmpeg drop -vsync failed, too long </task-notification>"}},
+                # Skill injection pseudo-user turn MUST be ignored
+                {"type": "assistant", "message": {"role": "assistant", "content": "已整理好 60 句对齐结果并输出了检查报告。"}},
+                {"type": "user", "message": {"role": "user", "content": "Base directory for this skill: /Users/demo/.claude/skills/foo 口吻规范"}},
+                # "压缩包" (zip archive) MUST NOT trigger "压缩" prose rule
+                {"type": "assistant", "message": {"role": "assistant", "content": "第四轮出了新的最好候选图，三个问题都修掉了。"}},
+                {"type": "user", "message": {"role": "user", "content": "把这些图片挑几个代表性的，打一个合并的压缩包发给团队。"}},
+                # Engineering tool choice "不要用 LibreOffice" MUST NOT trigger prose critique
+                {"type": "assistant", "message": {"role": "assistant", "content": "Understood, I can export the DOCX using a headless converter script."}},
+                {"type": "user", "message": {"role": "user", "content": "导出 DOCX 有这么困难吗？千万不要用 LibreOffice 啊"}},
+                # Voice-dictated real writing critique with ASR fillers + local path MUST be captured, discounted, and path-sanitized
+                {"type": "assistant", "message": {"role": "assistant", "content": "已按您的要求完成了交付文档初稿，整体采用通俗故事化的讲述方式。"}},
+                {
+                    "type": "user",
+                    "message": {
+                        "role": "user",
+                        "content": "你这边然后的话，就是说那个风格还是太口语化了，正规交付文档要严肃客观专业，别用「收口」，参考 /Users/demo/docs/spec.md",
+                    },
+                },
+            ]
+            noisy_log.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
+
+            mined = mine_session_corrections(sess_dir)
+            self.assertEqual(mined["skipped_system_turns"], 2)
+            self.assertEqual(mined["corrections_found"], 1)
+            self.assertEqual(mined["asr_noisy_turns"], 1)
+            hit = mined["corrections"][0]
+            self.assertEqual(hit["category"], "voice")
+            self.assertTrue(hit["voice_asr_detected"])
+            self.assertEqual(hit["trust_weight"], INPUT_MEDIUM_PROFILES["agent_session"]["asr_discounted_weight"])
+            self.assertFalse(hit["extract_l1_cadence"])
+            self.assertEqual(hit["bad_terms"], ["收口"])
+            self.assertNotIn("/Users/demo/", hit["reason"])
+            self.assertIn("[LOCAL_PATH]", hit["reason"])
+            self.assertNotIn("-vsync", mined["candidate_extra_banned"])
+            self.assertNotIn("LibreOffice", mined["candidate_extra_banned"])
+
+    def test_dogfood_test_a_medium_skew_exemplar_quarantine_and_anchor_proximity(self) -> None:
+        # 1. Bug A3: "你好" is direct_greeting, NOT stiff_pleasantry ("您好/拜读/Dear")
+        prof_direct = profile_texts(["你好，看到你们在招远程全栈，自荐一下。之前做过 Python/TS 服务。"])
+        prof_stiff = profile_texts(["您好！拜读贵司招聘深感共鸣，冒昧打扰。"])
+        self.assertEqual(prof_direct["discourse_l2"]["dominant_opening"], "direct_greeting")
+        self.assertEqual(prof_direct["discourse_l2"]["opening_counts"]["stiff_pleasantry"], 0)
+        self.assertEqual(prof_stiff["discourse_l2"]["dominant_opening"], "stiff_pleasantry")
+        self.assertEqual(prof_stiff["discourse_l2"]["opening_counts"]["direct_greeting"], 0)
+
+        # 2. Bugs A1 + A2: HTML memo export + few emails -> skew_warning=True, zero Tier-3/AI/finance leaks
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            corpus = tmp / "mixed"
+            corpus.mkdir()
+            out_dir = tmp / "bundle"
+
+            memo_divs = [
+                '<div class="memo"><div class="content">如果这个赏金项目能给满 5万美元，30多万 RMB 够我直接买设备起步了，祝我好运吧。</div></div>'
+            ]
+            for i in range(18):
+                # Deliberately omit diary cue words ("感觉/觉得") to ensure .html medium alone classifies as notes/Tier-3
+                memo_divs.append(
+                    f'<div class="memo"><div class="content">第 {i + 1} 条随手备忘记录：接口超时上限要调到 {100 + i}ms，否则慢查询会把连接池拖死。</div></div>'
+                )
+            (corpus / "flomo_export.html").write_text(
+                "<html><body>" + "\n".join(memo_divs) + "</body></html>",
+                encoding="utf-8",
+            )
+
+            # Two emails containing AI-drafted templates mixed with clean human paragraphs, plus one clean email
+            (corpus / "email_01.md").write_text(
+                "你好，看到你们在招远程后端工程师，自荐一下。\n\n"
+                "3. 快速吃透陌生业务与系统集成能力：\n"
+                "   进入团队前我对分布式存储并不熟悉，通过阅读规范完成了远程执行 API 契约编写。\n\n"
+                "发信前翻过你们仓库里的接口规范与协议文档，你们把外部工具统一成先发现再调用的链路，跟我过去一年在生产环境主攻的方向直接对口，目前只看长期纯远程全职。\n\n"
+                "如果贵司正在推进 #402 模型评测方向，期待约一个 30 分钟初聊，祝好！",
+                encoding="utf-8",
+            )
+            (corpus / "email_02.md").write_text(
+                "你好，之前在生产环境做过 Python/TypeScript 工具链与向量检索，也向开源项目合并过终端销毁内存泄漏修复 PR #412 与异步评测超时修复 PR #109。\n\n"
+                "请问团队目前主力做什么方向？合适的话可以细聊。",
+                encoding="utf-8",
+            )
+            (corpus / "email_03.md").write_text(
+                "Hi, saw your remote backend role. I maintained a Python/TS validation CLI and merged upstream fixes for async eval timeouts (#109) and terminal memory leaks (#412). Happy to share details if the role is still open.",
+                encoding="utf-8",
+            )
+
+            summary = compile_voice_kit(corpus, out_dir, register="email", max_shots=4, bundle=True, holdout_ratio=0.0)
+            self.assertTrue(summary["skew_warning"])
+            self.assertEqual(summary["register_counts"]["general"], 0)
+            self.assertGreaterEqual(summary["medium_counts"].get("informal_notes", 0), 18)
+
+            card_txt = (out_dir / "voice-card.md").read_text(encoding="utf-8")
+            self.assertIn("Register-Skew Notice", card_txt)
+            self.assertIn("Tier 1 `curated_outbound`", card_txt)
+            # Zero Tier-3 HTML memo leak, zero private finance leak, zero AI closer/numbered-heading leak
+            self.assertNotIn("flomo_export.html", card_txt)
+            self.assertNotIn("5万美元", card_txt)
+            self.assertNotIn("期待约一个 30 分钟初聊", card_txt)
+            self.assertNotIn("3. 快速吃透陌生业务", card_txt)
+
+            # 3. Output scene casualness & Tier-3 exemplar stripping in pack_scene (outreach / resume)
+            # Inject a Tier-3 exemplar and a gold outreach exemplar to verify Tier-3 stripping & gold priority
+            add_critique(out_dir, category="substance", scene="email", reason="Never cite private unlinked folders.")
+            card_path = out_dir / "voice-card.md"
+            card_path.write_text(
+                card_txt
+                + "\n### E8 (`email` · `Natural Peer Outreach Cadence`, gold standard)\n> 你好，碰巧看到你们在招远程后端，自荐一下。\n"
+                + "\n### E9 (`notes` · Tier 3 `informal_notes` · `flomo_export.html`)\n> 随手吐槽一句，这个接口用着真遭老罪了。\n",
+                encoding="utf-8",
+            )
+            outreach_pack = pack_scene(out_dir, scene="outreach", max_exemplars=2)
+            resume_pack = pack_scene(out_dir, scene="resume", max_exemplars=2)
+            sms_pack = pack_scene(out_dir, scene="sms", max_exemplars=2)
+            self.assertEqual(outreach_pack["casualness"], 0.30)
+            self.assertEqual(resume_pack["casualness"], 0.10)
+            self.assertEqual(outreach_pack["allowed_exemplar_tiers"], [1, 2])
+            # Catch C1: outreach & resume inherit email critiques, while sms does not
+            self.assertEqual(outreach_pack["critique_count"], 1)
+            self.assertEqual(resume_pack["critique_count"], 1)
+            self.assertEqual(sms_pack["critique_count"], 0)
+            # Catch C2: gold outreach exemplar surfaces in top exemplars, Tier-3 note stripped
+            self.assertIn("Natural Peer Outreach Cadence", outreach_pack["markdown"])
+            self.assertNotIn("遭老罪了", outreach_pack["markdown"])
+            self.assertNotIn("遭老罪了", resume_pack["markdown"])
+
+            # BYOK dry-run supports outreach & resume scenes with casualness guidance
+            dry_outreach = run_byok_pipeline(
+                mode="draft",
+                instruction="写一封简短远程后端自荐信",
+                scene="outreach",
+                bundle_dir=out_dir,
+                dry_run=True,
+            )
+            self.assertTrue(dry_outreach["ok"])
+            self.assertIn("casualness=0.3", dry_outreach["messages"][0]["content"])
+
+        # 4. Red-team Fix #4: paragraph-adjacent anchor proximity in detect_unanchored_claims
+        two_sent_anchored = (
+            "我独立设计了离线请求体校验平台。"
+            "完整实现与基准测试见 https://github.com/example/gate 与 PR #104。"
+        )
+        self.assertEqual(detect_unanchored_claims(two_sent_anchored), [])
+
+        truly_unanchored = "我独立设计了离线请求体校验平台。\n\n另外近期也在关注远程工作机会。"
+        self.assertEqual(len(detect_unanchored_claims(truly_unanchored)), 1)
+
+        coined_with_url = "我独立设计了三道守卫拦截风险。详见 https://github.com/example/gate。"
+        coined_hits = detect_unanchored_claims(coined_with_url)
+        self.assertEqual(len(coined_hits), 1)
+        self.assertTrue(coined_hits[0]["self_coined_hit"])
+
+        # 5. ASR-noisy voice-dictated memos are discounted below clean typed notes in exemplar ranking
+        asr_vs_typed = [
+            {
+                "source": "flomo.html",
+                "register": "notes",
+                "medium": "informal_notes",
+                "tier": 3,
+                "trust_weight": 0.45,
+                "text": "你这边然后的话，就是说我这边今天又测了 3 次接口超时 120ms，那个这个配置确实有点烦人。",
+            },
+            {
+                "source": "flomo.html",
+                "register": "notes",
+                "medium": "informal_notes",
+                "tier": 3,
+                "trust_weight": 0.45,
+                "text": "今天复测了 3 次接口超时 120ms，根因是连接池没设上限，补上熔断开关后延迟直接降下来了。",
+            },
+        ]
+        top_one = select_exemplars(asr_vs_typed, {"clause_len_median": 12.0}, max_shots=1, target_register="notes")
+        self.assertEqual(len(top_one), 1)
+        self.assertIn("补上熔断开关", top_one[0]["text"])
+        self.assertNotIn("然后的话", top_one[0]["text"])
+
+    def test_self_awareness_status_and_bilingual_english_clause_splitting(self) -> None:
+        # 1. English clause splitting respects English commas/semicolons without breaking decimals
+        en_prof = profile_texts(
+            [
+                "First, we checked version 3.14, then we fixed the leak; latency dropped from 40ms to 6ms."
+            ]
+        )
+        self.assertLess(en_prof["clause_len_median"], 30.0)
+
+        # 2. Self-awareness status distinguishes cold-start vs calibrated bundle with holdout self-test
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cold_bundle = tmp / "cold_bundle"
+            cold_bundle.mkdir()
+            (cold_bundle / "voice-card.md").write_text("# Voice Card\n", encoding="utf-8")
+            cold_rep = diagnose_bundle_readiness(cold_bundle)
+            self.assertEqual(cold_rep["maturity_band"], "COLD_START")
+            self.assertFalse(cold_rep["holdout_fidelity"]["measured"])
+            self.assertGreaterEqual(len(cold_rep["blind_spots"]), 3)
+
+            rich_corpus = tmp / "rich_corpus"
+            rich_corpus.mkdir()
+            for i in range(15):
+                (rich_corpus / f"sent_{i}.md").write_text(
+                    f"你好，关于第 {i + 1} 次版本发布，我们把入口校验合进了主干。不过旧配置还有边界，所以先实测了 120ms 超时与 99.5% 成功率，另外把回滚脚本也补上了。\n\n"
+                    f"如果你们团队也在看这块，合适的话可以细聊看看。\n"
+                    + ("我们只记录可核验的故障现场与确定性守卫机制，不堆砌形容词和无锚点口号。" * 8),
+                    encoding="utf-8",
+                )
+            rich_bundle = tmp / "rich_bundle"
+            compile_voice_kit(rich_corpus, rich_bundle, register="email", max_shots=4, bundle=True)
+            # Customize identity, privacy, critiques, and L3 distill section
+            (rich_bundle / "identity.md").write_text("# Identity\n- Role: Backend Engineer\n", encoding="utf-8")
+            (rich_bundle / "privacy.toml").write_text('[outbound]\nblocked_terms = ["SecretCode"]\n', encoding="utf-8")
+            add_critique(rich_bundle, category="voice", scene="outreach", reason="Skip stiff pleasantries.")
+            add_critique(rich_bundle, category="substance", scene="outreach", reason="Always close STAR outcomes.")
+            add_critique(rich_bundle, category="structure", scene="all", reason="Keep paragraphs scannable.")
+            card_p = rich_bundle / "voice-card.md"
+            card_p.write_text(
+                card_p.read_text(encoding="utf-8") + "\n## 4. L3 Cognitive & Decision Delta\n- Always open with concrete proof.\n",
+                encoding="utf-8",
+            )
+
+            rich_rep = diagnose_bundle_readiness(rich_bundle)
+            self.assertGreater(rich_rep["overall_readiness_pct"], cold_rep["overall_readiness_pct"] + 50.0)
+            self.assertTrue(rich_rep["holdout_fidelity"]["measured"])
+            self.assertLess(rich_rep["holdout_fidelity"]["cadence_distance"], 0.20)
+            self.assertEqual(rich_rep["scene_readiness"]["outreach"]["status"], "READY")
+            self.assertEqual(rich_rep["scene_readiness"]["sms"]["status"], "COLD_START")
+            self.assertIn("Replica Readiness Diagnostics & Holdout Self-Test", format_status_markdown(rich_rep))
+
+            r_cli = subprocess.run(
+                [sys.executable, "-m", "replica", "status", str(rich_bundle), "--json"],
+                cwd=str(ROOT),
+                env={"PYTHONPATH": str(ROOT / "src")},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_cli.returncode, 0, r_cli.stdout + r_cli.stderr)
+            cli_data = json.loads(r_cli.stdout)
+            self.assertEqual(cli_data["maturity_band"], rich_rep["maturity_band"])
+
+        # 3. Dogfood Test C2 regressions: "不在…而在…" antithesis, advisory AI tells, English CJK-equivalent scoring & header strip
+        c2_slop = "问题大多不在模型本身，而在数据源没分层。更稳的做法是先划红线，这样管用得多。"
+        c2_lint = lint_text(c2_slop, personal_zero_hit_terms=["更稳的做法", "管用", "红线"])
+        c2_rules = {s["rule_id"] for s in c2_lint["suggestions"]}
+        self.assertIn("zh-unprompted-negation", c2_rules)
+        self.assertIn("personal-oov-jargon", c2_rules)
+
+        c2_score = score_information_taste(
+            c2_slop,
+            personal_term_counts={"更稳的做法": 0, "管用": 0, "红线": 2},
+            personal_corpus_chars=150000,
+        )
+        self.assertGreater(c2_score["personal_log_odds"]["foreign_surprisal_bits_per_100c"], 5.0)
+
+        en_with_header = (
+            "收件人：team@example.org\n主题：PR #109\n---\n\n"
+            "Hi team, I merged PR #109 into Python async eval (https://github.com/example/demo) and fixed timeouts."
+        )
+        en_body_only = "Hi team, I merged PR #109 into Python async eval (https://github.com/example/demo) and fixed timeouts."
+        s_hdr = score_information_taste(en_with_header)
+        s_body = score_information_taste(en_body_only)
+        self.assertEqual(s_hdr["verifiable_anchors"]["total"], s_body["verifiable_anchors"]["total"])
+        self.assertGreaterEqual(s_body["taste_signal_index"], 90.0)
+
+        # 4. Public benchmark emits reproducible stylometric separation metrics
+        bench = evaluate_benchmark(ROOT / "benchmarks" / "manifest.toml")
+        sep = bench["separation"]
+        self.assertLess(sep["pre_llm_intra_holdout_dist"], sep["pre_llm_vs_ai_slop_dist"])
+        self.assertGreater(sep["email_vs_sms_cross_register_dist"], sep["pre_llm_intra_holdout_dist"])
+
+    def test_agent_first_inputs_mbox_chat_json_ingest_compact_pack_and_hook_unanchored(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            # 1. .mbox parsing with author_filter + quoted reply stripping
+            mbox_path = tmp / "sent.mbox"
+            mbox_path.write_text(
+                "From alex@example.org Mon Dec 10 10:00:00 2026\n"
+                "From: Alex Chen <alex@example.org>\n"
+                "To: peer@example.org\n"
+                "Subject: Re: Build check\n"
+                "Content-Type: text/plain; charset=utf-8\n\n"
+                "你好，我们把静态检查合进主干了，冷构建耗时从 40 分钟降到 6 分钟。\n\n"
+                "On Sun Dec 9 2026, Peer wrote:\n"
+                "> Someone else wrote this quoted text that must not be learned.\n\n"
+                "From other@example.org Mon Dec 10 11:00:00 2026\n"
+                "From: Other Person <other@example.org>\n"
+                "To: alex@example.org\n"
+                "Subject: Unrelated\n\n"
+                "This message from another sender should be filtered out.\n",
+                encoding="utf-8",
+            )
+            mbox_docs = parse_corpus_file(mbox_path, author_filter="alex@example.org")
+            self.assertEqual(len(mbox_docs), 1)
+            self.assertIn("40 分钟降到 6 分钟", mbox_docs[0])
+            self.assertNotIn("Someone else wrote this", mbox_docs[0])
+
+            # 2. Telegram-style chat export JSON + author_filter lifting sms readiness above COLD_START
+            chat_dir = tmp / "chat_corpus"
+            chat_dir.mkdir()
+            msgs = []
+            for i in range(25):
+                msgs.append(
+                    {
+                        "id": i * 2 + 1,
+                        "type": "message",
+                        "from": "DemoAuthor",
+                        "text": f"周四下午 {14 + (i % 4)} 点后我都方便，挑个合适的时间直接拉会就行，编号 {i + 1}。",
+                    }
+                )
+                msgs.append(
+                    {
+                        "id": i * 2 + 2,
+                        "type": "message",
+                        "from": "OtherPeer",
+                        "text": f"好的收到，我这边确认完发你时间表 {i + 1}。",
+                    }
+                )
+            msgs.append({"id": 999, "type": "message", "from": "DemoAuthor", "text": "ok"})
+            msgs.append(
+                {
+                    "id": 1000,
+                    "type": "message",
+                    "from": "DemoAuthor",
+                    "text": [{"type": "plain", "text": "这个脚本我已经跑通了，直接看返回码就行。"}],
+                }
+            )
+            (chat_dir / "telegram_result.json").write_text(
+                json.dumps({"name": "Peer Chat", "messages": msgs}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            chat_bundle = tmp / "chat_bundle"
+            chat_summary = compile_voice_kit(
+                chat_dir, chat_bundle, register="sms", author_filter="DemoAuthor", bundle=True
+            )
+            self.assertGreaterEqual(chat_summary["register_counts"]["sms"], 18)
+            chat_status = diagnose_bundle_readiness(chat_bundle)
+            self.assertNotEqual(chat_status["scene_readiness"]["sms"]["status"], "COLD_START")
+            self.assertGreater(chat_status["scene_readiness"]["sms"]["readiness_pct"], 45.0)
+
+            # 3. Atomic incremental replica ingest (promotion + deduplication + fail-closed privacy + compact pack)
+            ws = tmp / "ws"
+            ws.mkdir()
+            bundle = ws / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+            card_p = bundle / "voice-card.md"
+            card_p.write_text(
+                card_p.read_text(encoding="utf-8") + "\n## 4. L3 Cognitive & Decision Delta\n- Lead with facts.\n",
+                encoding="utf-8",
+            )
+
+            gold_text = "你好，碰巧看到你们在招远程后端，自荐一下：之前修过异步超时 PR #412，代码见 https://github.com/example/demo，合适的话可以细聊。"
+            ing1 = ingest_gold_exemplar(bundle, gold_text, scene="outreach", label="gold-test")
+            self.assertTrue(ing1["ok"])
+            self.assertFalse(ing1["duplicate"])
+            self.assertEqual(ing1["tier"], 1)
+            card_after = card_p.read_text(encoding="utf-8")
+            # Inserted cleanly BEFORE ## 4.
+            self.assertLess(card_after.index("gold-test"), card_after.index("## 4. L3 Cognitive"))
+
+            ing2 = ingest_gold_exemplar(bundle, gold_text, scene="outreach", label="gold-test")
+            self.assertTrue(ing2["ok"])
+            self.assertTrue(ing2["duplicate"])
+
+            # Fail-closed privacy rejection during ingest
+            ing_priv = ingest_gold_exemplar(bundle, "下周二把 Project-Helios 的压测报告发你确认一下。", scene="outreach")
+            self.assertFalse(ing_priv["ok"])
+            self.assertTrue(ing_priv["privacy_blocked"])
+            self.assertNotIn("Project-Helios", card_p.read_text(encoding="utf-8"))
+
+            # Compact pack is strictly shorter than full pack while preserving gold exemplar
+            full_p = pack_scene(bundle, scene="outreach", to="Alex", topic="Cache", compact=False)
+            comp_p = pack_scene(bundle, scene="outreach", to="Alex", topic="Cache", compact=True)
+            self.assertTrue(comp_p["compact"])
+            self.assertLess(len(comp_p["markdown"]), len(full_p["markdown"]))
+            self.assertIn("gold-test", comp_p["markdown"])
+
+            # 4. Upgraded PostToolUse hook catches unanchored coined claims on outreach/resume & blocks privacy on resume
+            hook_script = ROOT / "skills" / "replica" / "scripts" / "replica_hook.py"
+            outreach_draft = ws / "outreach_pitch.md"
+            outreach_draft.write_text("你好，我在私有项目里独立设计了三道守卫拦截风险，技术栈匹配，方便聊聊吗？\n", encoding="utf-8")
+            r_unanch = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(ws), "tool_input": {"file_path": str(outreach_draft)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_unanch.returncode, 0, r_unanch.stderr)
+            out_unanch = json.loads(r_unanch.stdout)
+            self.assertIn("UNANCHORED", out_unanch["hookSpecificOutput"]["additionalContext"])
+
+            resume_draft = ws / "resume_bullets.md"
+            resume_draft.write_text("- 主导 Project-Helios 内部核心系统上线。\n", encoding="utf-8")
+            r_res_priv = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(ws), "tool_input": {"file_path": str(resume_draft)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_res_priv.returncode, 2)
 
 
 if __name__ == "__main__":

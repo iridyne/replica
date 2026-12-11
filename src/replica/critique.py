@@ -12,7 +12,11 @@ import json
 from pathlib import Path
 
 VALID_CRITIQUE_CATEGORIES = ("substance", "structure", "voice")
-VALID_CRITIQUE_SCENES = ("all", "email", "sms", "speech", "calendar", "general", "notes")
+VALID_CRITIQUE_SCENES = ("all", "email", "outreach", "resume", "sms", "speech", "general", "notes")
+_SCENE_INHERITANCE: dict[str, tuple[str, ...]] = {
+    "outreach": ("all", "outreach", "email"),
+    "resume": ("all", "resume", "outreach", "email"),
+}
 
 
 def critiques_file(bundle_dir: Path) -> Path:
@@ -31,6 +35,11 @@ def load_critiques(
     if not path.is_file():
         return []
 
+    allowed_scenes = (
+        _SCENE_INHERITANCE.get(scene, ("all", scene))
+        if (scene and scene != "all")
+        else None
+    )
     rows: list[dict] = []
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -38,7 +47,7 @@ def load_critiques(
             continue
         item = json.loads(line)
         item_scene = str(item.get("scene", "all"))
-        if scene and scene != "all" and item_scene not in ("all", scene):
+        if allowed_scenes is not None and item_scene not in allowed_scenes:
             continue
         if category and item.get("category") != category:
             continue

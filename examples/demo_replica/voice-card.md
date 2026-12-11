@@ -6,7 +6,7 @@
 
 - **Deletion Test**: Drop any adjective or transition that carries zero concrete facts.
 - **Follow-up Test**: Answer what failed and how the mechanism prevents recurrence.
-- **Keep register clean**: Match `sms`, `email`, `speech`, or `calendar` constraints rather than mixing diary tone into outreach.
+- **Keep register clean**: Match `sms`, `email`, `outreach`, `resume`, or `speech` constraints rather than mixing diary tone into outreach.
 
 ## 2. Selected Positive Exemplars
 

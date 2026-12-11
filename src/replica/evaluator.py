@@ -7,7 +7,9 @@ import re
 import tomllib
 from pathlib import Path
 
+from .compiler import split_sealed_holdout
 from .linter import lint_text, load_linter_config, load_privacy_config, verify_edit
+from .stylometry import cadence_distance, profile_texts
 
 
 def _sha256_file(path: Path) -> str:
@@ -97,12 +99,18 @@ def evaluate_benchmark(
     human_fp_cases: list[dict] = []
     structural_fp_count = 0
     strict_fp_count = 0
+    texts_by_reg: dict[str, list[str]] = {}
+    pre_llm_docs: list[dict] = []
 
     for case in human_cases:
         fpath = base_dir / case["path"]
         text = fpath.read_text(encoding="utf-8") if fpath.is_file() else ""
         reg = case.get("register", "general")
         src_type = case.get("source_type", "curated_register")
+        if text:
+            texts_by_reg.setdefault(reg, []).append(text)
+            if src_type == "pre_llm_open":
+                pre_llm_docs.append({"source": case["id"], "text": text})
         res = lint_text(text, plain_text=bool(case.get("plain_text", False)), register=reg)
         structural, strict_all = _classify_findings(res)
 
@@ -130,9 +138,12 @@ def evaluate_benchmark(
 
     slop_detected = 0
     slop_missed: list[dict] = []
+    slop_texts: list[str] = []
     for case in slop_cases:
         fpath = base_dir / case["path"]
         text = fpath.read_text(encoding="utf-8") if fpath.is_file() else ""
+        if text:
+            slop_texts.append(text)
         res = lint_text(
             text,
             plain_text=bool(case.get("plain_text", False)),
@@ -176,6 +187,31 @@ def evaluate_benchmark(
         and fact_gate_accuracy == 1.0
     )
 
+    separation: dict[str, float | None] = {}
+    if len(pre_llm_docs) >= 5:
+        pre_tr, pre_hd = split_sealed_holdout(pre_llm_docs)
+        p_pre_tr = profile_texts([d["text"] for d in pre_tr])
+        p_pre_hd = profile_texts([d["text"] for d in pre_hd])
+        p_pre_all = profile_texts([d["text"] for d in pre_llm_docs])
+        separation["pre_llm_intra_holdout_dist"] = cadence_distance(p_pre_tr, p_pre_hd)
+        separation["pre_llm_burstiness_b"] = p_pre_all["burstiness_b"]
+        separation["pre_llm_calibration_ratio"] = p_pre_all["stance_l3"]["calibration_ratio"]
+        if slop_texts:
+            p_slop = profile_texts(slop_texts)
+            separation["pre_llm_vs_ai_slop_dist"] = cadence_distance(p_pre_all, p_slop)
+            separation["ai_slop_burstiness_b"] = p_slop["burstiness_b"]
+            separation["ai_slop_calibration_ratio"] = p_slop["stance_l3"]["calibration_ratio"]
+    if texts_by_reg.get("email") and texts_by_reg.get("sms"):
+        separation["email_vs_sms_cross_register_dist"] = cadence_distance(
+            profile_texts(texts_by_reg["email"]),
+            profile_texts(texts_by_reg["sms"]),
+        )
+    if texts_by_reg.get("email") and texts_by_reg.get("notes"):
+        separation["email_vs_notes_cross_register_dist"] = cadence_distance(
+            profile_texts(texts_by_reg["email"]),
+            profile_texts(texts_by_reg["notes"]),
+        )
+
     return {
         "mode": "benchmark",
         "manifest_path": loaded["manifest_path"],
@@ -205,6 +241,7 @@ def evaluate_benchmark(
             "accuracy": fact_gate_accuracy,
             "failed_cases": edit_failed,
         },
+        "separation": separation,
     }
 
 
@@ -322,6 +359,22 @@ def format_eval_report(result: dict) -> str:
         lines.append(
             f"- Register `{reg}`: `{counts['total']}` cases | structural FP `{counts['structural_fp']}` | strict FP `{counts['strict_fp']}`"
         )
+
+    sep = result.get("separation") or {}
+    if sep:
+        lines.extend(["", "## Reproducible Public Stylometric Separation (`benchmarks/`)", ""])
+        if "pre_llm_intra_holdout_dist" in sep:
+            lines.append(
+                f"- **Pre-2022 Open-Source Train vs Holdout (`d`)**: `{sep['pre_llm_intra_holdout_dist']}` (burstiness `{sep.get('pre_llm_burstiness_b')}`, calibration `{sep.get('pre_llm_calibration_ratio')}`)"
+            )
+        if "pre_llm_vs_ai_slop_dist" in sep:
+            lines.append(
+                f"- **Pre-2022 Open-Source vs AI Slop Suite (`d`)**: `{sep['pre_llm_vs_ai_slop_dist']}` (AI burstiness `{sep.get('ai_slop_burstiness_b')}`, calibration `{sep.get('ai_slop_calibration_ratio')}`)"
+            )
+        if "email_vs_sms_cross_register_dist" in sep:
+            lines.append(
+                f"- **Cross-Register Email vs SMS (`d`)**: `{sep['email_vs_sms_cross_register_dist']}` | **Email vs Notes (`d`)**: `{sep.get('email_vs_notes_cross_register_dist')}`"
+            )
 
     if hc["fp_cases"]:
         lines.extend(["", "## Structural False Positives", ""])

@@ -1,7 +1,0 @@
-# Scheduling Preferences (Synthetic Demo)
-
-[schedule]
-timezone = "Asia/Shanghai"
-work_hours = ["09:30", "18:30"]
-buffer_minutes = 15
-focus_blocks = ["09:30-11:30"]

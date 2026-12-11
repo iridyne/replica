@@ -1,0 +1,54 @@
+direction: right
+
+title: {
+  label: "Replica Formal Architecture & Epistemic Closed-Loop (v0.4.3)"
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+p0: "P0 · Elicitation Theory (media.py)\nmax I(Taste; Feedback) / Cognitive Tax" {
+  t1: "Tier 1: curated_outbound (.eml)\nw = 1.00 | Exemplars + L1 + Lexicon"
+  t2: "Tier 2: deliberate_prose (.md)\nw = 0.80 | Exemplars + L1 + Lexicon"
+  t3: "Tier 3: informal_notes (.html)\nw = 0.45 | Lexicon + L3 only (Quarantined)"
+  t4: "Tier 4: agent_session (.jsonl)\nw = 0.25 / 0.15 ASR | Critique intent only"
+}
+
+p1: "P1 · Information-Theoretic Compiler (compiler.py / information.py)" {
+  split: "Deterministic SHA-256 80/20 Split"
+  train: "Train 80%\nL1 Cadence + L2 Discourse + L3 Epistemic\nlexicon.json + voice-card.md"
+  holdout: "Sealed Holdout 20%\nholdout.json (0 raw text)"
+  info: "Quantification\ndelta(w) Log-Odds Surprisal\nSFR = (Anchors+1)/(Fluff+1)\nParagraph-Adjacent Anchor Gate"
+
+  split -> train
+  split -> holdout
+  train -> info
+}
+
+p2: "P2 · Control-Theoretic 2-Stage Loop (packer / llm / linter)" {
+  s1: "Stage 1: Positive-Only Projection (pack)\nCasualness Spectrum [0.10 resume .. 0.90 notes]\nStrip <!-- private --> | 0 Ban-List Pollution"
+  s2: "Stage 2: Deterministic Gate (check / Hook)\nTrack A: Privacy Fail-Closed (exit 2)\nTrack B: 2nd-Order Slop + Zero-Hit Lexicon\nFact Parity: verify-edit (100% Numbers/URLs)"
+  out: "Verified Outbound Prose"
+
+  s1 -> s2: "BYOK / Agent Draft"
+  s2 -> s1: "Surgical Repair (max_retries)" {style.stroke-dash: 4}
+  s2 -> out: "PASS (<50ms)"
+}
+
+p3a: "P3a · Epistemic Self-Awareness (awareness.py / replica status)" {
+  score: "5-Dimension Readiness (0-100%)\nD1 Corpus/Medium (25) | D2 Lexicon (20)\nD3 Holdout Fidelity (25) | D4 Critique/L3 (15)\nD5 Guardrails/Identity (15)"
+  matrix: "Per-Scene Matrix + Explicit Blind Spots\nLowest-Friction Next Actions"
+  score -> matrix
+}
+
+p3b: "P3b · Eval Science & Feedback Flywheel (arena / learner / critique)" {
+  arena: "3-Arm Sealed Blind Arena\nBare LLM vs Generic Humanizer vs Replica\nExact Two-Sided Binomial Sign Test"
+  flywheel: "Zero-Friction Flywheel\n1. Session Miner (learn --from-sessions)\n2. Critique DAG (resume < outreach < email)\n3. Full Diff Observer (observe / git)"
+}
+
+p0 -> p1: "Weighted Corpus"
+p1.train -> p2.s1: "Scene Packet"
+p1.holdout -> p3a.score: "Train vs Unseen Self-Test"
+p2.s2 -> p3b.flywheel: "Live Rejections & Edits" {style.stroke-dash: 4}
+p3b.flywheel -> p0: "New Precedents & Banned Terms" {style.stroke-dash: 4}

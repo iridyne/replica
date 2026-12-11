@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**把你自己的笔记和旧邮件喂给 AI Agent，让 Claude Code / Codex / Cursor（或你自配的 BYOK 模型）用你的语气说话。删掉 AI 套话与无锚自吹，但数字、链接、对象关系和日程原样保留。**
+**把你自己的笔记和旧邮件喂给 AI Agent，让 Claude Code / Codex / Cursor（或你自配的 BYOK 模型）用你的语气说话。删掉 AI 套话与无锚自吹，但数字、链接和对象关系原样保留。**
 
 > 纯 Python 3.12+ 标准库零依赖，为 AI Agent Harness 原生设计。开源仓库只包含方法论、确定性门禁、Claude Code 原生 Hook、合成样本与公开基准，绝不预装任何个人语料或密钥——你在本地 `.replica/` 里用自己的历史文本几秒编译风格库，全程归自己掌控。
 
@@ -57,7 +57,7 @@ npx skills add https://github.com/iridyne/replica
 
 ### 2. 把语料目录交给 Agent，一句话直接用
 
-原生支持 `.md` / `.txt` / Flomo·Notion `.html` / `.eml` 已发邮件 / `.jsonl`：
+原生支持 `.md` / `.txt` / Flomo·Notion `.html` / `.eml`·`.mbox` 邮件箱 / Telegram 等聊天导出 `.json` / `.jsonl`（支持 `--author-filter` 只抽自己发出的消息）：
 
 | 你对 Agent 说 | Replica 自动在后台跑什么 |
 |---|---|
@@ -66,9 +66,19 @@ npx skills add https://github.com/iridyne/replica
 | `用我的口吻给 Alex 回条微信：下午 15:00 后有空，不要客套话` | `pack --scene sms` 剥离隐私块切片 → Agent 起草 → `check --stdin --strict --json` + 原生 Hook 门禁拦截后再发给你 |
 | `从我本机的 Claude Code / Codex 会话里自动学习我打回过哪些 AI 表达` | `learn --from-sessions` 直接解析本机 JSONL 会话日志，零手工摩擦把你的真实纠偏抽成 `critiques.jsonl` 与规则补丁 |
 | `用 replica score 给这封求职信和上一版改稿做信息论打分` | `score --before-text` 量化改稿前后的个人词表对数几率惊异度（bits/100字）、硬锚点/废话信噪比（SFR）与无锚自吹炸弹 |
+| `用 replica status 检查你对我的风格到底学了多少、哪里还是盲区` | `status` 执行可审计 5 维诊断清单（0–100%）+ 封存集 Train→Holdout 泛化自检 + 分场景就绪矩阵与最低摩擦下一步建议 |
+| `这封手改后的邮件才像我，学进 .replica` | `ingest --scene outreach --stdin` 脱敏校验后原子沉淀为金标准正例（自动去重并增量更新 `lexicon.json`） |
 | `用 replica arena 盲测裸模型、通用去 AI 味和 Replica 谁更好` | 同台跑 3 路对比，客观算数字留存率、隐私零泄露率、封存集节奏距离，生成随机打乱的匿名选票并算精确二项检验 $p$ 值 |
 
 ---
+
+## 系统架构与闭环设计（如何从语料到确定性外发）
+
+Replica 把 **隐性品味提取（P0） → 风格编译与启发式量化（P1） → 两阶段解耦执行与门禁（P2） → 封存自检、诊断与回流飞轮（P3）** 收拢为纯 Python 标准库零依赖闭环（完整设计说明见 [`docs/architecture-formal.md`](docs/architecture-formal.md)，真实踩坑演进录见 [`docs/dogfooding-log.md`](docs/dogfooding-log.md)，可编辑 D2 源码见 [`docs/assets/architecture-flow.d2`](docs/assets/architecture-flow.d2)）：
+
+<p align="center">
+  <img src="docs/assets/architecture-concept.svg" alt="Replica 系统架构与确定性闭环图" width="100%"/>
+</p>
 
 ## 为什么现有工具都只解决了一半？（第一性原理拆解）
 
@@ -95,7 +105,7 @@ npx skills add https://github.com/iridyne/replica
 
 | 工程维度 | 无状态去 AI 味 Skill<br>(`humanizer` / `Humanizer-zh` / `stop-slop` / `shuorenhua`) | 人设与写作 DNA 蒸馏<br>(`nuwa-skill` / `distilly` / `writing-dna-skill`) | **Replica（本仓库）** |
 |---|---|---|---|
-| **多语域个人风格库 & 隐私分级切片** | 无（每次重贴背景） | 有（多为大段 Markdown，缺少场景/日程切片） | **内置**（`L1+L2+L3` + `.ics` 日程 + 默认剥离 `private` 块） |
+| **多语域个人风格库 & 隐私分级切片** | 无（每次重贴背景） | 有（多为大段 Markdown，缺少场景切片） | **内置**（`L1+L2+L3` + Casualness 隔离 + 默认剥离 `private` 块） |
 | **发送前确定性门禁（零 LLM / `<50ms`）** | 多数靠 LLM 自查，少数带规则脚本 | 基本无（依赖 Prompt 自觉） | **内置**（AI 味 + 个人零命中词表 + `privacy.toml` fail-closed） |
 | **改写后数字 / 链接 100% 守恒** | 仅极少数提供确定性校验 | 无 | **内置**（`verify-edit` 硬校验，丢数字直接打回重修） |
 | **Agent Harness 机械强制（原生 Hook）** | 无（纯 Prompt Skill，短对话易跳过） | 无 | **内置**（Claude Code `PostToolUse` Hook，仅扫外发稿件） |
@@ -148,7 +158,7 @@ PYTHONPATH=src python3 -m replica arena --bundle .replica --out-dir ./arena_run
 
 - **不做 AI 检测器绕过洗稿**：不搞概率对抗或同义词替换，只管语言自然、数字链接不丢、语域不串台。
 - **不把私密日记混进工作邮件**：`pack` 默认剥离所有 `<!-- visibility: private -->` 与 `<!-- private:start -->...<!-- private:end -->` 块；`privacy.toml` 命中直接阻断输出并打码日志。
-- **不夸大当前完成度与严格自用审查（Strict Dogfooding）**：`v0.4.2` 已落地信息论品味评分（`replica score`）、L1+L2+L3 测量、80/20 封存切分、三臂盲测工具、Claude Code Hook 与会话日志挖掘；所有尚未打穿的已知漏洞（开放词表 Log-Odds 替代固定先验词表、防堆砌技术词刷分、真实 BYOK 多作者 `arena` 公开榜单与长期 `G5` 自用门禁）全部透明记录在 [`ROADMAP.md`](ROADMAP.md)。
+- **不夸大当前完成度与严格自用审查（Strict Dogfooding）**：`v0.4.3` 已落地输入介质权重矩阵与输出 Casualness 隔离（`media.py`）、可审计 5 维诊断与封存自检（`replica status`）、个人对数几率惊异度启发式评分（`replica score`）、L1+L2+L3 测量、80/20 封存切分、三臂盲测工具、Claude Code Hook 与 0 误报会话日志挖掘；所有尚未打穿的已知边界（固定启发式先验词表上限、防刷分校验、尚未公开的真实 BYOK 多作者 `arena` 榜单，以及风格层之外的 STAR 内容深度）全部透明记录在 [`docs/dogfooding-log.md`](docs/dogfooding-log.md) 与 [`ROADMAP.md`](ROADMAP.md)。
 
 ---
 
@@ -156,7 +166,9 @@ PYTHONPATH=src python3 -m replica arena --bundle .replica --out-dir ./arena_run
 
 | 文档 | 内容 |
 |---|---|
-| [`ROADMAP.md`](ROADMAP.md) | **红队视角 4 大短板长期路线图**（System-Under-Test 追问清单 + M0–M5 演进状态） |
+| [`docs/dogfooding-log.md`](docs/dogfooding-log.md) | **真实自用翻车与演进实录**（5 次真实系统翻车 → 根因定位 → 架构重构 → 仍未解决的诚实边界） |
+| [`docs/architecture-formal.md`](docs/architecture-formal.md) | **系统构想与底层设计剖析**（四支柱闭环、输入介质/输出 Casualness 矩阵、公开可复现分离度与启发式边界） |
+| [`ROADMAP.md`](ROADMAP.md) | **红队视角短板长期路线图**（System-Under-Test 追问清单 + M0–M5 演进状态） |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | Agent Skill 完整触发规范与 Claude Code Hook 说明 |
 | [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前开源中文工程原文与多场景基准（`55` 份 SHA-256 锁定样本） |
 | [`docs/product-thesis.md`](docs/product-thesis.md) | 双支柱设计哲学：去 AI 化（减法门禁）× 个人风格蒸馏（加法记忆） |

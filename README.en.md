@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop and unanchored boasts while preserving every number, URL, relationship, and calendar slot.**
+**Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop and unanchored boasts while preserving every number, URL, and relationship.**
 
 > Pure Python 3.12+ stdlib with zero third-party dependencies, built **Agent-first** for coding-agent harnesses. Ships methodology, deterministic gates, native Claude Code hooks, synthetic fixtures, and pinned open benchmarks only—zero pre-baked personal data or secrets.
 
@@ -53,7 +53,7 @@ npx skills add https://github.com/iridyne/replica
 /plugin install replica@replica
 ```
 
-Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, exported `.eml` emails, `.jsonl`), then prompt naturally:
+Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, `.eml`/`.mbox` sent mail, Telegram/chat export `.json` with `--author-filter`, `.jsonl`), then prompt naturally:
 
 | Tell Your Agent | What Replica Executes Automatically |
 |---|---|
@@ -62,9 +62,19 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, exporte
 | `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` strips private blocks → agent drafts → `check --stdin --strict --json` + native Hook gates slop, privacy, and metrics |
 | `Mine my local Claude Code / Codex sessions for style corrections` | `learn --from-sessions` scans local JSONL traces and converts your real in-chat rejections into `critiques.jsonl` and `replica.toml` patches |
 | `Score my outreach draft vs the previous version with replica score` | `score --before-text` quantifies exact Before → After deltas in Personal Log-Odds Surprisal (bits/100c), Signal-to-Fluff Ratio (SFR), and unanchored claims |
+| `Run replica status to inspect readiness and blind spots` | `status` runs an inspectable 5-dimension diagnostic rubric (0–100%), Train→Holdout generalization self-test, per-scene readiness matrix (`READY`/`PARTIAL`/`COLD_START`), and lowest-friction next actions |
+| `This final hand-edited email sounds like me—save it to .replica` | `ingest --scene outreach --stdin` runs fail-closed privacy check, promotes it as a deduplicated gold exemplar, and incrementally updates `lexicon.json` |
 | `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on sealed tasks, scores objective fact retention, privacy safety, and holdout cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
 
 ---
+
+## System Architecture & Closed-Loop Design
+
+Replica unifies **Tacit Elicitation (P0) → Stylometric Compilation & Heuristic Scoring (P1) → Decoupled 2-Stage Control Loop (P2) → Holdout Self-Test, Readiness Diagnostics & Flywheel (P3)** inside one zero-dependency stdlib engine (design doc in [`docs/architecture-formal.md`](docs/architecture-formal.md), real failure post-mortems in [`docs/dogfooding-log.md`](docs/dogfooding-log.md), editable D2 source in [`docs/assets/architecture-flow.d2`](docs/assets/architecture-flow.d2)):
+
+<p align="center">
+  <img src="docs/assets/architecture-concept.svg" alt="Replica System Architecture and Closed-Loop Diagram" width="100%"/>
+</p>
 
 ## Why Existing Tools Only Solve Half the Problem (First-Principles Breakdown)
 
@@ -91,7 +101,7 @@ Open-source writing skills split into two incomplete camps: **stateless anti-slo
 
 | Engineering Capability | Stateless Anti-Slop Skills<br>(`humanizer` / `Humanizer-zh` / `stop-slop` / `shuorenhua`) | Persona & Voice DNA Skills<br>(`nuwa-skill` / `distilly` / `writing-dna-skill`) | **Replica** |
 |---|---|---|---|
-| **Multi-register personal library & privacy stripping** | No (stateless) | Partial (long Markdown cards, no scene/`.ics` slicing) | **Built-in** (`L1+L2+L3` + `.ics` slots + default `private` stripping) |
+| **Multi-register personal library & privacy stripping** | No (stateless) | Partial (long Markdown cards, no scene slicing) | **Built-in** (`L1+L2+L3` + Casualness isolation + default `private` stripping) |
 | **Deterministic `<50ms` zero-LLM outbound gate** | Mostly LLM self-review | Rarely present | **Built-in** (anti-slop + personal 0-hit lexicon + fail-closed `privacy.toml`) |
 | **Strict numeric & URL parity (`verify-edit`)** | Rare | No | **Built-in** (auto-rejects dropped metrics / invented URLs) |
 | **Mechanical Agent Harness enforcement (Hook)** | No (advisory prompt only) | No | **Built-in** (Claude Code `PostToolUse` Hook scoped to outbound drafts) |
@@ -140,11 +150,13 @@ Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses p
 
 - **No AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning.
 - **No Diary Bleed**: Strips `private` sections by default; `privacy.toml` fails closed.
-- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.2` ships information-theoretic taste scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and session-trace mining; all open red-team vulnerabilities (open-vocab Log-Odds beyond the 78-term prior, anti-Goodhart keyword-stuffing guard, published multi-author `arena` runs, and continuous `G5` dogfooding) are tracked transparently in [`ROADMAP.md`](ROADMAP.md).
+- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.3` ships input-medium trust & output-casualness isolation (`media.py`), inspectable readiness diagnostics & holdout self-test (`replica status`), personal log-odds heuristic scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and 0-FP session-trace mining; all open limitations (heuristic prior table ceiling, anti-Goodhart guard, unpublished live BYOK multi-author `arena` runs, and substance-layer STAR depth beyond voice hygiene) are documented transparently in [`docs/dogfooding-log.md`](docs/dogfooding-log.md) and [`ROADMAP.md`](ROADMAP.md).
 
 | Document | Scope |
 |---|---|
-| [`ROADMAP.md`](ROADMAP.md) | **Red-Team 4-Gap Roadmap** (60-second System-Under-Test audit + M0–M5 milestones) |
+| [`docs/dogfooding-log.md`](docs/dogfooding-log.md) | **Real Dogfooding Failure Post-Mortems** (5 production failures → root fixes → honest unsolved boundaries) |
+| [`docs/architecture-formal.md`](docs/architecture-formal.md) | **System Design & Architecture Breakdown** (4-pillar closed loop, medium/casualness matrices, reproducible `replica eval` separation) |
+| [`ROADMAP.md`](ROADMAP.md) | **Red-Team Gap Roadmap** (60-second System-Under-Test audit + M0–M5 milestones) |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant Agent Skill & Claude Code Hook guide |
 | [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose & multi-register benchmark (`55` SHA-256 fixtures) |
 | [`docs/product-thesis.md`](docs/product-thesis.md) | Dual-pillar thesis: De-AI / Anti-Slop (subtractive gate) × Personal Distillation (additive kernel) |

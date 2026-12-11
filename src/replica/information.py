@@ -1,11 +1,15 @@
-"""Information-theoretic prose taste, surprisal, and verifiable-signal quantification (stdlib-only).
+"""Inspectable prose taste, personal log-odds surprisal, and verifiable-anchor rubric (stdlib-only).
 
-Formalizes high-stakes human editing taste into reproducible mathematical quantities:
-1. Dirichlet-smoothed Personal Log-Odds Surprisal (Monroe et al., 2008 "Fighting Words")
-   measuring how strongly a draft's phrasing diverges from the author's corpus toward AI-prose priors.
+Combines three transparent, reproducible signals:
+1. Dirichlet-smoothed Personal Log-Odds Surprisal (Monroe et al., 2008 "Fighting Words") comparing
+   an inspectable heuristic AI-prose prior table against the author's real corpus term rates.
 2. Verifiable Anchor Density & Signal-to-Fluff Ratio (SFR) separating concrete verifiable evidence
    (numbers/deltas, PR/issue refs, URLs, standard technical identifiers) from zero-entropy hype tokens.
-3. Unanchored Claim Risk flagging high-intensity ownership/boast clauses lacking any external anchor.
+3. Unanchored Claim Risk flagging high-intensity ownership/boast clauses lacking any anchor in
+   the same or adjacent sentence.
+
+Note: Prior weights and the 0..100 composite are inspectable engineering rubrics (not empirical
+posteriors) and are intended for Before -> After revision comparisons alongside human review.
 """
 
 from __future__ import annotations
@@ -16,7 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from .linter import DEFAULT_BUZZWORDS, DEFAULT_MANNERED_JARGON, mask_protected_spans
-from .stylometry import profile_texts, split_sentences
+from .stylometry import effective_sentence_units, profile_texts, split_sentences
+
+_EMAIL_HEADER_KEY_RE = re.compile(r"^(?:收件人|主题|发件人|抄送|附件|To|Subject|From|Cc)[：:]")
 
 # Reference AI-prose prior weights (relative frequency per 10k chars observed in LLM drafts)
 _AI_PRIOR_WEIGHTS: dict[str, float] = {
@@ -33,6 +39,11 @@ _AI_PRIOR_WEIGHTS: dict[str, float] = {
     "全面提升": 4.5,
     "核心竞争力": 4.0,
     "保驾护航": 5.0,
+    "更稳的做法": 4.5,
+    "更稳妥的做法": 4.5,
+    "更优解": 4.0,
+    "管用": 3.5,
+    "红线": 3.5,
     "delve": 5.0,
     "seamlessly": 5.0,
     "comprehensive": 4.0,
@@ -63,11 +74,11 @@ _REF_ANCHOR_RE = re.compile(
     re.IGNORECASE,
 )
 _METRIC_ANCHOR_RE = re.compile(
-    r"(?<!\w)(?:[<>≈~±]?\d+(?:\.\d+)?(?:\s*(?:%|ms|s|min|m|h|k|M|B|GB|MB|KB|bp|QPS|x|倍|万|次|项|条|篇|个|分钟|小时|秒|天|年))|\d+(?:\.\d+)?\s*(?:->|→|降至|降到|提至|升至)\s*\d+(?:\.\d+)?)",
+    r"(?<!\w)(?:[<>≈~±]?\d+(?:\.\d+)?(?:\s*(?:%|ms|s|min|m|h|k|M|B|GB|MB|KB|bp|QPS|x|倍|万|次|项|条|篇|个|分钟|小时|秒|天|年))|\d+(?:\.\d+)?\s*(?:->|→|降至|降到|提至|升至)\s*\d+(?:\.\d+)?|(?:d|r|p)\s*[=≈<>]\s*\d+(?:\.\d+)?|\bexit\s+\d+\b)",
     re.IGNORECASE,
 )
 _TECH_ID_ANCHOR_RE = re.compile(
-    r"(?:`[^`\n]{2,40}`|\b(?:Python|TypeScript|JavaScript|Rust|Go|SQL|SQLite|PostgreSQL|Redis|FastAPI|React|Vue3?|Node\.js|Playwright|Databricks|Delta Lake|Docker|Podman|Linux|systemd|OAuth|HTTP\s*\d{3}|AST|JSON Schema|MCP|RAG|SSH|CI|SHA-256|ETag)\b|[A-Za-z0-9_/-]+\.(?:py|ts|tsx|js|go|rs|toml|json|sql|yml|yaml|sh|typ|ics|eml)\b)",
+    r"(?:`[^`\n]{2,40}`|\b(?:Python|TypeScript|JavaScript|Rust|Go|SQL|SQLite|PostgreSQL|Redis|FastAPI|React|Vue3?|Node\.js|Playwright|Databricks|Delta Lake|Docker|Podman|Linux|systemd|OAuth|HTTP\s*\d{3}|AST|JSON Schema|MCP|RAG|SSH|CI|SHA-256|ETag|PostToolUse|Hook)\b|[A-Za-z0-9_/-]+\.(?:py|ts|tsx|js|go|rs|toml|json|sql|yml|yaml|sh|typ|ics|eml|md)\b)",
     re.IGNORECASE,
 )
 
@@ -84,6 +95,14 @@ _EN_BOAST_CLAIM_RE = re.compile(
     r"\b(?:architected|spearheaded|pioneered|revolutionized|engineered)\b[^.\n]{0,50}\b(?:platform|framework|architecture|engine|ecosystem|paradigm|pipeline)\b",
     re.IGNORECASE,
 )
+
+
+def _strip_email_header_block(text: str) -> str:
+    lines = text.lstrip("\ufeff").splitlines()
+    for idx, line in enumerate(lines[:10]):
+        if line.strip() == "---" and any(_EMAIL_HEADER_KEY_RE.match(prev.strip()) for prev in lines[:idx]):
+            return "\n".join(lines[idx + 1 :]).strip()
+    return text.strip()
 
 
 def _count_term(text: str, term: str) -> int:
@@ -151,36 +170,53 @@ def compute_personal_log_odds(
 
 
 def detect_unanchored_claims(text: str) -> list[dict[str, Any]]:
-    """Flag sentences making strong self-boast / coined-architecture claims with zero external anchors."""
+    """Flag sentences making strong self-boast / coined-architecture claims without nearby external anchors.
+
+    Uses paragraph-adjacent sentence proximity so a genuine claim in sentence i followed immediately
+    by a GitHub PR/URL/metric in sentence i+1 is not false-flagged, while self-coined labels
+    ('三道守卫', '自进化系统') are always flagged unconditionally.
+    """
     masked = mask_protected_spans(text, mask_quotes=False)
     findings: list[dict[str, Any]] = []
-    for sent in split_sentences(masked, min_non_ws=6):
-        has_boast = bool(
-            _BOAST_CLAIM_RE.search(sent)
-            or _SELF_COINED_SYSTEM_RE.search(sent)
-            or _EN_BOAST_CLAIM_RE.search(sent)
+
+    def _has_external_anchor(seg: str) -> bool:
+        return bool(
+            _URL_ANCHOR_RE.search(seg)
+            or _REF_ANCHOR_RE.search(seg)
+            or _METRIC_ANCHOR_RE.search(seg)
+            or _TECH_ID_ANCHOR_RE.search(seg)
         )
-        if not has_boast:
-            continue
-        has_anchor = bool(
-            _URL_ANCHOR_RE.search(sent)
-            or _REF_ANCHOR_RE.search(sent)
-            or _METRIC_ANCHOR_RE.search(sent)
-            or _TECH_ID_ANCHOR_RE.search(sent)
-        )
-        if not has_anchor or _SELF_COINED_SYSTEM_RE.search(sent):
-            findings.append(
-                {
-                    "sentence": sent[:160],
-                    "has_external_anchor": has_anchor,
-                    "self_coined_hit": bool(_SELF_COINED_SYSTEM_RE.search(sent)),
-                    "reason": (
-                        "Self-coined architecture label cannot be calibrated by an external reader; replace with a standard technical mechanism + verifiable artifact."
-                        if _SELF_COINED_SYSTEM_RE.search(sent)
-                        else "High-intensity ownership/architecture claim carries zero verifiable anchor (no metric, PR/URL, or concrete technical interface)."
-                    ),
-                }
+
+    for para in re.split(r"\n\s*\n", masked):
+        sents = split_sentences(para, min_non_ws=6)
+        for idx, sent in enumerate(sents):
+            is_coined = bool(_SELF_COINED_SYSTEM_RE.search(sent))
+            has_boast = bool(
+                _BOAST_CLAIM_RE.search(sent)
+                or is_coined
+                or _EN_BOAST_CLAIM_RE.search(sent)
             )
+            if not has_boast:
+                continue
+            self_anchored = _has_external_anchor(sent)
+            neighbor_anchored = (
+                (idx > 0 and _has_external_anchor(sents[idx - 1]))
+                or (idx + 1 < len(sents) and _has_external_anchor(sents[idx + 1]))
+            )
+            has_anchor = self_anchored or neighbor_anchored
+            if not has_anchor or is_coined:
+                findings.append(
+                    {
+                        "sentence": sent[:160],
+                        "has_external_anchor": has_anchor,
+                        "self_coined_hit": is_coined,
+                        "reason": (
+                            "Self-coined architecture label cannot be calibrated by an external reader; replace with a standard technical mechanism + verifiable artifact."
+                            if is_coined
+                            else "High-intensity ownership/architecture claim carries zero verifiable anchor in this or adjacent sentences."
+                        ),
+                    }
+                )
     return findings
 
 
@@ -192,13 +228,15 @@ def score_information_taste(
     reference_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete quantitative taste & information-density scorecard for any prose draft."""
-    masked = mask_protected_spans(text, mask_quotes=True)
-    nws = max(1, len(re.sub(r"\s+", "", text)))
+    body = _strip_email_header_block(text)
+    masked = mask_protected_spans(body, mask_quotes=True)
+    nws = max(1, len(re.sub(r"\s+", "", body)))
+    eff_units = max(1.0, effective_sentence_units(body))
 
-    urls = _URL_ANCHOR_RE.findall(text)
-    refs = _REF_ANCHOR_RE.findall(text)
-    metrics = _METRIC_ANCHOR_RE.findall(text)
-    tech_ids = _TECH_ID_ANCHOR_RE.findall(text)
+    urls = _URL_ANCHOR_RE.findall(body)
+    refs = _REF_ANCHOR_RE.findall(body)
+    metrics = _METRIC_ANCHOR_RE.findall(body)
+    tech_ids = _TECH_ID_ANCHOR_RE.findall(body)
     anchor_count = len(urls) + len(refs) + len(metrics) + len(tech_ids)
 
     fluff_hits: list[str] = []
@@ -209,14 +247,14 @@ def score_information_taste(
     fluff_count = len(fluff_hits)
 
     surprisal = compute_personal_log_odds(
-        text,
+        body,
         personal_term_counts=personal_term_counts,
         personal_corpus_chars=personal_corpus_chars,
     )
-    unanchored = detect_unanchored_claims(text)
+    unanchored = detect_unanchored_claims(body)
     sfr = round((anchor_count + 1.0) / (fluff_count + 1.0), 3)
-    anchors_per_100 = round(anchor_count * 100.0 / nws, 2)
-    fluff_per_100 = round(fluff_count * 100.0 / nws, 2)
+    anchors_per_100 = round(anchor_count * 100.0 / eff_units, 2)
+    fluff_per_100 = round(fluff_count * 100.0 / eff_units, 2)
 
     # Composite 0..100 Taste & Signal Index (higher = denser verifiable facts, lower foreign surprisal & zero unanchored boasts)
     # Bounded, interpretable, strictly monotonic in each mathematical component:
@@ -226,7 +264,7 @@ def score_information_taste(
     unanchored_penalty = min(30.0, len(unanchored) * 15.0)
     composite = round(max(0.0, min(100.0, 65.0 + anchor_bonus - surprisal_penalty - fluff_penalty - unanchored_penalty)), 1)
 
-    prof = profile_texts([text])
+    prof = profile_texts([body])
     out: dict[str, Any] = {
         "non_ws_chars": nws,
         "taste_signal_index": composite,

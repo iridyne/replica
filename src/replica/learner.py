@@ -11,28 +11,76 @@ from pathlib import Path
 
 from .critique import add_critique
 from .linter import DEFAULT_BUZZWORDS
+from .media import INPUT_MEDIUM_PROFILES, detect_asr_spoken_noise
 from .stylometry import profile_texts
 
 _DEFAULT_PAIR_STOPWORDS = frozenset({"我们", "一个", "这个", "那个", "可以", "就是", "进行", "通过"})
 _SUBSTRING_CLEAN_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9_-]+")
 
-_SESSION_VOICE_CUE_RE = re.compile(
-    r"(?:AI\s*味|太\s*AI|机器味|太书面|太紧绷|太正式|不像我|口吻|语气|说人话|改轻松|太客套|自嗨|太吹|套话|"
-    r"too\s+formal|too\s+stiff|too\s+robotic|sounds?\s+like\s+ai|ai\s*slop|sound\s+like\s+me|more\s+casual|less\s+salesy)",
+# Runtime/harness pseudo-user wrappers injected by Claude Code, Codex, and OMP (NOT human speech)
+_SYSTEM_USER_PREFIXES: tuple[str, ...] = (
+    "<task-notification>",
+    "<system-reminder>",
+    "<command-message>",
+    "<local-command-",
+    "<user-prompt-submit-hook>",
+    "<context_summary>",
+    "base directory for this skill:",
+    "this session is being continued from a previous conversation",
+    "[request interrupted",
+)
+
+# Layer-1 high-precision unambiguous prose/tone/voice critique cues (safe to trigger standalone)
+_SESSION_STRONG_VOICE_RE = re.compile(
+    r"(?:AI\s*味|太\s*AI|AI\s*(?:特征|腔|感|表达)|机器味|太书面|太紧绷|太口语|偏口语|偏向口语化|口语化|"
+    r"不像我|我的(?:语气|口吻|风格|语调)|模仿(?:学习)?我的(?:这个)?(?:风格|语气|口吻)|"
+    r"语气(?:太|偏|上要|不对|怪|重)|口吻(?:太|偏|不对|怪)|说人话|改轻松|太客套|自嗨|套话|词藻|像人一点|"
+    r"去\s*AI\s*味|(?:严肃|客观|专业).{0,8}语气|"
+    r"\b(?:sounds?\s+like\s+ai|too\s+(?:formal|stiff|robotic|salesy|chatty)|"
+    r"sound\s+like\s+me|my\s+(?:tone|voice|style)|less\s+(?:formal|salesy|robotic|stiff))\b)",
     re.IGNORECASE,
 )
-_SESSION_STRUCT_CUE_RE = re.compile(
-    r"(?:太长|啰嗦|精简|太散|压缩|分段|去掉废话|别铺垫|直接说重点|too\s+wordy|too\s+long|shorter|cut\s+the\s+fluff)",
+
+# Layer-2 softer cues (require explicit prose/document anchor so tech choices like "不要用 LibreOffice" never fire)
+_SESSION_SOFT_STRUCT_RE = re.compile(
+    r"(?:太长了|太啰嗦|啰嗦|精简一下|太散了|别铺垫|直接说重点|去掉废话|"
+    r"(?<!合并的)压缩(?:一下|成|到|篇幅|字数)|"
+    r"\b(?:too\s+wordy|too\s+long|cut\s+the\s+fluff|more\s+concise)\b)",
     re.IGNORECASE,
 )
-_SESSION_SUB_CUE_RE = re.compile(
-    r"(?:别吹|不要吹|没落地|没上线|归档|定级|外部锚|面试官看不懂|不要写|删掉这段|don't\s+hype|not\s+shipped|remove\s+this\s+claim)",
+_SESSION_SOFT_SUB_RE = re.compile(
+    r"(?:别吹|不要吹|没落地|没上线|不要写这段|删掉这段|面试官看不懂|定不了级|无锚|外部锚|"
+    r"\b(?:don't\s+hype|not\s+shipped|remove\s+this\s+claim)\b)",
     re.IGNORECASE,
 )
-_SESSION_REJECT_QUOTE_RE = re.compile(
-    r"(?:别用|不要用|去掉|删掉|禁用|replace|drop|avoid|don't\s+use)\s*[「『\"'“‘`]?([\u4e00-\u9fffA-Za-z0-9_-]{2,20})[」』\"'”’`]?",
+_SESSION_PROSE_ANCHOR_RE = re.compile(
+    r"(?:邮件|求职信|自荐信|简历|文档|交付文档|回复|文案|正文|草稿|措辞|词藻|表达|语气|口吻|风格|段落|开头|结尾|标题|标点|"
+    r"\b(?:email|draft|resume|cv|reply|copy|prose|tone|wording|phrasing|sentence|paragraph|outreach|readme)\b)",
     re.IGNORECASE,
 )
+# Exclude pure UI/visual/archive false friends when no prose/writing cue is present
+_SESSION_NON_PROSE_NOISE_RE = re.compile(
+    r"(?:压缩包|压缩文件|ui\s*设计|防护开关|开关右边|按钮|svg|图标|图注|表注|配色|布局|前端样式)",
+    re.IGNORECASE,
+)
+
+# Explicit rejected-term extraction: require quotes for English/mixed tokens and word boundaries; block CLI flags
+_SESSION_QUOTED_REJECT_RE = re.compile(
+    r"(?:(?:别用|不要用|去掉|删掉|禁用)\s*[「『\"'“‘`]([^」』\"'”’`\n]{2,20})[」』\"'”’`]"
+    r"|\b(?:don't\s+use|avoid|drop|replace)\s+[\"'“‘`]([A-Za-z0-9\u4e00-\u9fff _-]{2,24})[\"'”’`])",
+    re.IGNORECASE,
+)
+_SESSION_CJK_UNQUOTED_REJECT_RE = re.compile(
+    r"(?:别用|不要用|去掉|删掉)(?:那个|这个)?([\u4e00-\u9fff]{2,5})(?:这个词|这种词|两字|两个字|四字|这几个字)"
+)
+_CLI_OR_TECH_REJECT_STOP = frozenset(
+    {
+        "libreoffice", "mmdb", "mrs", "docker", "python", "bash", "curl", "npm", "pip",
+        "git", "redis", "sqlite", "chrome", "safari", "playwright", "yaml", "json", "pdf",
+        "docx", "excel", "word", "patch", "svg", "html", "css",
+    }
+)
+_LOCAL_PATH_SANITIZE_RE = re.compile(r"(?:/(?:Users|Volumes|home|private/tmp)/[^\s\"'，。；]+|[A-Za-z]:\\[^\s\"'，。；]+)")
 
 
 def load_pairs_from_dir(pairs_dir: Path) -> list[dict]:
@@ -369,6 +417,39 @@ def _parse_session_turns(jsonl_path: Path) -> list[tuple[str, str]]:
     return turns
 
 
+def _is_system_injected_user_turn(text: str) -> bool:
+    stripped = text.strip()
+    if not stripped or len(stripped) > 800:
+        return True
+    low = stripped.lower()
+    if any(low.startswith(prefix) for prefix in _SYSTEM_USER_PREFIXES):
+        return True
+    if stripped.startswith("{") and stripped.endswith("}"):
+        return True
+    return False
+
+
+def _extract_explicit_rejected_terms(text: str) -> list[str]:
+    found: list[str] = []
+    seen: set[str] = set()
+    for m in _SESSION_QUOTED_REJECT_RE.finditer(text):
+        raw = (m.group(1) or m.group(2) or "").strip()
+        if not raw or raw.startswith("-") or raw.startswith("_"):
+            continue
+        low = raw.lower()
+        if low in _CLI_OR_TECH_REJECT_STOP or raw in _DEFAULT_PAIR_STOPWORDS:
+            continue
+        if raw not in seen:
+            seen.add(raw)
+            found.append(raw)
+    for m in _SESSION_CJK_UNQUOTED_REJECT_RE.finditer(text):
+        raw = m.group(1).strip()
+        if raw and raw not in _DEFAULT_PAIR_STOPWORDS and raw not in seen:
+            seen.add(raw)
+            found.append(raw)
+    return found
+
+
 def mine_session_corrections(
     source: Path,
     *,
@@ -376,15 +457,33 @@ def mine_session_corrections(
     bundle_dir: Path | None = None,
     apply: bool = False,
 ) -> dict:
-    """Zero-friction feedback miner: extract style/voice/substance rejections from Claude Code or Codex JSONL sessions."""
+    """Zero-friction feedback miner for Claude Code, Codex, and OMP JSONL sessions.
+
+    Treats agent sessions as Tier-4 low-trust input medium (`base_trust_weight=0.25`, discounted
+    to `0.15` when spoken/ASR fillers appear): filters runtime pseudo-user injections, sorts by
+    newest mtime descending, requires prose/tone grounding to exclude coding-tool directives, and
+    extracts candidate critique *intent* only (never L1 punctuation/cadence).
+    """
     if not source.exists():
         raise FileNotFoundError(f"Session path not found: {source}")
 
-    files = [source] if source.is_file() else sorted(source.rglob("*.jsonl"))[:max_files]
+    if source.is_file():
+        files = [source]
+    else:
+        all_jsonl = [p for p in source.rglob("*.jsonl") if p.is_file()]
+        all_jsonl.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        files = all_jsonl[:max_files]
+
+    session_profile = INPUT_MEDIUM_PROFILES["agent_session"]
+    base_weight = float(session_profile["trust_weight"])
+    asr_weight = float(session_profile["asr_discounted_weight"])
+
     mined: list[dict] = []
     rejected_terms: Counter[str] = Counter()
     seen_reasons: set[str] = set()
     files_scanned = 0
+    skipped_system_turns = 0
+    asr_noisy_turns = 0
 
     for fp in files:
         if not fp.is_file():
@@ -396,26 +495,55 @@ def mine_session_corrections(
             curr_role, curr_text = turns[idx]
             if prev_role != "assistant" or curr_role != "user":
                 continue
-            # Skip short/non-prose assistant outputs (e.g., pure command echoes)
+            if _is_system_injected_user_turn(curr_text):
+                skipped_system_turns += 1
+                continue
             if len(prev_text) < 25:
                 continue
 
-            is_sub = bool(_SESSION_SUB_CUE_RE.search(curr_text))
-            is_voice = bool(_SESSION_VOICE_CUE_RE.search(curr_text))
-            is_struct = bool(_SESSION_STRUCT_CUE_RE.search(curr_text))
-            if not (is_sub or is_voice or is_struct):
+            has_prose_anchor = bool(
+                _SESSION_PROSE_ANCHOR_RE.search(curr_text)
+                or _SESSION_PROSE_ANCHOR_RE.search(prev_text[:300])
+            )
+            has_non_prose_noise = bool(_SESSION_NON_PROSE_NOISE_RE.search(curr_text))
+            is_strong_voice = bool(_SESSION_STRONG_VOICE_RE.search(curr_text))
+            is_soft_sub = bool(_SESSION_SOFT_SUB_RE.search(curr_text))
+            is_soft_struct = bool(_SESSION_SOFT_STRUCT_RE.search(curr_text))
+
+            # Reject UI/archive/tooling false friends unless strong writing-voice cue is explicitly present
+            if has_non_prose_noise and not (is_strong_voice and has_prose_anchor):
                 continue
 
-            category = "substance" if is_sub else ("voice" if is_voice else "structure")
-            quoted_bad = [
-                m.group(1).strip()
-                for m in _SESSION_REJECT_QUOTE_RE.finditer(curr_text)
-                if m.group(1).strip() not in _DEFAULT_PAIR_STOPWORDS
-            ]
+            # Layer-2 softer cues MUST have an explicit prose/document anchor
+            matched_sub = is_soft_sub and has_prose_anchor
+            matched_struct = is_soft_struct and has_prose_anchor
+            matched_voice = is_strong_voice
+
+            if not (matched_voice or matched_sub or matched_struct):
+                continue
+
+            category = "substance" if matched_sub else ("voice" if matched_voice else "structure")
+            quoted_bad = _extract_explicit_rejected_terms(curr_text)
             for term in quoted_bad:
                 rejected_terms[term] += 1
 
-            compact_reason = re.sub(r"\s+", " ", curr_text).strip()[:220]
+            asr_info = detect_asr_spoken_noise(curr_text)
+            if asr_info["voice_asr_detected"]:
+                asr_noisy_turns += 1
+            trust_weight = asr_weight if asr_info["voice_asr_detected"] else base_weight
+
+            # Confidence stays explicitly bounded well below Tier-1 curated email edits (1.0)
+            confidence = trust_weight
+            if quoted_bad:
+                confidence += 0.15
+            if has_prose_anchor:
+                confidence += 0.10
+            if matched_voice and not asr_info["voice_asr_detected"]:
+                confidence += 0.05
+            confidence = round(min(0.55, confidence), 2)
+
+            compact_reason = _LOCAL_PATH_SANITIZE_RE.sub("[LOCAL_PATH]", re.sub(r"\s+", " ", curr_text).strip())[:220]
+            compact_asst = _LOCAL_PATH_SANITIZE_RE.sub("[LOCAL_PATH]", re.sub(r"\s+", " ", prev_text).strip())[:140]
             dedup_key = f"{category}:{compact_reason.lower()}"
             if dedup_key in seen_reasons:
                 continue
@@ -423,12 +551,22 @@ def mine_session_corrections(
             mined.append(
                 {
                     "source_file": fp.name,
+                    "source_medium": "agent_session",
+                    "tier": session_profile["tier"],
+                    "trust_weight": trust_weight,
+                    "confidence": confidence,
+                    "status": "candidate",
+                    "extract_l1_cadence": False,
+                    "voice_asr_detected": asr_info["voice_asr_detected"],
+                    "asr_filler_hits": asr_info["filler_hits"],
                     "category": category,
                     "reason": compact_reason,
                     "bad_terms": quoted_bad,
-                    "assistant_excerpt": re.sub(r"\s+", " ", prev_text).strip()[:140],
+                    "assistant_excerpt": compact_asst,
                 }
             )
+
+    mined.sort(key=lambda item: (-item["confidence"], item["source_file"]))
 
     applied_count = 0
     if apply and bundle_dir is not None and mined:
@@ -436,7 +574,7 @@ def mine_session_corrections(
             add_critique(
                 bundle_dir,
                 category=item["category"],
-                reason=item["reason"],
+                reason=f"[session candidate · conf={item['confidence']}] {item['reason']}",
                 bad_span=", ".join(item["bad_terms"]) if item["bad_terms"] else item["assistant_excerpt"][:80],
                 scene="all",
             )
@@ -445,7 +583,14 @@ def mine_session_corrections(
     top_banned = [term for term, _cnt in rejected_terms.most_common(12)]
     patch_terms = ", ".join(json.dumps(t, ensure_ascii=False) for t in top_banned)
     return {
+        "source_medium": "agent_session",
+        "tier": session_profile["tier"],
+        "base_trust_weight": base_weight,
+        "asr_discounted_weight": asr_weight,
+        "extract_l1_cadence": False,
         "files_scanned": files_scanned,
+        "skipped_system_turns": skipped_system_turns,
+        "asr_noisy_turns": asr_noisy_turns,
         "corrections_found": len(mined),
         "applied_critiques": applied_count,
         "candidate_extra_banned": top_banned,
@@ -457,23 +602,27 @@ def mine_session_corrections(
 def format_session_learn_report(result: dict) -> str:
     """Render a privacy-safe Markdown summary of mined coding-agent correction turns."""
     lines = [
-        "# Replica Session-Trace Learning Report",
+        "# Replica Session-Trace Learning Report (Tier-4 Candidate Signals)",
         "",
-        f"- **Session files scanned**: `{result['files_scanned']}`",
-        f"- **Voice/structure/substance corrections mined**: `{result['corrections_found']}`",
+        f"- **Input medium**: `{result.get('source_medium', 'agent_session')}` (Tier `{result.get('tier', 4)}` · base trust `{result.get('base_trust_weight', 0.25)}` / ASR-discounted `{result.get('asr_discounted_weight', 0.15)}` · L1 cadence learning: `disabled`)",
+        f"- **Session files scanned (newest first)**: `{result['files_scanned']}` | **System/runtime pseudo-turns filtered**: `{result.get('skipped_system_turns', 0)}`",
+        f"- **Voice/structure/substance candidates mined**: `{result['corrections_found']}` (voice-ASR noisy: `{result.get('asr_noisy_turns', 0)}`)",
         f"- **Applied to `.replica/critiques.jsonl`**: `{result['applied_critiques']}`",
         "",
     ]
     if result["candidate_extra_banned"]:
-        lines.append("## Explicitly Rejected Terms")
+        lines.append("## Explicitly Quoted Rejected Terms")
         lines.append("")
         lines.append(", ".join(f"`{t}`" for t in result["candidate_extra_banned"]))
         lines.append("")
     if result["corrections"]:
-        lines.append("## Mined Correction Precedents")
+        lines.append("## Mined Candidate Precedents (Review Before Promoting to Tier-1 Rules)")
         lines.append("")
         for idx, item in enumerate(result["corrections"][:15], 1):
-            lines.append(f"{idx}. **[{item['category']}]** `{item['source_file']}` — {item['reason']}")
+            asr_tag = " · `ASR-noisy`" if item.get("voice_asr_detected") else ""
+            lines.append(
+                f"{idx}. **[{item['category']} · conf={item['confidence']}{asr_tag}]** `{item['source_file']}` — {item['reason']}"
+            )
         lines.append("")
     lines.extend(
         [

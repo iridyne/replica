@@ -18,7 +18,8 @@ from .linter import (
     load_privacy_config,
     verify_edit,
 )
-from .packer import SCENE_TO_REGISTER, pack_scene
+from .media import get_output_scene_spec
+from .packer import SCENE_TO_REGISTER, VALID_SCENES, pack_scene
 
 VALID_PROVIDERS = ("auto", "openai", "anthropic")
 
@@ -329,13 +330,23 @@ def build_stage1_messages(
         if plain_text
         else "Keep formatting clean and lightweight."
     )
-    scene_rule = (
-        "Keep it crisp and natural like a direct message (2-4 short sentences, no formal email salutation)."
-        if scene == "sms"
-        else "Keep clauses short and speakable."
-        if scene == "speech"
-        else "Lead with the concrete point and keep sentences direct and grounded."
-    )
+    scene_spec = get_output_scene_spec(scene)
+    if scene == "sms":
+        scene_rule = "Keep it crisp and natural like a direct message (2-4 short sentences, no formal email salutation)."
+    elif scene == "speech":
+        scene_rule = "Keep clauses short and speakable."
+    elif scene == "resume":
+        scene_rule = (
+            f"Write strict formal engineering specification (casualness={scene_spec['casualness']}): "
+            "zero colloquialisms, zero hype, every claim anchored to a verifiable mechanism or metric."
+        )
+    elif scene == "outreach":
+        scene_rule = (
+            f"Write calm, low-casualness peer outreach (casualness={scene_spec['casualness']}): "
+            "skip sycophancy, lead with concrete verifiable fit, and end with one direct question."
+        )
+    else:
+        scene_rule = "Lead with the concrete point and keep sentences direct and grounded."
 
     system_lines = [
         "You are writing in the author's exact personal voice based on the compiled Replica scene packet below.",
@@ -454,8 +465,6 @@ def run_byok_pipeline(
     bundle_dir: Path | None = None,
     to: str = "",
     topic: str = "",
-    ics_path: Path | None = None,
-    date: str | None = None,
     shots: int = 3,
     source_text: str | None = None,
     before_text: str | None = None,
@@ -479,8 +488,8 @@ def run_byok_pipeline(
     if mode == "rewrite" and not (source_text and source_text.strip()):
         raise ValueError("rewrite mode requires non-empty source_text.")
 
-    use_plain = (scene in ("sms", "email")) if plain_text is None else plain_text
-    pack_scene_name = scene if scene in ("sms", "email", "speech", "calendar") else "email"
+    use_plain = (scene in ("sms", "email", "outreach", "resume")) if plain_text is None else plain_text
+    pack_scene_name = scene if scene in VALID_SCENES else "email"
 
     pack_res = None
     pack_markdown = ""
@@ -493,8 +502,6 @@ def run_byok_pipeline(
             scene=pack_scene_name,
             to=to,
             topic=topic,
-            ics_path=ics_path,
-            date=date,
             allow_private=False,
             max_exemplars=shots,
         )

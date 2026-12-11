@@ -25,27 +25,32 @@ for _src in _CANDIDATE_SRCS:
         sys.path.insert(0, str(_src))
         break
 
+from replica.information import detect_unanchored_claims  # noqa: E402
 from replica.linter import (  # noqa: E402
     lint_text,
     load_linter_config,
     load_personal_lexicon,
     load_privacy_config,
 )
-from replica.packer import find_replica_bundle  # noqa: E402
+from replica.packer import SCENE_TO_REGISTER, find_replica_bundle  # noqa: E402
 
 _OUTBOUND_NAME_RE = re.compile(
-    r"(?:^|/)(?:email|draft|reply|message|outreach|post|speech|cover[-_]?letter|sms)[^/]*\.(?:md|txt)$",
+    r"(?:^|/)(?:email|draft|reply|message|outreach|resume|cv|pitch|post|speech|cover[-_]?letter|sms|wechat|tg[-_])[^/]*\.(?:md|txt)$",
     re.IGNORECASE,
 )
 
 
 def _infer_scene(path_str: str) -> tuple[str, bool]:
     low = path_str.lower()
-    if "sms" in low or "reply" in low or "message" in low:
+    if "resume" in low or "/cv" in low or low.startswith("cv"):
+        return "resume", True
+    if "outreach" in low or "cover" in low or "pitch" in low:
+        return "outreach", True
+    if "sms" in low or "reply" in low or "message" in low or "wechat" in low or "tg-" in low or "tg_" in low:
         return "sms", True
     if "speech" in low or "talk" in low:
         return "speech", False
-    if "email" in low or "outreach" in low or "cover" in low:
+    if "email" in low or "draft" in low:
         return "email", True
     return "general", False
 
@@ -91,14 +96,15 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
     lex = load_personal_lexicon(bundle_dir / "lexicon.json") if (bundle_dir / "lexicon.json").exists() else None
 
     scene, plain_text = _infer_scene(normalized)
+    register = SCENE_TO_REGISTER.get(scene, scene)
     raw_text = target.read_text(encoding="utf-8", errors="replace")
     body = _strip_frontmatter_or_email_header(raw_text)
 
     res = lint_text(
         body,
         plain_text=plain_text,
-        register=scene,
-        l1_limits=cfg["l1_limits"] if (cfg and cfg["register"] == scene) else None,
+        register=register,
+        l1_limits=cfg["l1_limits"] if (cfg and cfg["register"] == register) else None,
         extra_banned=cfg["extra_banned"] if cfg else None,
         disabled_rules=cfg["disabled_rules"] if cfg else None,
         privacy_terms=priv["blocked_terms"] if priv else None,
@@ -116,15 +122,20 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
 
     structural = [s for s in res["suggestions"] if s["rule_id"] != "l1-punctuation-drift"]
     findings = res["defects"] + structural
-    if not findings:
+    unanchored = detect_unanchored_claims(body) if scene in ("outreach", "resume") else []
+    if not findings and not unanchored:
         return 0, None
 
     summary_lines = [
-        f"Replica outbound hook flagged {len(findings)} issue(s) in {target.name} (scene={scene}):"
+        f"Replica outbound hook flagged {len(findings) + len(unanchored)} issue(s) in {target.name} (scene={scene}):"
     ]
     for item in findings[:8]:
         summary_lines.append(
             f"- [{item['tier'].upper()}] L{item['line']} {item['rule_id']}: {item['message']} | {item['quote']}"
+        )
+    for item in unanchored[:4]:
+        summary_lines.append(
+            f"- [UNANCHORED] {item['reason']} | {item['sentence'][:90]}"
         )
     summary_lines.append("Fix the flagged lines before presenting this draft to the user.")
     return 0, {

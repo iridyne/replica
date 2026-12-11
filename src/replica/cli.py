@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 
 from .arena import format_arena_markdown, run_arena, score_blind_votes
-from .compiler import compile_voice_kit, render_distill_prompt
+from .awareness import diagnose_bundle_readiness, format_status_markdown
+from .compiler import compile_voice_kit, ingest_gold_exemplar, render_distill_prompt
 from .critique import (
     VALID_CRITIQUE_CATEGORIES,
     VALID_CRITIQUE_SCENES,
@@ -68,7 +69,6 @@ def _run_demo() -> int:
     examples = _resolve_examples_dir()
     demo_corpus = examples / "demo_corpus"
     demo_replica = examples / "demo_replica"
-    demo_ics = examples / "demo_calendar.ics"
     demo_pairs = examples / "demo_pairs"
     clean_text = (examples / "sample_clean_zh.txt").read_text(encoding="utf-8")
     slop_text = (examples / "sample_slop_zh.md").read_text(encoding="utf-8")
@@ -94,15 +94,12 @@ def _run_demo() -> int:
             f"median_clause={prof['clause_len_median']} | commas={prof['punctuation_per_1k']['，']}/1k"
         )
 
-        print("\n=== 2. Layer-2 Scene Packs (calendar + sms with private-section stripping) ===")
-        cal_pack = pack_scene(demo_replica, scene="calendar", to="Alex", ics_path=demo_ics, date="2026-12-10")
+        print("\n=== 2. Layer-2 Scene Packs (outreach + sms with private-section stripping) ===")
+        outreach_pack = pack_scene(demo_replica, scene="outreach", to="Alex", topic="Cache")
         sms_pack = pack_scene(demo_replica, scene="sms", to="Alex")
-        cal_info = cal_pack["calendar_analysis"] or {}
         print(
-            f"calendar_conflicts={len(cal_info.get('conflicts', []))} | "
-            f"focus_overlaps={len(cal_info.get('focus_violations', []))} | "
-            f"free_slots={[s['start'] + '-' + s['end'] for s in cal_info.get('free_slots', [])]} | "
-            f"stripped_private={cal_pack['stripped_private_sections']} | sms_recipient={sms_pack['matched_recipient']}"
+            f"outreach_casualness={outreach_pack['casualness']} | outreach_tiers={outreach_pack['allowed_exemplar_tiers']} | "
+            f"stripped_private={outreach_pack['stripped_private_sections']} | sms_recipient={sms_pack['matched_recipient']}"
         )
 
         print("\n=== 3. Layer-3 Config + Privacy Gate (lint --config --privacy) ===")
@@ -150,10 +147,10 @@ def _run_demo() -> int:
 
     ok = (
         init_res["selected_exemplars"] >= 2
-        and len(init_res["bundle_files"]) == 5
-        and cal_pack["stripped_private_sections"] >= 1
-        and len(cal_info.get("conflicts", [])) >= 1
-        and bool(cal_info.get("free_slots"))
+        and len(init_res["bundle_files"]) == 4
+        and outreach_pack["stripped_private_sections"] >= 1
+        and outreach_pack["allowed_exemplar_tiers"] == [1, 2]
+        and sms_pack["matched_recipient"]
         and any(f["rule_id"] == "privacy-leak" for f in leak_res["defects"])
         and bool(slop_res["defects"])
         and bool(slop_res["suggestions"])
@@ -173,7 +170,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Compile a personal corpus into replica.toml, voice-card.md, or a full .replica/ bundle.")
-    p_init.add_argument("source", type=Path, help="Corpus file (.md/.txt/.html/.jsonl/.eml) or directory.")
+    p_init.add_argument("source", type=Path, help="Corpus file (.md/.txt/.html/.jsonl/.json/.eml/.mbox) or directory.")
     p_init.add_argument("--out", type=Path, required=True, help="Output directory for replica files.")
     p_init.add_argument(
         "--register",
@@ -183,6 +180,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument("--shots", type=int, default=4, help="Maximum positive exemplars to select (default: 4).")
     p_init.add_argument("--name", default="", dest="author_label", help="Optional author/profile label.")
+    p_init.add_argument("--author-filter", default="", help="Optional sender/author filter for .mbox emails or chat export .json.")
     p_init.add_argument("--bundle", action="store_true", help="Also scaffold identity.md, privacy.toml, and memory/ files.")
     p_init.add_argument("--json", action="store_true", dest="as_json")
 
@@ -192,7 +190,21 @@ def _build_parser() -> argparse.ArgumentParser:
     p_qs.add_argument("--register", choices=tuple(REGISTER_L1_LIMITS.keys()), default="general")
     p_qs.add_argument("--shots", type=int, default=4)
     p_qs.add_argument("--name", default="", dest="author_label")
+    p_qs.add_argument("--author-filter", default="", help="Optional sender/author filter for .mbox emails or chat export .json.")
     p_qs.add_argument("--json", action="store_true", dest="as_json")
+
+    p_ingest = sub.add_parser(
+        "ingest",
+        help="Incrementally promote one human-approved gold text into .replica/voice-card.md and lexicon.json.",
+    )
+    p_ingest.add_argument("path", nargs="?", type=Path, default=None, help="Source file path or '-' for stdin.")
+    p_ingest.add_argument("--text", default=None, help="Inline gold text string.")
+    p_ingest.add_argument("--stdin", action="store_true", help="Read gold text from stdin.")
+    p_ingest.add_argument("--scene", choices=tuple(VALID_SCENES) + ("general", "notes"), default="outreach")
+    p_ingest.add_argument("--label", default="", help="Short source/context tag (e.g. 'v2ex-outreach-gold').")
+    p_ingest.add_argument("--tier", type=int, choices=(1, 2, 3), default=None, help="Optional trust tier override (1, 2, or 3).")
+    p_ingest.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+    p_ingest.add_argument("--json", action="store_true", dest="as_json")
 
     p_pack = sub.add_parser("pack", help="Compile a privacy-filtered scene packet from a .replica/ bundle.")
     p_pack.add_argument(
@@ -205,9 +217,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--scene", choices=VALID_SCENES, required=True, help="Target outbound scenario.")
     p_pack.add_argument("--to", default="", help="Optional recipient keyword matched in memory/people.md.")
     p_pack.add_argument("--topic", default="", help="Optional topic keywords matched in memory/projects.md.")
-    p_pack.add_argument("--ics", type=Path, default=None, help="Optional RFC-5545 .ics file for calendar triage.")
-    p_pack.add_argument("--date", default=None, help="Optional YYYY-MM-DD date filter for calendar scene.")
     p_pack.add_argument("--shots", type=int, default=3, help="Maximum voice exemplars to include.")
+    p_pack.add_argument("--compact", action="store_true", help="Emit token-efficient high-density packet tailored for AI agents.")
     p_pack.add_argument("--allow-private", action="store_true", help="Include private sections (disabled by default).")
     p_pack.add_argument("--out", type=Path, default=None, help="Optional file path to write the scene packet Markdown.")
     p_pack.add_argument("--json", action="store_true", dest="as_json")
@@ -222,11 +233,9 @@ def _build_parser() -> argparse.ArgumentParser:
         subparser.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
         subparser.add_argument("--to", default="", help="Optional recipient keyword matched in memory/people.md.")
         subparser.add_argument("--topic", default="", help="Optional topic keywords matched in memory/projects.md.")
-        subparser.add_argument("--ics", type=Path, default=None, help="Optional RFC-5545 .ics file for calendar triage.")
-        subparser.add_argument("--date", default=None, help="Optional YYYY-MM-DD date filter for calendar scene.")
         subparser.add_argument("--shots", type=int, default=3, help="Maximum voice exemplars to include (default: 3).")
-        subparser.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email).")
-        subparser.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email.")
+        subparser.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email/outreach/resume).")
+        subparser.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email/outreach/resume.")
         subparser.add_argument("--no-strict", action="store_true", help="Only auto-repair Track A defects/privacy/facts; ignore Track B suggestions.")
         subparser.add_argument("--max-retries", type=int, default=2, help="Maximum deterministic gate repair retries (default: 2).")
         subparser.add_argument("--provider", choices=VALID_PROVIDERS, default="auto", help="BYOK provider protocol: auto, openai (OpenAI/DeepSeek/OpenRouter/Ollama), or anthropic.")
@@ -273,8 +282,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
     p_check.add_argument("--before", type=Path, default=None, help="Optional reference file for verify-edit fact parity.")
     p_check.add_argument("--before-text", default=None, help="Optional inline reference text for verify-edit fact parity.")
-    p_check.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email).")
-    p_check.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email.")
+    p_check.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email/outreach/resume).")
+    p_check.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email/outreach/resume.")
     p_check.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects/fact errors.")
     p_check.add_argument("--json", action="store_true", dest="as_json")
 
@@ -318,6 +327,20 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Render a Delta-Only L3 Cognitive & Stance distillation prompt from training-only voice measurements.",
     )
     p_distill.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+
+    p_status = sub.add_parser(
+        "status",
+        help="Epistemic self-awareness check: report learning progress (0-100), holdout generalization, per-scene readiness, and blind spots.",
+    )
+    p_status.add_argument(
+        "bundle_dir",
+        nargs="?",
+        type=Path,
+        default=None,
+        help="Optional .replica/ bundle directory (auto-discovered if omitted).",
+    )
+    p_status.add_argument("--ledger", type=Path, default=None, help="Optional observe JSONL ledger path.")
+    p_status.add_argument("--json", action="store_true", dest="as_json")
 
     p_score = sub.add_parser(
         "score",
@@ -426,6 +449,7 @@ def main(argv: list[str] | None = None) -> int:
             register=args.register,
             max_shots=args.shots,
             author_label=args.author_label,
+            author_filter=args.author_filter,
             bundle=args.bundle,
         )
         if args.as_json:
@@ -440,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"selected {summary['selected_exemplars']} exemplars | register={summary['register']}"
             )
             if summary["skew_warning"]:
-                print("WARNING: >80% of indexed docs are informal notes while target register is 'email'.")
+                print("WARNING: Corpus is heavily skewed toward informal notes while target register is 'email'; Tier-3 notes were quarantined from exemplars.")
         return 0
 
     if args.command == "quickstart":
@@ -451,6 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             register=args.register,
             max_shots=args.shots,
             author_label=args.author_label,
+            author_filter=args.author_filter,
             bundle=True,
         )
         if args.as_json:
@@ -512,8 +537,6 @@ def main(argv: list[str] | None = None) -> int:
             bundle_dir=bundle_dir,
             to=args.to,
             topic=args.topic,
-            ics_path=args.ics,
-            date=args.date,
             shots=args.shots,
             source_text=source_text,
             before_text=before_txt,
@@ -558,6 +581,38 @@ def main(argv: list[str] | None = None) -> int:
                     )
         return 0 if res["ok"] else 1
 
+    if args.command == "ingest":
+        if args.text is not None:
+            raw_text = args.text
+        elif args.stdin or str(args.path or "") == "-":
+            raw_text = sys.stdin.read()
+        elif args.path is not None:
+            raw_text = args.path.read_text(encoding="utf-8")
+        elif not sys.stdin.isatty():
+            raw_text = sys.stdin.read()
+        else:
+            parser.error("Provide --text, --stdin, or a file path to 'replica ingest'.")
+        bundle_dir = args.bundle or find_replica_bundle()
+        res = ingest_gold_exemplar(
+            bundle_dir,
+            raw_text,
+            scene=args.scene,
+            label=args.label,
+            tier=args.tier,
+        )
+        if args.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        elif res["privacy_blocked"]:
+            print(f"ERROR: {res['message']}", file=sys.stderr)
+        elif res["duplicate"]:
+            print(f"Already present as {res['exemplar_id']} in {res['voice_card_path']}")
+        else:
+            print(
+                f"Promoted gold exemplar {res['exemplar_id']} (scene={res['scene']}, tier={res['tier']}) "
+                f"into {res['voice_card_path']} (lexicon_chars={res['lexicon_chars']})"
+            )
+        return 0 if res["ok"] else 1
+
     if args.command == "pack":
         bundle_dir = args.bundle_dir or find_replica_bundle()
         res = pack_scene(
@@ -565,10 +620,9 @@ def main(argv: list[str] | None = None) -> int:
             scene=args.scene,
             to=args.to,
             topic=args.topic,
-            ics_path=args.ics,
-            date=args.date,
             allow_private=args.allow_private,
             max_exemplars=args.shots,
+            compact=args.compact,
         )
         if args.out is not None:
             args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -617,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
 
         register = SCENE_TO_REGISTER.get(args.scene, args.scene)
         l1_limits = cfg["l1_limits"] if (cfg and cfg["register"] == register) else None
-        plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email"))
+        plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email", "outreach", "resume"))
 
         res = lint_text(
             text,
@@ -709,6 +763,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "distill":
         bundle_dir = args.bundle or find_replica_bundle()
         print(render_distill_prompt(bundle_dir))
+        return 0
+
+    if args.command == "status":
+        bundle_dir = args.bundle_dir or find_replica_bundle()
+        report = diagnose_bundle_readiness(bundle_dir, ledger_path=args.ledger)
+        if args.as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(format_status_markdown(report))
         return 0
 
     if args.command == "score":
@@ -958,7 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
             priv = load_privacy_config(priv_p) if priv_p.exists() else None
             lex = load_personal_lexicon(lex_p) if lex_p.exists() else None
             register = SCENE_TO_REGISTER.get(args.scene, args.scene)
-            plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email"))
+            plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email", "outreach", "resume"))
             lint_res = lint_text(
                 draft,
                 plain_text=plain_text,

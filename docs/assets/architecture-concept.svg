@@ -1,0 +1,283 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" width="1280" height="920" role="img" aria-label="Replica Formal Architecture and Epistemic Closed-Loop Diagram">
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58A6FF"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3FB950"/>
+    </marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A371F7"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D29922"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="1" y="1" width="1278" height="918" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+
+  <!-- Top Header Bar -->
+  <rect x="2" y="2" width="1276" height="48" rx="11" fill="#161B22"/>
+  <rect x="2" y="38" width="1276" height="12" fill="#161B22"/>
+  <line x1="2" y1="50" x2="1278" y2="50" stroke="#30363D" stroke-width="1"/>
+  <circle cx="24" cy="26" r="4.5" fill="#58A6FF"/>
+  <circle cx="40" cy="26" r="4.5" fill="#3FB950"/>
+  <circle cx="56" cy="26" r="4.5" fill="#D29922"/>
+  <text x="76" y="31" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700">REPLICA · SYSTEM ARCHITECTURE &amp; DETERMINISTIC CLOSED-LOOP</text>
+  <rect x="928" y="14" width="332" height="24" rx="4" fill="#131D2E" stroke="#388BFD" stroke-width="1"/>
+  <text x="1094" y="30" text-anchor="middle" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">v0.4.3 · ZERO-DEP PYTHON 3.12+ STDLIB ONLY</text>
+
+  <!-- ==================== ROW 1 (y=68..366) ==================== -->
+
+  <!-- PILLAR 0: ELICITATION LAYER (x=24..376, w=352, h=298) -->
+  <rect x="24" y="68" width="352" height="298" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="24" y="68" width="352" height="4" rx="2" fill="#58A6FF"/>
+  <text x="40" y="95" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">PILLAR 0 · ELICITATION THEORY (media.py)</text>
+  <text x="40" y="116" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700">隐性品味提取与输入介质权重矩阵</text>
+  <text x="40" y="135" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8">Goal: max I(Taste; Feedback) / Cognitive Tax</text>
+
+  <!-- 4 Tier Rows -->
+  <rect x="38" y="149" width="324" height="40" rx="5" fill="#0F261A" stroke="#238636" stroke-width="1"/>
+  <text x="48" y="166" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">TIER 1 · curated_outbound (.eml)</text>
+  <text x="352" y="166" text-anchor="end" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">w = 1.00</text>
+  <text x="48" y="182" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">定稿外发邮件 → 全部开放：正例 + L1节奏 + 词表 + 判例</text>
+
+  <rect x="38" y="196" width="324" height="40" rx="5" fill="#131D2E" stroke="#388BFD" stroke-width="1"/>
+  <text x="48" y="213" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">TIER 2 · deliberate_prose (.md/.txt)</text>
+  <text x="352" y="213" text-anchor="end" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">w = 0.80</text>
+  <text x="48" y="229" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">刻意写作长文/RFC → 开放：正例 + L1节奏 + 词表</text>
+
+  <rect x="38" y="243" width="324" height="40" rx="5" fill="#2B2111" stroke="#9E6A03" stroke-width="1"/>
+  <text x="48" y="260" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">TIER 3 · informal_notes (.html/Flomo)</text>
+  <text x="352" y="260" text-anchor="end" fill="#D29922" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">w = 0.45</text>
+  <text x="48" y="276" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">随手笔记 → 只提词表与L3连接词；严禁混入正式外联正例</text>
+
+  <rect x="38" y="290" width="324" height="40" rx="5" fill="#2A1215" stroke="#DA3633" stroke-width="1"/>
+  <text x="48" y="307" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">TIER 4 · agent_session (.jsonl)</text>
+  <text x="352" y="307" text-anchor="end" fill="#F85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2" font-weight="700">w = 0.25/0.15</text>
+  <text x="48" y="323" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.3">会话抱怨(ASR口水词降权) → 只抽纠偏意图，不污染节奏/词表</text>
+
+  <text x="40" y="352" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">绕过波兰尼悖论：0 考卷被动沉淀 + 真实工作流“挑刺即提取”</text>
+
+  <!-- Arrow P0 -> P1 -->
+  <line x1="376" y1="217" x2="404" y2="217" stroke="#58A6FF" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+  <!-- PILLAR 1: INFORMATION-THEORETIC REPRESENTATION (x=408..826, w=418, h=298) -->
+  <rect x="408" y="68" width="418" height="298" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="408" y="68" width="418" height="4" rx="2" fill="#39C5CF"/>
+  <text x="424" y="95" fill="#56D4DD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">PILLAR 1 · INFORMATION THEORY (compiler / information)</text>
+  <text x="424" y="116" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700">三层风格指纹编译与信息论品味量化</text>
+
+  <!-- 80/20 Split Box -->
+  <rect x="422" y="130" width="234" height="46" rx="5" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="434" y="149" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">80% TRAIN · SHA-256 Split</text>
+  <text x="434" y="166" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.8">replica.toml · voice-card · lexicon</text>
+
+  <rect x="664" y="130" width="148" height="46" rx="5" fill="#2B2111" stroke="#9E6A03" stroke-width="1"/>
+  <text x="674" y="149" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">20% SEALED</text>
+  <text x="674" y="166" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">holdout.json (0 text)</text>
+
+  <!-- 3-Level Fingerprint Mini-Cards -->
+  <rect x="422" y="186" width="124" height="84" rx="5" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="432" y="204" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">L1 · Cadence</text>
+  <text x="432" y="222" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">句长/分句中位数</text>
+  <text x="432" y="239" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">突发度 Burstiness</text>
+  <text x="432" y="256" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">标点/1k 与中英混排</text>
+
+  <rect x="555" y="186" width="124" height="84" rx="5" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="565" y="204" fill="#56D4DD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">L2 · Discourse</text>
+  <text x="565" y="222" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">段数/句数分布</text>
+  <text x="565" y="239" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">直白问候 vs 客套头</text>
+  <text x="565" y="256" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">问句率与收尾偏置</text>
+
+  <rect x="688" y="186" width="124" height="84" rx="5" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="698" y="204" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">L3 · Epistemic</text>
+  <text x="698" y="222" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">克制/绝对词校准比</text>
+  <text x="698" y="239" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">闭类连接词差量</text>
+  <text x="698" y="256" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">MMR 去重正例选优</text>
+
+  <!-- Mathematical Formulas Box -->
+  <rect x="422" y="280" width="390" height="72" rx="5" fill="#0D1117" stroke="#39C5CF" stroke-width="1"/>
+  <text x="434" y="300" fill="#56D4DD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700">δ(w) = log₂((r_AI(w) + α) / (r_author(w) + α))  [α=0.25]</text>
+  <text x="434" y="320" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">SFR = (Anchors + 1) / (Fluff + 1)  ·  Taste ∈ [0, 100]</text>
+  <text x="434" y="339" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.2">同段相邻句锚点校验（允许下句补 PR/URL，无条件拦自造架构黑话）</text>
+
+  <!-- Arrow P1 -> P2 -->
+  <line x1="826" y1="217" x2="854" y2="217" stroke="#3FB950" stroke-width="2" marker-end="url(#arr-green)"/>
+
+  <!-- PILLAR 2: CONTROL-THEORETIC EXECUTION (x=858..1256, w=398, h=298) -->
+  <rect x="858" y="68" width="398" height="298" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="858" y="68" width="398" height="4" rx="2" fill="#3FB950"/>
+  <text x="874" y="95" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">PILLAR 2 · CONTROL THEORY (packer / llm / linter)</text>
+  <text x="874" y="116" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700">两阶段解耦执行与确定性闭环门禁</text>
+
+  <!-- Stage 1 Positive Projection -->
+  <rect x="872" y="130" width="370" height="94" rx="6" fill="#0F261A" stroke="#238636" stroke-width="1"/>
+  <text x="884" y="149" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">STAGE 1 · Positive-Only Context (pack / draft)</text>
+  <text x="884" y="168" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">• 输出 Casualness 光谱硬过滤示例层级（0 禁词表污染注意力）：</text>
+  <!-- Casualness mini spectrum -->
+  <rect x="884" y="177" width="66" height="19" rx="3" fill="#161B22" stroke="#3FB950" stroke-width="0.8"/>
+  <text x="917" y="190" text-anchor="middle" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">resume .10</text>
+  <rect x="955" y="177" width="76" height="19" rx="3" fill="#161B22" stroke="#3FB950" stroke-width="0.8"/>
+  <text x="993" y="190" text-anchor="middle" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">outreach .30</text>
+  <rect x="1036" y="177" width="64" height="19" rx="3" fill="#161B22" stroke="#58A6FF" stroke-width="0.8"/>
+  <text x="1068" y="190" text-anchor="middle" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">email .40</text>
+  <rect x="1105" y="177" width="68" height="19" rx="3" fill="#161B22" stroke="#D29922" stroke-width="0.8"/>
+  <text x="1139" y="190" text-anchor="middle" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">speech .60</text>
+  <rect x="1178" y="177" width="54" height="19" rx="3" fill="#161B22" stroke="#D29922" stroke-width="0.8"/>
+  <text x="1205" y="190" text-anchor="middle" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">sms .85</text>
+  <text x="884" y="214" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.2">自动剥离 private 块 + 注入场景继承判例 + 金标准优先排序</text>
+
+  <!-- Stage 1 -> Stage 2 down arrow -->
+  <line x1="1057" y1="224" x2="1057" y2="241" stroke="#3FB950" stroke-width="1.8" marker-end="url(#arr-green)"/>
+
+  <!-- Stage 2 Deterministic Gate -->
+  <rect x="872" y="245" width="370" height="108" rx="6" fill="#2A1215" stroke="#DA3633" stroke-width="1"/>
+  <text x="884" y="264" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">STAGE 2 · Deterministic Gate (check / Hook)</text>
+  <text x="884" y="283" fill="#FFDCD7" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">• Track A 硬阻断：privacy.toml 敏感词(exit 2 脱敏拒出) + 占位符</text>
+  <text x="884" y="302" fill="#FFDCD7" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">• Track B 精修：中文二阶 AI 味 + 个人零命中词表 + L1 标点上限</text>
+  <text x="884" y="321" fill="#FFDCD7" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">• 事实守恒门禁：verify-edit (数字 / 百分比 / URL 100% 守恒)</text>
+  <text x="884" y="341" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Failed? -> Surgical repair loop (max_retries) -> Pass &lt;50ms</text>
+
+  <!-- ==================== ROW 2 (y=396..668) ==================== -->
+
+  <!-- Vertical flow connectors from Row 1 to Row 2 -->
+  <line x1="617" y1="366" x2="617" y2="392" stroke="#D29922" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
+  <line x1="1057" y1="366" x2="1057" y2="392" stroke="#A371F7" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-purple)"/>
+
+  <!-- PILLAR 3a: EPISTEMIC SELF-AWARENESS ENGINE (x=24..636, w=612, h=272) -->
+  <rect x="24" y="396" width="612" height="272" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="24" y="396" width="612" height="4" rx="2" fill="#D29922"/>
+  <text x="40" y="423" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.2" font-weight="700">PILLAR 3a · READINESS DIAGNOSTICS &amp; HOLDOUT SELF-TEST (replica status)</text>
+  <text x="40" y="444" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700">封存自检与可审计诊断表：汇报已学覆盖，更直说盲区</text>
+
+  <!-- Left 5-Dimension Bars (x=38..388) -->
+  <text x="40" y="472" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">D1 Corpus &amp; Medium Coverage (0–25)</text>
+  <rect x="40" y="478" width="338" height="10" rx="5" fill="#21262D"/>
+  <rect x="40" y="478" width="280" height="10" rx="5" fill="#58A6FF"/>
+
+  <text x="40" y="508" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">D2 Lexical Grounding ≥5k chars (0–20)</text>
+  <rect x="40" y="514" width="338" height="10" rx="5" fill="#21262D"/>
+  <rect x="40" y="514" width="338" height="10" rx="5" fill="#3FB950"/>
+
+  <text x="40" y="544" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">D3 Holdout Generalization Self-Test (0–25)</text>
+  <rect x="40" y="550" width="338" height="10" rx="5" fill="#21262D"/>
+  <rect x="40" y="550" width="264" height="10" rx="5" fill="#39C5CF"/>
+
+  <text x="40" y="580" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">D4 Critique Diversity + L3 Distill (0–15)</text>
+  <rect x="40" y="586" width="338" height="10" rx="5" fill="#21262D"/>
+  <rect x="40" y="586" width="180" height="10" rx="5" fill="#D29922"/>
+
+  <text x="40" y="616" fill="#C9D1D9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">D5 Privacy Gate + Identity Anchors (0–15)</text>
+  <rect x="40" y="622" width="338" height="10" rx="5" fill="#21262D"/>
+  <rect x="40" y="622" width="338" height="10" rx="5" fill="#A371F7"/>
+
+  <text x="40" y="653" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.3">自检：Train→Holdout 距离 d · L2 开篇收尾匹配 · L3 连接词重合率</text>
+
+  <!-- Right Per-Scene Readiness Matrix inside P3a (x=396..622) -->
+  <rect x="396" y="460" width="226" height="192" rx="6" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="408" y="480" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">PER-SCENE READINESS</text>
+  <line x1="408" y1="488" x2="610" y2="488" stroke="#21262D" stroke-width="1"/>
+
+  <text x="408" y="508" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">notes (0.90)</text>
+  <rect x="536" y="496" width="74" height="17" rx="3" fill="#0F261A" stroke="#238636" stroke-width="0.8"/>
+  <text x="573" y="508" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">READY</text>
+
+  <text x="408" y="534" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">outreach (0.30)</text>
+  <rect x="536" y="522" width="74" height="17" rx="3" fill="#0F261A" stroke="#238636" stroke-width="0.8"/>
+  <text x="573" y="534" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">CALIBRATED</text>
+
+  <text x="408" y="560" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">resume (0.10)</text>
+  <rect x="536" y="548" width="74" height="17" rx="3" fill="#2B2111" stroke="#9E6A03" stroke-width="0.8"/>
+  <text x="573" y="560" text-anchor="middle" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">PARTIAL</text>
+
+  <text x="408" y="586" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">sms / speech</text>
+  <rect x="536" y="574" width="74" height="17" rx="3" fill="#2A1215" stroke="#DA3633" stroke-width="0.8"/>
+  <text x="573" y="586" text-anchor="middle" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">COLD_START</text>
+
+  <line x1="408" y1="604" x2="610" y2="604" stroke="#21262D" stroke-width="1"/>
+  <text x="408" y="622" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10">输出显式盲区清单 + 最低认知税</text>
+  <text x="408" y="638" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10">的最高信息增益下一步动作建议</text>
+
+  <!-- PILLAR 3b: EVALUATION SCIENCE & FEEDBACK FLYWHEEL (x=656..1256, w=600, h=272) -->
+  <rect x="656" y="396" width="600" height="272" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="656" y="396" width="600" height="4" rx="2" fill="#A371F7"/>
+  <text x="672" y="423" fill="#D2A8FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">PILLAR 3b · EVAL SCIENCE &amp; FLYWHEEL (arena / learner / critique)</text>
+  <text x="672" y="444" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700">三臂封存盲测竞技场与零摩擦进化飞轮</text>
+
+  <!-- Top sub-card: 3-Arm Blind Arena -->
+  <rect x="670" y="458" width="572" height="90" rx="6" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="682" y="476" fill="#D2A8FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="700">SEALED 3-ARM BLIND ARENA (replica arena)</text>
+  <rect x="682" y="485" width="166" height="28" rx="4" fill="#2A1215" stroke="#DA3633" stroke-width="0.8"/>
+  <text x="765" y="503" text-anchor="middle" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">Arm A: Bare LLM</text>
+  <rect x="862" y="485" width="184" height="28" rx="4" fill="#2B2111" stroke="#9E6A03" stroke-width="0.8"/>
+  <text x="954" y="503" text-anchor="middle" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">Arm B: Generic Humanizer</text>
+  <rect x="1060" y="485" width="170" height="28" rx="4" fill="#0F261A" stroke="#238636" stroke-width="0.8"/>
+  <text x="1145" y="503" text-anchor="middle" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">Arm C: Replica (2-Stage)</text>
+  <text x="682" y="535" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">Seeded Shuffled Ballot (blind_ballot.md) -> Exact Two-Sided Sign Test p = 2 Σ C(n,i) 0.5ⁿ</text>
+
+  <!-- Bottom sub-card: Zero-Friction Feedback Flywheel -->
+  <rect x="670" y="558" width="572" height="96" rx="6" fill="#0D1117" stroke="#A371F7" stroke-width="1"/>
+  <text x="682" y="577" fill="#D2A8FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="700">CLOSED-LOOP FEEDBACK FLYWHEEL -> FEEDS BACK TO P0 &amp; P1</text>
+  <text x="682" y="598" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.2">1. Session 挖掘 (learn --from-sessions)：解析 Claude Code/Codex/OMP 日志(滤伪回合)</text>
+  <text x="682" y="618" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.2">2. 判例账本 (critiques.jsonl)：按场景继承 DAG (resume ⊂ outreach ⊂ email ⊂ all)</text>
+  <text x="682" y="638" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.2">3. 改稿差分 (observe / learn --from-git)：全文无截断对照，抽高频删词与节奏偏移</text>
+
+  <!-- Feedback Loop Dashed Line from P3b back to P0 -->
+  <path d="M 656 610 L 646 610 L 646 381 L 200 381 L 200 370" fill="none" stroke="#A371F7" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-purple)"/>
+
+  <!-- ==================== ROW 3 (y=688..896) ==================== -->
+
+  <!-- Bottom Left: Public Reproducible Separation (x=24..636, w=612, h=208) -->
+  <rect x="24" y="688" width="612" height="208" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="40" y="714" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">REPRODUCIBLE PUBLIC BENCHMARK SEPARATION (`python3 -m replica eval`)</text>
+
+  <!-- Bar 1 -->
+  <text x="40" y="742" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">2022 前开源原文 · Train(7) vs Holdout(2)</text>
+  <rect x="330" y="730" width="215" height="14" rx="3" fill="#21262D"/>
+  <rect x="330" y="730" width="56" height="14" rx="3" fill="#3FB950"/>
+  <text x="554" y="742" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">d = 0.155</text>
+
+  <!-- Bar 2 -->
+  <text x="40" y="776" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">公开语域对照 · Email(5) vs Notes(3)</text>
+  <rect x="330" y="764" width="215" height="14" rx="3" fill="#21262D"/>
+  <rect x="330" y="764" width="68" height="14" rx="3" fill="#58A6FF"/>
+  <text x="554" y="776" fill="#79C0FF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">d = 0.186</text>
+
+  <!-- Bar 3 -->
+  <text x="40" y="810" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">2022 前开源原文 vs AI Slop 套件(25)</text>
+  <rect x="330" y="798" width="215" height="14" rx="3" fill="#21262D"/>
+  <rect x="330" y="798" width="118" height="14" rx="3" fill="#D29922"/>
+  <text x="554" y="810" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">d = 0.313</text>
+
+  <!-- Bar 4 -->
+  <text x="40" y="844" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="11">公开跨语域 · Email(5) vs SMS(4)</text>
+  <rect x="330" y="832" width="215" height="14" rx="3" fill="#21262D"/>
+  <rect x="330" y="832" width="198" height="14" rx="3" fill="#F85149"/>
+  <text x="554" y="844" fill="#FFA198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">d = 0.522</text>
+
+  <text x="40" y="878" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5">全部来自 benchmarks/ 55 份 SHA-256 锁定公开样本 · AI 突发度 B=-0.414, 校准比 0.0</text>
+
+  <!-- Bottom Right: System Boundary (Solved vs Frontier) (x=656..1256, w=600, h=208) -->
+  <rect x="656" y="688" width="600" height="208" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
+  <text x="672" y="714" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700">FORMAL BOUNDARY · IMPLEMENTED CORE VS RESEARCH FRONTIER (M4–M5)</text>
+
+  <!-- Solved Left Sub-Box -->
+  <rect x="670" y="728" width="280" height="152" rx="6" fill="#0F261A" stroke="#238636" stroke-width="1"/>
+  <text x="682" y="749" fill="#7EE787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">SOLVED · STDLIB ENGINE</text>
+  <text x="682" y="772" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">✓ 输入介质权重 + ASR 口水词降权</text>
+  <text x="682" y="795" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">✓ 输出 Casualness 光谱 + Tier 隔离</text>
+  <text x="682" y="818" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">✓ L1–L3 指纹 + Log-Odds 惊异度</text>
+  <text x="682" y="841" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">✓ 确定性门禁 + exit 2 隐私硬阻断</text>
+  <text x="682" y="864" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">✓ 封存自检 + replica status 诊断表</text>
+
+  <!-- Frontier Right Sub-Box -->
+  <rect x="962" y="728" width="280" height="152" rx="6" fill="#2B2111" stroke="#9E6A03" stroke-width="1"/>
+  <text x="974" y="749" fill="#E3B341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">NEXT FRONTIER · M4–M5</text>
+  <text x="974" y="772" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">→ 内容层：STAR 因果闭合度校验</text>
+  <text x="974" y="795" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">→ 开放词表 N-gram Log-Odds 分布</text>
+  <text x="974" y="818" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">→ 主动对比微探针 (BOED / GATE)</text>
+  <text x="974" y="841" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">→ 防 Goodhart 刷分句法连贯惩罚</text>
+  <text x="974" y="864" fill="#C9D1D9" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.8">→ ≥3 作者公开真实 BYOK 盲测报告</text>
+</svg>

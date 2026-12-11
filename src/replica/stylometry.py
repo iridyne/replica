@@ -7,6 +7,7 @@ from email.parser import BytesParser
 import html
 from html.parser import HTMLParser
 import json
+import mailbox
 import re
 import statistics
 from pathlib import Path
@@ -21,7 +22,14 @@ _ANTITHESIS_RE = re.compile(
     r"|表面[^，。；\n]{1,20}[，,]\s*实际)"
 )
 _LIST_LINE_RE = re.compile(r"(?m)^(?:\d+[.、]|[-•*])\s+")
-_OPEN_PLEASANTRY_RE = re.compile(r"^\s*(?:您好|你好|早上好|下午好|打扰|感谢|Hi\b|Hello\b|Dear\b|Hope you)", re.IGNORECASE)
+_OPEN_STIFF_PLEASANTRY_RE = re.compile(
+    r"^\s*(?:您好|拜读|冒昧|打扰|尊敬的|敬启|Dear\b|Hope\s+this\s+finds|I\s+hope\s+you)",
+    re.IGNORECASE,
+)
+_OPEN_DIRECT_GREETING_RE = re.compile(
+    r"^\s*(?:你好|哈喽|嗨|早上好|下午好|Hi\b|Hey\b|Hello\b)",
+    re.IGNORECASE,
+)
 _OPEN_EVIDENCE_RE = re.compile(r"^\s*(?:[\d$¥€]|v\d|PR\s*#|https?://|[a-zA-Z0-9_./-]+\.[a-z]{1,4}\b)")
 _CLOSE_FORMAL_RE = re.compile(r"(?:祝好|顺颂商祺|期待(?:您的)?回复|此致敬礼|敬上|Best regards|Sincerely|Warm regards|Thanks in advance)[！!。\.\s]*$", re.IGNORECASE)
 _CLOSE_ACTION_RE = re.compile(r"(?:[？?]|行吗|怎么样|怎么说|聊聊|看下|确认一下|let me know|works\?|thoughts\?)[！!。.\s]*$", re.IGNORECASE)
@@ -137,35 +145,125 @@ class _MemoHTMLParser(HTMLParser):
             self._buf.append(data)
 
 
-def parse_corpus_file(path: Path) -> list[str]:
-    """Load documents from .md, .txt, .jsonl, .eml, or exported note .html files."""
-    suffix = path.suffix.lower()
-    if suffix == ".eml":
-        msg = BytesParser(policy=email_policy.default).parsebytes(path.read_bytes())
-        parts: list[str] = []
-        if msg.is_multipart():
+_EMAIL_REPLY_SPLIT_RE = re.compile(
+    r"(?m)^(?:On\s+.{4,80}\s+wrote:\s*$|-{2,}\s*(?:Original Message|Forwarded message|原始邮件)\s*-{2,}\s*$|发件人[：:]|From[：:])"
+)
+
+
+def _strip_email_reply_quotes(text: str) -> str:
+    """Drop quoted reply chains and forwarded original messages so only the author's own words remain."""
+    m = _EMAIL_REPLY_SPLIT_RE.search(text)
+    if m and m.start() > 0:
+        text = text[: m.start()]
+    kept = [ln for ln in text.splitlines() if not ln.lstrip().startswith(">")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+
+def _extract_email_message_body(msg) -> str:
+    parts: list[str] = []
+    if msg.is_multipart():
+        for part in msg.walk():
+            if part.get_content_disposition() == "attachment":
+                continue
+            ctype = part.get_content_type()
+            if ctype == "text/plain":
+                content = part.get_content()
+                if isinstance(content, str) and content.strip():
+                    parts.append(content.strip())
+        if not parts:
             for part in msg.walk():
                 if part.get_content_disposition() == "attachment":
                     continue
-                ctype = part.get_content_type()
-                if ctype == "text/plain":
+                if part.get_content_type() == "text/html":
                     content = part.get_content()
                     if isinstance(content, str) and content.strip():
-                        parts.append(content.strip())
-            if not parts:
-                for part in msg.walk():
-                    if part.get_content_type() == "text/html":
-                        content = part.get_content()
-                        if isinstance(content, str) and content.strip():
-                            parts.append(_strip_html_content(content))
-        else:
-            content = msg.get_content()
-            if isinstance(content, str) and content.strip():
-                body = _strip_html_content(content) if msg.get_content_type() == "text/html" else content.strip()
+                        parts.append(_strip_html_content(content))
+    else:
+        content = msg.get_content()
+        if isinstance(content, str) and content.strip():
+            body = _strip_html_content(content) if msg.get_content_type() == "text/html" else content.strip()
+            if body:
+                parts.append(body)
+    joined = "\n\n".join(parts).strip()
+    return _strip_email_reply_quotes(joined) if joined else ""
+
+
+def _flatten_chat_text(raw_val) -> str:
+    if isinstance(raw_val, str):
+        return raw_val.strip()
+    if isinstance(raw_val, list):
+        chunks: list[str] = []
+        for item in raw_val:
+            if isinstance(item, str):
+                chunks.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                chunks.append(item["text"])
+        return "".join(chunks).strip()
+    return ""
+
+
+def _parse_chat_json(raw: str, *, author_filter: str = "") -> list[str]:
+    """Extract outgoing prose messages from Telegram Desktop result.json or generic chat export JSON."""
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+
+    messages = data.get("messages") if isinstance(data, dict) else (data if isinstance(data, list) else None)
+    if not isinstance(messages, list):
+        return []
+
+    needle = author_filter.strip().lower()
+    out: list[str] = []
+    for item in messages:
+        if not isinstance(item, dict):
+            continue
+        msg_type = item.get("type")
+        if isinstance(msg_type, str) and msg_type not in ("message", "text", ""):
+            continue
+        sender = str(
+            item.get("from")
+            or item.get("sender")
+            or item.get("author")
+            or item.get("user")
+            or ""
+        ).strip()
+        if needle and (not sender or needle not in sender.lower()):
+            continue
+        txt = _flatten_chat_text(item.get("text") or item.get("content") or item.get("message") or "")
+        if not txt:
+            continue
+        no_url = _URL_RE.sub("", txt).strip()
+        if len(re.sub(r"\s+", "", no_url)) < 8:
+            continue
+        out.append(txt)
+    return out
+
+
+def parse_corpus_file(path: Path, *, author_filter: str = "") -> list[str]:
+    """Load documents from .md, .txt, .jsonl, .json (chat export), .eml, .mbox, or note .html files."""
+    suffix = path.suffix.lower()
+    if suffix == ".eml":
+        msg = BytesParser(policy=email_policy.default).parsebytes(path.read_bytes())
+        body = _extract_email_message_body(msg)
+        return [body] if body else []
+
+    if suffix == ".mbox":
+        docs: list[str] = []
+        needle = author_filter.strip().lower()
+        mbox = mailbox.mbox(str(path), factory=lambda fp: BytesParser(policy=email_policy.default).parse(fp))
+        try:
+            for msg in mbox:
+                if needle:
+                    from_hdr = str(msg.get("From") or "").lower()
+                    if needle not in from_hdr:
+                        continue
+                body = _extract_email_message_body(msg)
                 if body:
-                    parts.append(body)
-        joined = "\n\n".join(parts).strip()
-        return [joined] if joined else []
+                    docs.append(body)
+        finally:
+            mbox.close()
+        return docs
 
     raw = path.read_text(encoding="utf-8", errors="replace")
     if suffix in (".html", ".htm"):
@@ -175,6 +273,9 @@ def parse_corpus_file(path: Path) -> list[str]:
             return parser.memos
         body = _strip_html_content(raw)
         return [body] if body else []
+
+    if suffix == ".json":
+        return _parse_chat_json(raw, author_filter=author_filter)
 
     if suffix == ".jsonl":
         docs = []
@@ -215,7 +316,13 @@ def profile_texts(texts: Iterable[str]) -> dict:
     else:
         sent_med = sent_mean = sent_sd = burstiness = 0.0
 
-    clauses = [c.strip() for c in re.split(r"[，。！？；：\n]+", cleaned) if len(c.strip()) >= 2]
+    clause_sents = split_sentences(cleaned, min_non_ws=2)
+    clauses: list[str] = []
+    for sent in clause_sents:
+        for part in re.split(r"[，；：,;]+", sent):
+            part_s = part.strip()
+            if len(re.sub(r"\s+", "", part_s)) >= 2:
+                clauses.append(part_s)
     clause_lens = [len(re.sub(r"\s+", "", c)) for c in clauses]
     clause_lens = [n for n in clause_lens if n >= 2]
     clause_med = statistics.median(clause_lens) if clause_lens else 0.0
@@ -233,7 +340,13 @@ def profile_texts(texts: Iterable[str]) -> dict:
     # --- L2 Discourse & Rhetorical Structure ---
     para_counts: list[int] = []
     sents_per_para: list[int] = []
-    open_counts = {"pleasantry": 0, "evidence_or_number": 0, "question": 0, "direct_statement": 0}
+    open_counts = {
+        "stiff_pleasantry": 0,
+        "direct_greeting": 0,
+        "evidence_or_number": 0,
+        "question": 0,
+        "direct_statement": 0,
+    }
     close_counts = {"formal_signoff": 0, "action_or_question": 0, "abrupt_statement": 0}
     for doc in docs:
         paras = [p.strip() for p in re.split(r"\n\s*\n", doc.strip()) if p.strip()]
@@ -244,8 +357,10 @@ def profile_texts(texts: Iterable[str]) -> dict:
             ps = split_sentences(_URL_RE.sub("", p), min_non_ws=4)
             sents_per_para.append(max(1, len(ps)))
         first_line = paras[0].splitlines()[0].strip()
-        if _OPEN_PLEASANTRY_RE.search(first_line):
-            open_counts["pleasantry"] += 1
+        if _OPEN_STIFF_PLEASANTRY_RE.search(first_line):
+            open_counts["stiff_pleasantry"] += 1
+        elif _OPEN_DIRECT_GREETING_RE.search(first_line):
+            open_counts["direct_greeting"] += 1
         elif first_line.endswith(("?", "？")):
             open_counts["question"] += 1
         elif _OPEN_EVIDENCE_RE.search(first_line):

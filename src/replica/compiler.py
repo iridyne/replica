@@ -8,23 +8,53 @@ import json
 import re
 from pathlib import Path
 
-from .linter import DEFAULT_MANNERED_JARGON, REGISTER_L1_LIMITS, lint_text
+from .information import detect_unanchored_claims
+from .linter import DEFAULT_MANNERED_JARGON, REGISTER_L1_LIMITS, check_privacy, lint_text, load_privacy_config
+from .media import (
+    INPUT_MEDIUM_PROFILES,
+    detect_asr_spoken_noise,
+    get_output_scene_spec,
+    infer_input_medium,
+)
 from .stylometry import parse_corpus_file, profile_texts
 
-_SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl", ".eml"})
+_SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl", ".json", ".eml", ".mbox"})
 _SKIP_DIRS = frozenset({"__pycache__", "node_modules"})
 
 _YAML_FRONTMATTER_RE = re.compile(r"\A---\s*\n.*?\n---\s*(?:\n|$)", re.DOTALL)
 _EMAIL_HEADER_KEY_RE = re.compile(r"^(?:收件人|主题|发件人|抄送|To|Subject|From)[：:]")
 _EMAIL_GREETING_RE = re.compile(
-    r"(?:^|\n)\s*(?:您好|你好|祝好|期望进一步|感谢抽空|Hi\s|Hello\s|Dear\s|Best,|Regards,)"
+    r"(?:^|\n)\s*(?:您好|你好|祝好|期望进一步|感谢抽空|(?:Hi|Hello|Hey|Dear)(?:[\s,，:]|$)|Best,|Regards,)"
 )
 _NOTES_CUE_RE = re.compile(r"(?:感觉|觉得|好像|说实话|其实|今天|昨晚|刚发现|反思)")
 _PII_RE = re.compile(
     r"(?:(?<!\d)1[3-9]\d{9}(?!\d)|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})"
 )
 _SEVERE_TRACK_B = frozenset(
-    {"zh-buzzword-cluster", "zh-unprompted-negation", "zh-throat-clearing"}
+    {
+        "zh-buzzword-cluster",
+        "zh-unprompted-negation",
+        "zh-throat-clearing",
+        "zh-colon-label-opener",
+        "zh-moralizing-closer",
+        "zh-essay-enum-scaffold",
+        "zh-pr-spin-drawback",
+        "zh-narrator-signpost",
+    }
+)
+_AI_FORMAL_EXEMPLAR_RE = re.compile(
+    r"(?:期待约一个\s*\d+\s*分钟初聊"
+    r"|期待进一步(?:沟通|交流)"
+    r"|期待您的(?:回复|进一步)"
+    r"|顺颂商祺|此致敬礼|恭候佳音|感谢您的宝贵时间"
+    r"|非常契合|深感共鸣|向您自荐"
+    r"|^\s*\d+[.、]\s*[^\n。！？]{3,28}[：:]\s*$)",
+    re.MULTILINE,
+)
+_PRIVATE_FINANCE_RE = re.compile(
+    r"(?:(?:\d+(?:\.\d+)?\s*(?:多)?(?:万|千|k|K)?\s*(?:美元|美金|RMB|人民币|USD|CNY))"
+    r"|(?:存款|房贷|负债|爆金币|祝我好运))",
+    re.IGNORECASE,
 )
 
 
@@ -44,8 +74,15 @@ def _strip_doc_metadata(raw: str, suffix: str) -> str:
     return text.strip()
 
 
-def classify_register(text: str) -> str:
-    """Classify a prose document as email, notes, or general."""
+def classify_register(text: str, *, source_name: str = "") -> str:
+    """Classify a prose document as email, sms, notes, or general using source medium and text cues."""
+    low = source_name.lower()
+    if low.endswith((".eml", ".mbox")):
+        return "email"
+    if low.endswith(".json"):
+        return "sms"
+    if low.endswith((".html", ".htm")) or "flomo" in low:
+        return "notes"
     if _EMAIL_GREETING_RE.search(text):
         return "email"
     cue_hits = len(_NOTES_CUE_RE.findall(text))
@@ -55,7 +92,7 @@ def classify_register(text: str) -> str:
     return "general"
 
 
-def load_corpus_documents(source: Path) -> list[dict]:
+def load_corpus_documents(source: Path, *, author_filter: str = "") -> list[dict]:
     """Load and deduplicate documents from a file or directory."""
     if not source.exists():
         raise FileNotFoundError(f"Corpus source not found: {source}")
@@ -78,7 +115,7 @@ def load_corpus_documents(source: Path) -> list[dict]:
     for path in files:
         suffix = path.suffix.lower()
         rel = path.name if source.is_file() else str(path.relative_to(source))
-        for raw_doc in parse_corpus_file(path):
+        for raw_doc in parse_corpus_file(path, author_filter=author_filter):
             cleaned = _strip_doc_metadata(raw_doc, suffix)
             if not cleaned:
                 continue
@@ -87,11 +124,17 @@ def load_corpus_documents(source: Path) -> list[dict]:
             if digest in seen_hashes:
                 continue
             seen_hashes.add(digest)
+            reg = classify_register(cleaned, source_name=rel)
+            medium = infer_input_medium(rel, reg)
+            mprof = INPUT_MEDIUM_PROFILES[medium]
             docs.append(
                 {
                     "source": rel,
                     "text": cleaned,
-                    "register": classify_register(cleaned),
+                    "register": reg,
+                    "medium": medium,
+                    "tier": int(mprof["tier"]),
+                    "trust_weight": float(mprof["trust_weight"]),
                 }
             )
     return docs
@@ -111,10 +154,24 @@ def _jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / union if union else 0.0
 
 
-def _extract_candidates(docs: list[dict], *, min_chars: int, max_chars: int) -> list[dict]:
+def _extract_candidates(
+    docs: list[dict],
+    *,
+    min_chars: int,
+    max_chars: int,
+    allowed_tiers: tuple[int, ...] | None = None,
+    strict_outbound: bool = False,
+) -> list[dict]:
     seen: set[str] = set()
     out: list[dict] = []
     for doc in docs:
+        medium = doc.get("medium") or infer_input_medium(doc.get("source", ""), doc.get("register", "general"))
+        mprof = INPUT_MEDIUM_PROFILES.get(medium, INPUT_MEDIUM_PROFILES["deliberate_prose"])
+        tier = int(doc.get("tier", mprof["tier"]))
+        trust_weight = float(doc.get("trust_weight", mprof["trust_weight"]))
+        if allowed_tiers is not None and tier not in allowed_tiers:
+            continue
+
         pieces: list[str] = []
         raw_doc = doc["text"]
         doc_nws = len(re.sub(r"\s+", "", raw_doc))
@@ -134,6 +191,13 @@ def _extract_candidates(docs: list[dict], *, min_chars: int, max_chars: int) -> 
                 continue
             if _PII_RE.search(stripped):
                 continue
+            if (strict_outbound or medium == "informal_notes") and _PRIVATE_FINANCE_RE.search(stripped):
+                continue
+            if strict_outbound:
+                if _AI_FORMAL_EXEMPLAR_RE.search(stripped):
+                    continue
+                if detect_unanchored_claims(stripped):
+                    continue
             key = hashlib.sha256(re.sub(r"\s+", " ", stripped).encode("utf-8")).hexdigest()[:16]
             if key in seen:
                 continue
@@ -147,11 +211,18 @@ def _extract_candidates(docs: list[dict], *, min_chars: int, max_chars: int) -> 
                 continue
 
             prof = lint_res["profile"]
+            asr = detect_asr_spoken_noise(stripped)
+            eff_weight = trust_weight * (0.55 if asr["voice_asr_detected"] else 1.0)
             out.append(
                 {
                     "text": stripped,
                     "source": doc["source"],
                     "register": doc["register"],
+                    "medium": medium,
+                    "tier": tier,
+                    "trust_weight": round(eff_weight, 3),
+                    "asr_noisy": asr["voice_asr_detected"],
+                    "asr_hits": asr["filler_hits"],
                     "clause_med": prof["clause_len_median"],
                     "sug_count": len(lint_res["suggestions"]),
                     "compact": re.sub(r"\s+", "", stripped),
@@ -180,9 +251,25 @@ def select_exemplars(
     if max_shots <= 0 or not docs:
         return []
 
-    candidates = _extract_candidates(docs, min_chars=50, max_chars=280)
+    scene_spec = get_output_scene_spec(target_register)
+    allowed_tiers = tuple(scene_spec["allowed_exemplar_tiers"])
+    strict_outbound = target_register in ("email", "outreach", "resume")
+
+    candidates = _extract_candidates(
+        docs,
+        min_chars=50,
+        max_chars=280,
+        allowed_tiers=allowed_tiers,
+        strict_outbound=strict_outbound,
+    )
     if len(candidates) < max_shots:
-        extra = _extract_candidates(docs, min_chars=30, max_chars=360)
+        extra = _extract_candidates(
+            docs,
+            min_chars=30,
+            max_chars=360,
+            allowed_tiers=allowed_tiers,
+            strict_outbound=strict_outbound,
+        )
         seen_txt = {c["text"] for c in candidates}
         candidates.extend(c for c in extra if c["text"] not in seen_txt)
 
@@ -198,10 +285,12 @@ def select_exemplars(
         spec_bonus = (
             (1.0 if re.search(r"\d", t) else 0.0)
             + (0.6 if re.search(r"[A-Za-z]{2,}", t) else 0.0)
-            + (0.6 if "。" in t else 0.0)
+            + (0.6 if ("。" in t or ". " in t or t.endswith(".")) else 0.0)
         )
         clean_bonus = 1.5 if cand["sug_count"] == 0 else -0.5 * cand["sug_count"]
-        raw_score = reg_bonus + cadence_score + spec_bonus + clean_bonus
+        asr_penalty = 0.4 * int(cand.get("asr_hits", 0))
+        base_score = reg_bonus + cadence_score + spec_bonus + clean_bonus - asr_penalty
+        raw_score = base_score * cand["trust_weight"] if base_score > 0 else base_score
         scored.append({**cand, "raw_score": raw_score})
 
     lo = min(c["raw_score"] for c in scored)
@@ -245,6 +334,9 @@ def select_exemplars(
             "text": chosen["text"],
             "source": chosen["source"],
             "register": chosen["register"],
+            "medium": chosen["medium"],
+            "tier": chosen["tier"],
+            "trust_weight": chosen["trust_weight"],
             "score": round(chosen["raw_score"], 2),
         }
         for chosen in selected_cands
@@ -288,6 +380,7 @@ def _format_toml(
         f"notes_docs = {int(reg_counts.get('notes', 0))}",
         f"email_docs = {int(reg_counts.get('email', 0))}",
         f"general_docs = {int(reg_counts.get('general', 0))}",
+        f"sms_docs = {int(reg_counts.get('sms', 0))}",
         "",
         "[profile]",
         f"sentence_len_median = {profile['sentence_len_median']}",
@@ -379,12 +472,14 @@ def _format_voice_card(
     )
     if exemplars:
         for idx, ex in enumerate(exemplars, 1):
-            lines.append(f"### E{idx} (`{ex['register']}` · `{ex['source']}`)")
+            tier = ex.get("tier", 2)
+            medium = ex.get("medium", "deliberate_prose")
+            lines.append(f"### E{idx} (`{ex['register']}` · Tier {tier} `{medium}` · `{ex['source']}`)")
             for qline in ex["text"].splitlines():
                 lines.append(f"> {qline}")
             lines.append("")
     else:
-        lines.append("_No clean 50–280 char exemplars passed quality filtering; add curated human excerpts manually._")
+        lines.append("_No clean exemplars passed medium-tier and quality filtering; add curated human excerpts manually._")
         lines.append("")
     return "\n".join(lines)
 
@@ -437,14 +532,6 @@ def _scaffold_bundle_files(out_dir: Path, author_label: str) -> list[str]:
             "- **Intimacy**: peer\n"
             "- **Form of address**: First name or direct casual greeting\n"
             "- **Shared context**: Collaborated on docs/CLI debugging; keep replies under 3 short lines.\n"
-        ),
-        mem_dir / "prefs.toml": (
-            "# Scheduling preferences used by `replica pack --scene calendar`\n\n"
-            "[schedule]\n"
-            'timezone = "Asia/Shanghai"\n'
-            'work_hours = ["09:30", "18:30"]\n'
-            "buffer_minutes = 15\n"
-            'focus_blocks = ["09:30-11:30"]\n'
         ),
     }
 
@@ -530,7 +617,13 @@ def compile_personal_lexicon(
     min_corpus_chars: int = 5000,
 ) -> dict:
     """Compile a privacy-safe personal lexicon index (aggregate counts only, zero raw text)."""
-    joined = "\n".join(d["text"] for d in docs if d.get("text"))
+    eligible_docs = [
+        d
+        for d in docs
+        if d.get("text")
+        and INPUT_MEDIUM_PROFILES.get(d.get("medium", "deliberate_prose"), {}).get("allow_lexicon", True)
+    ]
+    joined = "\n".join(d["text"] for d in eligible_docs)
     non_ws_chars = len(re.sub(r"\s+", "", joined))
     counts = {term: joined.count(term) for term in candidate_terms}
     zero_hit = [term for term, cnt in counts.items() if cnt == 0]
@@ -538,7 +631,7 @@ def compile_personal_lexicon(
     return {
         "schema_version": 1,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "corpus_docs": len(docs),
+        "corpus_docs": len(eligible_docs),
         "corpus_non_ws_chars": non_ws_chars,
         "min_corpus_chars": min_corpus_chars,
         "active": active,
@@ -554,6 +647,7 @@ def compile_voice_kit(
     register: str = "general",
     max_shots: int = 4,
     author_label: str = "",
+    author_filter: str = "",
     bundle: bool = False,
     min_lexicon_chars: int = 5000,
     holdout_ratio: float = 0.2,
@@ -562,32 +656,48 @@ def compile_voice_kit(
     if register not in REGISTER_L1_LIMITS:
         raise ValueError(f"Unknown register {register!r}; expected one of {tuple(REGISTER_L1_LIMITS)}")
 
-    all_docs = load_corpus_documents(source)
+    all_docs = load_corpus_documents(source, author_filter=author_filter)
     if not all_docs:
         raise ValueError(f"No readable prose documents found under: {source}")
 
     docs, holdout_docs = split_sealed_holdout(all_docs, holdout_ratio=holdout_ratio)
 
-    all_reg_counts = {"notes": 0, "email": 0, "general": 0}
+    all_reg_counts = {"notes": 0, "email": 0, "general": 0, "sms": 0}
+    all_medium_counts: dict[str, int] = {}
     for d in all_docs:
         all_reg_counts[d["register"]] = all_reg_counts.get(d["register"], 0) + 1
+        med = d.get("medium", "deliberate_prose")
+        all_medium_counts[med] = all_medium_counts.get(med, 0) + 1
 
-    reg_counts = {"notes": 0, "email": 0, "general": 0}
+    reg_counts = {"notes": 0, "email": 0, "general": 0, "sms": 0}
+    medium_counts: dict[str, int] = {}
     for d in docs:
         reg_counts[d["register"]] = reg_counts.get(d["register"], 0) + 1
+        med = d.get("medium", "deliberate_prose")
+        medium_counts[med] = medium_counts.get(med, 0) + 1
 
+    informal_share = all_medium_counts.get("informal_notes", 0) / len(all_docs)
+    email_share = all_reg_counts.get("email", 0) / len(all_docs)
     skew_warning = (
         register == "email"
         and len(all_docs) >= 3
-        and (all_reg_counts["notes"] / len(all_docs)) > 0.80
+        and (
+            (all_reg_counts["notes"] / len(all_docs)) > 0.80
+            or informal_share > 0.80
+            or (len(all_docs) >= 10 and email_share < 0.15)
+        )
     )
 
     preferred_docs = [d for d in docs if d["register"] == register]
-    profile_source = (
-        [d["text"] for d in preferred_docs]
-        if len(preferred_docs) >= 2 and not skew_warning
-        else [d["text"] for d in docs]
-    )
+    if len(preferred_docs) >= 2:
+        profile_source = [d["text"] for d in preferred_docs]
+    else:
+        cadence_eligible = [
+            d["text"]
+            for d in docs
+            if INPUT_MEDIUM_PROFILES.get(d.get("medium", "deliberate_prose"), {}).get("allow_l1_cadence", True)
+        ]
+        profile_source = cadence_eligible if len(cadence_eligible) >= 2 else [d["text"] for d in docs]
     profile = profile_texts(profile_source)
     l1_limits = derive_l1_limits(profile, register)
     exemplars = select_exemplars(
@@ -633,17 +743,20 @@ def compile_voice_kit(
     lexicon_path.write_text(json.dumps(lexicon, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     holdout_profile = profile_texts([d["text"] for d in holdout_docs]) if holdout_docs else None
+    train_all_profile = profile_texts([d["text"] for d in docs]) if docs else None
     holdout_payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at": generated_at,
         "active": bool(holdout_docs),
         "holdout_ratio": holdout_ratio,
         "total_doc_count": len(all_docs),
         "train_doc_count": len(docs),
         "holdout_doc_count": len(holdout_docs),
+        "medium_counts": medium_counts,
         "holdout_doc_hashes": [
             hashlib.sha256(d["text"].encode("utf-8")).hexdigest()[:16] for d in holdout_docs
         ],
+        "train_profile": train_all_profile,
         "holdout_profile": holdout_profile,
     }
     holdout_path = out_dir / "holdout.json"
@@ -662,10 +775,128 @@ def compile_voice_kit(
         "total_doc_count": len(all_docs),
         "register": register,
         "register_counts": reg_counts,
+        "medium_counts": medium_counts,
         "skew_warning": skew_warning,
         "selected_exemplars": len(exemplars),
         "l1_limits": l1_limits,
         "discourse_l2": profile["discourse_l2"],
         "stance_l3": profile["stance_l3"],
         "bundle_files": bundle_files,
+    }
+
+
+def ingest_gold_exemplar(
+    bundle_dir: Path,
+    text: str,
+    *,
+    scene: str = "outreach",
+    label: str = "",
+    tier: int | None = None,
+) -> dict:
+    """Incrementally promote a single human-approved gold sample into voice-card.md & lexicon.json."""
+    if not bundle_dir.is_dir():
+        raise FileNotFoundError(f"Bundle directory not found: {bundle_dir}")
+
+    cleaned = _strip_doc_metadata(text, ".md").strip()
+    if len(re.sub(r"\s+", "", cleaned)) < 12:
+        raise ValueError("Ingested text is too short (need at least 12 non-whitespace chars).")
+
+    priv_path = bundle_dir / "privacy.toml"
+    if priv_path.is_file():
+        priv = load_privacy_config(priv_path)
+        priv_hits = check_privacy(
+            cleaned,
+            blocked_terms=priv["blocked_terms"],
+            blocked_patterns=priv["blocked_patterns"],
+        )
+        if priv_hits:
+            return {
+                "ok": False,
+                "privacy_blocked": True,
+                "duplicate": False,
+                "exemplar_id": None,
+                "scene": scene,
+                "message": "Refused to ingest sample containing restricted privacy.toml terms/patterns.",
+            }
+
+    scene_spec = get_output_scene_spec(scene)
+    register = str(scene_spec["register"])
+    if tier is None:
+        eff_tier = 1 if scene in ("email", "outreach", "resume") else (3 if scene in ("sms", "notes") else 2)
+    else:
+        eff_tier = int(tier)
+    medium = (
+        "curated_outbound"
+        if eff_tier == 1
+        else ("deliberate_prose" if eff_tier == 2 else ("informal_chat" if scene == "sms" else "informal_notes"))
+    )
+
+    card_path = bundle_dir / "voice-card.md"
+    card_txt = card_path.read_text(encoding="utf-8") if card_path.is_file() else "# Voice Card\n\n## 3. Selected Positive Exemplars\n\n"
+
+    # Deduplicate against existing quoted exemplar text
+    norm_new = re.sub(r"\s+", "", cleaned)
+    existing_blocks = re.findall(r"(?m)^### E(\d+)[^\n]*\n((?:>[^\n]*\n?)+)", card_txt)
+    existing_ids = [int(m[0]) for m in existing_blocks]
+    for eid, body_raw in existing_blocks:
+        body_plain = "\n".join(re.sub(r"^>\s?", "", ln) for ln in body_raw.splitlines())
+        if re.sub(r"\s+", "", body_plain) == norm_new:
+            return {
+                "ok": True,
+                "privacy_blocked": False,
+                "duplicate": True,
+                "exemplar_id": f"E{eid}",
+                "scene": scene,
+                "register": register,
+                "tier": eff_tier,
+                "voice_card_path": str(card_path),
+            }
+
+    next_id = f"E{max(existing_ids, default=0) + 1}"
+    safe_label = (label.strip() or f"{scene}-gold").replace("`", "")
+    header = f"### {next_id} (`{register}` · `{scene}` · Tier {eff_tier} `{medium}` · gold standard · `{safe_label}`)"
+    quoted = "\n".join(f"> {ln}" if ln.strip() else ">" for ln in cleaned.splitlines())
+    block = f"{header}\n{quoted}\n\n"
+
+    m_sec4 = re.search(r"(?m)^##\s+4\.", card_txt)
+    if m_sec4:
+        updated_card = card_txt[: m_sec4.start()].rstrip() + "\n\n" + block + card_txt[m_sec4.start() :]
+    else:
+        if "## 3." not in card_txt:
+            card_txt = card_txt.rstrip() + "\n\n## 3. Selected Positive Exemplars\n\n"
+        updated_card = card_txt.rstrip() + "\n\n" + block
+    card_path.write_text(updated_card, encoding="utf-8")
+
+    # Incrementally update lexicon.json (aggregate counts only, zero raw text)
+    lex_path = bundle_dir / "lexicon.json"
+    if lex_path.is_file():
+        lex = json.loads(lex_path.read_text(encoding="utf-8"))
+        term_counts = dict(lex.get("term_counts") or {t: 0 for t in DEFAULT_MANNERED_JARGON})
+        for t in DEFAULT_MANNERED_JARGON:
+            term_counts.setdefault(t, 0)
+            term_counts[t] = int(term_counts[t]) + cleaned.count(t)
+        total_chars = int(lex.get("corpus_non_ws_chars", 0)) + len(norm_new)
+        min_chars = int(lex.get("min_corpus_chars", 5000))
+        lex["generated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        lex["corpus_docs"] = int(lex.get("corpus_docs", 0)) + 1
+        lex["corpus_non_ws_chars"] = total_chars
+        lex["active"] = total_chars >= min_chars
+        lex["term_counts"] = term_counts
+        lex["zero_hit_terms"] = [t for t, c in term_counts.items() if int(c) == 0]
+        lex_path.write_text(json.dumps(lex, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        lex_chars = total_chars
+    else:
+        lex_chars = len(norm_new)
+
+    return {
+        "ok": True,
+        "privacy_blocked": False,
+        "duplicate": False,
+        "exemplar_id": next_id,
+        "scene": scene,
+        "register": register,
+        "tier": eff_tier,
+        "medium": medium,
+        "voice_card_path": str(card_path),
+        "lexicon_chars": lex_chars,
     }
