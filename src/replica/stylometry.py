@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from email import policy as email_policy
+from email.parser import BytesParser
 import html
 from html.parser import HTMLParser
 import json
@@ -118,9 +120,36 @@ class _MemoHTMLParser(HTMLParser):
 
 
 def parse_corpus_file(path: Path) -> list[str]:
-    """Load documents from .md, .txt, .jsonl, or exported note .html files."""
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    """Load documents from .md, .txt, .jsonl, .eml, or exported note .html files."""
     suffix = path.suffix.lower()
+    if suffix == ".eml":
+        msg = BytesParser(policy=email_policy.default).parsebytes(path.read_bytes())
+        parts: list[str] = []
+        if msg.is_multipart():
+            for part in msg.walk():
+                if part.get_content_disposition() == "attachment":
+                    continue
+                ctype = part.get_content_type()
+                if ctype == "text/plain":
+                    content = part.get_content()
+                    if isinstance(content, str) and content.strip():
+                        parts.append(content.strip())
+            if not parts:
+                for part in msg.walk():
+                    if part.get_content_type() == "text/html":
+                        content = part.get_content()
+                        if isinstance(content, str) and content.strip():
+                            parts.append(_strip_html_content(content))
+        else:
+            content = msg.get_content()
+            if isinstance(content, str) and content.strip():
+                body = _strip_html_content(content) if msg.get_content_type() == "text/html" else content.strip()
+                if body:
+                    parts.append(body)
+        joined = "\n\n".join(parts).strip()
+        return [joined] if joined else []
+
+    raw = path.read_text(encoding="utf-8", errors="replace")
     if suffix in (".html", ".htm"):
         parser = _MemoHTMLParser()
         parser.feed(raw)

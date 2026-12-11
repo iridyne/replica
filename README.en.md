@@ -4,46 +4,86 @@
 
 [![Python >=3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Stdlib%20Only-2ea44f?style=flat-square)](pyproject.toml)
+[![BYOK Ready](https://img.shields.io/badge/LLM-BYOK%20OpenAI%20%7C%20Anthropic%20%7C%20Ollama-111827?style=flat-square)](#3-step-quickstart-collect-corpus--compile-voice-library--byok-output)
 [![AgentSkills](https://img.shields.io/badge/AgentSkills-Compatible-6f42c1?style=flat-square)](skills/replica/SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-**Zero-dependency personal Language Normative Mask compiler & outbound gate: a from-zero methodology and stdlib CLI that lets anyone compile their own corpus and real edits into a personal AI writing mask, privacy gate, and critique precedent critic.**
+**Open-source, zero-dependency personal voice library compiler, BYOK LLM voice runner, and deterministic anti-AI-slop gate: drop in your own notes, emails, or docs to compile a local `.replica/` voice library in seconds, then drive your own BYOK model (OpenAI, DeepSeek, OpenRouter, Anthropic, Ollama — or Claude Code / Codex / Cursor) to draft and rewrite in your exact tone with automatic deterministic gating and surgical repair.**
 
-> This repository ships **pure methodology, generic tooling, and synthetic fixtures only**—zero pre-baked personal corpus, zero private critiques, and zero PII. Every user compiles their own local `.replica/` mask from scratch.
+> This repository ships **pure methodology, zero-dependency compiler & BYOK runner, synthetic fixtures, and pinned open benchmarks only**—zero pre-baked personal corpus, zero private critiques, and zero PII. Every user builds and owns their `.replica/` voice library locally from scratch.
 
 ---
 
-## One-Line Prompt or One CLI Command to Start
+## 3-Step Quickstart: Collect Corpus → Compile Voice Library → BYOK Output
 
-### Option A: Paste One Line into Claude Code / Codex / Cursor (Zero CLI Memorization)
+Requires Python `3.12+` with **zero third-party `pip` dependencies**:
+
+### Step 1: Collect Your Own Writing Corpus
+
+Place your real writing into a local folder (e.g., `./my-notes`). Supported natively:
+- `.md` / `.txt` (Obsidian vaults, blogs, status updates, emails; strips YAML frontmatter and email headers automatically)
+- `.html` / `.htm` (Flomo / Notion note exports, including nested `div.content` blocks)
+- `.eml` (raw exported sent emails from Apple Mail / Thunderbird / Gmail)
+- `.jsonl` (chat or note exports containing `text` / `final` / `original` fields)
+
+### Step 2: Compile Your `.replica/` Voice Library in One Command
+
+```bash
+git clone https://github.com/iridyne/replica.git && cd replica
+
+# Run a 10-second zero-side-effect walkthrough on synthetic fixtures
+PYTHONPATH=src python3 -m replica demo
+
+# Compile your own corpus into a full .replica/ voice library (voice-card, replica.toml, lexicon.json, privacy.toml, memory/)
+PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
+```
+
+### Step 3: Drive Your BYOK LLM in Your Own Voice
+
+#### Option A: Standalone BYOK CLI (`replica draft` / `replica rewrite`)
+
+Zero-dependency stdlib HTTP runner supporting OpenAI-compatible APIs (OpenAI, DeepSeek, OpenRouter, Moonshot, Ollama/vLLM) and Anthropic Messages API. Automatically runs **Stage-1 clean positive generation → Stage-2 deterministic lint / privacy / personal-lexicon / numeric-parity gate → targeted surgical repair retries**:
+
+```bash
+# 0. Inspect the exact compiled Stage-1 prompt offline without spending a token
+PYTHONPATH=src python3 -m replica draft --bundle examples/demo_replica --scene email --to Alex --topic Cache --dry-run "Tell Alex I'm free after 15:00 tomorrow and cold-build debugging dropped from 40m to 6m"
+
+# 1. Any OpenAI-compatible BYOK provider (OpenAI / DeepSeek / OpenRouter / Kimi)
+export DEEPSEEK_API_KEY="sk-..."   # also supports OPENAI_API_KEY / OPENROUTER_API_KEY / REPLICA_API_KEY
+PYTHONPATH=src python3 -m replica draft --scene email --to Alex --topic Cache "Tell Alex I'm free after 15:00 tomorrow and cold-build debugging dropped from 40m to 6m"
+
+# 2. Anthropic Claude BYOK (rewrite existing draft into your cadence while enforcing 100% numeric/URL parity)
+export ANTHROPIC_API_KEY="sk-ant-..."
+PYTHONPATH=src python3 -m replica rewrite --scene email draft.txt --instruction "Keep it brief and direct"
+
+# 3. Local Ollama / vLLM (no API key required; bypasses system HTTP proxies on localhost)
+PYTHONPATH=src python3 -m replica draft --base-url http://localhost:11434/v1 --model qwen2.5:14b --scene sms --to Alex "Ask if 15:30 works tomorrow"
+```
+
+You can optionally store defaults in `.replica/llm.toml` (**stores only the env var name `api_key_env`; refuses plaintext `api_key` fail-closed**):
+
+```toml
+[llm]
+provider = "openai"                      # "openai" (OpenAI/DeepSeek/OpenRouter/Ollama) or "anthropic"
+base_url = "https://api.deepseek.com/v1"
+model = "deepseek-chat"
+api_key_env = "DEEPSEEK_API_KEY"
+temperature = 0.4
+```
+
+#### Option B: Agent-Native Skill in Claude Code / Codex / Cursor
 
 ```bash
 npx skills add https://github.com/iridyne/replica
 ```
 
-Or ask your coding agent directly:
+Then trigger daily tasks in one sentence using your agent's own configured model:
 
 ```text
-Install this skill for me: https://github.com/iridyne/replica
-```
-
-Then run daily tasks with a single sentence:
-
-```text
-Build a .replica bundle from ./my-notes using replica
+Build a .replica voice library from ./my-notes using replica
 Reply to Alex's text in my voice: free after 15:00 today, no formal greetings
-Read examples/demo_calendar.ics, list today's conflicts, and draft an email reschedule without altering metrics
+Read examples/demo_calendar.ics, find conflicts, and draft a reschedule email without altering metrics
 Learn my editing habits from ./my-edits pairs and suggest replica.toml rules
-```
-
-### Option B: One CLI Command in 10 Seconds (Python `>=3.12`, Stdlib-Only)
-
-```bash
-# 1. Zero-side-effect 4-layer walkthrough (bundle -> calendar/sms pack -> privacy lint -> diff learn)
-git clone https://github.com/iridyne/replica.git && cd replica && PYTHONPATH=src python3 -m replica demo
-
-# 2. One-command onboarding from your own writing folder into a .replica/ bundle
-PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
 ```
 
 ---
@@ -54,31 +94,18 @@ PYTHONPATH=src python3 -m replica quickstart ./my-notes --out .replica
 |---|---|---|
 | **Raw LLM** | *"Hope this helps! We continue empowering closed-loop synergy... Happy to chat anytime tomorrow!"* | Generic AI filler, ignores that Alex is a close peer, and invents wide-open availability. |
 | **Generic Humanizer** | *"I updated the build script recently; let me know if tomorrow works to sync."* | Removes cliché buzzwords, yet loses `40m -> 6m` metrics and your calendar constraints unless re-prompted every turn. |
-| **Replica Personal Bundle** | *"Alex, 10am clashes tomorrow; I'm open after 15:00. Manifest checks cut cold-build debugging from 40m to 6m—want to sync at 15:30?"* | `pack` pulls recipient register, project facts, and `.ics` free slots while stripping private blocks; `lint` + `verify-edit` block leaks and numeric drift before sending. |
+| **Replica + BYOK Gate** | *"Alex, 10am clashes tomorrow; I'm open after 15:00. Manifest checks cut cold-build debugging from 40m to 6m—want to sync at 15:30?"* | `pack` pulls recipient register, project facts, and `.ics` free slots while stripping private blocks; Stage-2 deterministic gating + auto-repair blocks leaks, slop, and numeric drift before output. |
 
 ---
 
-## Four Daily Scenes + Diff Learning
+## Pinned Real-Prose Benchmark (`replica eval`, `55` SHA-256 Fixtures)
 
-| Scene | 1-Line Agent Prompt | Exact Reproducible CLI Command |
-|---|---|---|
-| **SMS / IM (`sms`)** | `Reply to Alex in my casual text voice` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene sms --to Alex` |
-| **Email (`email`)** | `Draft an upfront project update email` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene email --topic Cache` |
-| **Speech (`speech`)** | `Write a crisp spoken talk outline on CLI testing` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene speech --topic CLI` |
-| **Calendar (`calendar`)** | `Find conflicts and free buffered slots in my .ics` | `PYTHONPATH=src python3 -m replica pack examples/demo_replica --scene calendar --ics examples/demo_calendar.ics` |
-| **Auto-Learn (`learn`)** | `Extract phrases I keep deleting into replica.toml` | `PYTHONPATH=src python3 -m replica learn --from-pairs examples/demo_pairs` |
+Includes [`benchmarks/`](benchmarks/README.md): **`9` unmodified pre-2022 MIT/Apache Chinese open-source engineering docs** + **`15` curated multi-register baselines** + **`25` AI-slop & privacy leak fixtures** + **`6` edit-parity pairs**:
 
-Gate any candidate draft (auto-discovers `.replica/` upward from CWD, supports inline/stdin zero-temp-file `check` for AI agents):
-
-```bash
-# Atomic agent check via stdin (lint + auto privacy gate + optional --before-text parity, zero temp files)
-printf "Free after 15:00 today, want to sync at 15:30?" | PYTHONPATH=src python3 -m replica check --scene sms --strict --json --stdin
-
-# Or lint an explicit draft file with custom config
-PYTHONPATH=src python3 -m replica lint draft.txt --config examples/demo_replica/replica.toml --register sms --plain-text --strict
-```
-
-Run the pinned pre-2022 Chinese real-prose & multi-register benchmark (`9` unmodified MIT/Apache docs + `15` curated baselines: `0.0%` structural FP, `100.0%` recall across `16` AI-slop/leak probes & `6` fact-gate pairs):
+- **Human Clean Structural FP**: **`0.0%`** (`0/24`, gate `<= 5.0%`)
+- **Global Uncalibrated Strict FP (incl. L1 punctuation)**: **`16.7%`** (`4/24`, reduced from `25.0%` via small-sample L1 floors)
+- **AI-Slop & Privacy Leak Recall**: **`100.0%`** (`25/25`, including bilingual sentence-unit calibration & 17 structural rules)
+- **Edit Parity Fact Gate**: **`100.0%`** (`6/6`)
 
 ```bash
 PYTHONPATH=src python3 -m replica eval
@@ -91,23 +118,23 @@ PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --co
 
 ```mermaid
 flowchart TD
-    A["Past Prose + Human Edits"] --> B["Layer 1: Personal Kernel (.replica/)<br/>quickstart / init --bundle"]
+    A["Personal Corpus (.md/.txt/.html/.eml/.jsonl) + Edits"] --> B["Layer 1: Voice Library (.replica/)<br/>quickstart / init --bundle"]
     B --> C["Layer 2: Scene & Audience Compiler (replica pack)<br/>Strip private tiers + Match people/projects/.ics slots"]
-    C --> D["Host Agent Draft<br/>Only minimal floor + scene-matched exemplars"]
-    D --> E["Layer 3: Zero-LLM Outbound Gate<br/>replica lint (--config + privacy.toml) & verify-edit"]
-    E -- "Leak / Slop / Metric Drift" --> D
+    C --> D["BYOK LLM / Host Agent Draft<br/>(Stage 1: positive exemplars only, no banned-word pollution)"]
+    D --> E["Layer 3: Zero-LLM Outbound Gate<br/>lint + privacy.toml + lexicon.json + verify-edit"]
+    E -- "Leak / Slop / Metric Drift -> Surgical Repair Retry" --> D
     E -- "Approved" --> F["Ready-to-Send Output"]
-    F --> G["Layer 4: Zero-Friction Learner (replica learn)<br/>Scan edit pairs / git commits / JSONL ledger"]
+    F --> G["Layer 4: Diff Learner & Precedents (learn / critique)<br/>Scan edit pairs / git commits / critiques.jsonl"]
 ```
 
-Everything inside `.replica/` stays plain-text Markdown and TOML:
-
-- `identity.md` (`public` / `work` / `private` section markers)
-- `voice-card.md` + `replica.toml` (L1 baselines, non-overlapping MMR exemplars, 5 registers: `general`, `notes`, `email`, `sms`, `speech`)
-- `lexicon.json` (privacy-safe aggregate counts flagging foreign AI mannered idioms that appear 0 times in your own corpus)
-- `critiques.jsonl` (your personal `substance` / `structure` / `voice` critique precedents powering isolated cold-critic reviews via `replica critique`)
-- `privacy.toml` (`blocked_terms` and `blocked_patterns` hard-fail outbound lint with redacted logs)
-- `memory/` (`projects.md`, `people.md`, `prefs.toml` work hours, buffer minutes, and focus blocks)
+Everything inside `.replica/` stays plain-text Markdown, JSON, and TOML:
+- `identity.md` (`public` / `work` / `private` visibility boundaries)
+- `voice-card.md` + `replica.toml` (L1 cadence baselines, MMR-deduped voice exemplars, 5 register presets)
+- `lexicon.json` (privacy-safe aggregate counts flagging foreign AI mannered idioms with 0 occurrences in your corpus)
+- `critiques.jsonl` (`substance` / `structure` / `voice` human critique precedents)
+- `privacy.toml` (`blocked_terms` and `blocked_patterns` hard-fail outbound output fail-closed with redacted logs)
+- `llm.toml` (optional BYOK endpoint defaults referencing `api_key_env` only—never plaintext secrets)
+- `memory/` (`projects.md`, `people.md`, `prefs.toml`)
 
 ---
 
@@ -115,7 +142,7 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 
 - **Zero AI-Detector Evasion**: Replica never targets probabilistic detectors or synonym-spinning. Every rule enforces factual/numeric conservation, register clarity, and strict outbound privacy.
 - **No Diary Bleed**: `pack` defaults to stripping `private` sections unless `--allow-private` is explicitly passed, and `init` warns when informal notes dominate an `email` target corpus.
-- **Zero Personal Data Checked In**: `raw-corpus/`, `private/`, `.replica/`, and `*.jsonl` are ignored by `.gitignore`; all `examples/` files are synthetic.
+- **Zero Secrets or Personal Data Checked In**: `raw-corpus/`, `private/`, `.replica/`, and `*.jsonl` are ignored by `.gitignore`; `llm.toml` rejects plaintext `api_key`; all `examples/` files are synthetic.
 
 ---
 
@@ -125,7 +152,7 @@ Everything inside `.replica/` stays plain-text Markdown and TOML:
 |---|---|
 | [`docs/product-thesis.md`](docs/product-thesis.md) | **Product Thesis & Dual-Pillar Keynote**: De-AI / Anti-Slop (subtractive gate) × Personal Fidelity & Distillation (additive kernel) |
 | [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | **From-Zero Language Normative Mask Methodology**: 3 Golden De-AI Methods, register de-confounding, and Dual-Brain Personal Critic (`lexicon.json` + `critiques.jsonl`) |
-| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`49` SHA-256 pinned fixtures) |
+| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose + multi-register benchmark (`55` SHA-256 pinned fixtures) |
 | [`docs/research/second-identity-instantiation.md`](docs/research/second-identity-instantiation.md) | 4-layer personal replica spec unifying OSS persona tools, `SOUL.md`, and deterministic gating |
 | [`ROADMAP.md`](ROADMAP.md) | Target scope, core innovations, and M0–M4 milestones |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant workflow with 1-line triggers |

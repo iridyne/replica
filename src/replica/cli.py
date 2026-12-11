@@ -27,6 +27,7 @@ from .linter import (
     load_privacy_config,
     verify_edit,
 )
+from .llm import VALID_PROVIDERS, run_byok_pipeline
 from .observer import VALID_BUCKETS, record_final, record_original, summarize_ledger
 from .packer import SCENE_TO_REGISTER, VALID_SCENES, find_replica_bundle, pack_scene
 from .stylometry import format_markdown_report, parse_corpus_file, profile_texts
@@ -158,7 +159,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Compile a personal corpus into replica.toml, voice-card.md, or a full .replica/ bundle.")
-    p_init.add_argument("source", type=Path, help="Corpus file (.md/.txt/.html/.jsonl) or directory.")
+    p_init.add_argument("source", type=Path, help="Corpus file (.md/.txt/.html/.jsonl/.eml) or directory.")
     p_init.add_argument("--out", type=Path, required=True, help="Output directory for replica files.")
     p_init.add_argument(
         "--register",
@@ -196,6 +197,54 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--allow-private", action="store_true", help="Include private sections (disabled by default).")
     p_pack.add_argument("--out", type=Path, default=None, help="Optional file path to write the scene packet Markdown.")
     p_pack.add_argument("--json", action="store_true", dest="as_json")
+
+    def _add_byok_args(subparser: argparse.ArgumentParser) -> None:
+        subparser.add_argument(
+            "--scene",
+            choices=tuple(VALID_SCENES) + ("general", "notes"),
+            default="email",
+            help="Target outbound scene/register (default: email).",
+        )
+        subparser.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
+        subparser.add_argument("--to", default="", help="Optional recipient keyword matched in memory/people.md.")
+        subparser.add_argument("--topic", default="", help="Optional topic keywords matched in memory/projects.md.")
+        subparser.add_argument("--ics", type=Path, default=None, help="Optional RFC-5545 .ics file for calendar triage.")
+        subparser.add_argument("--date", default=None, help="Optional YYYY-MM-DD date filter for calendar scene.")
+        subparser.add_argument("--shots", type=int, default=3, help="Maximum voice exemplars to include (default: 3).")
+        subparser.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email).")
+        subparser.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email.")
+        subparser.add_argument("--no-strict", action="store_true", help="Only auto-repair Track A defects/privacy/facts; ignore Track B suggestions.")
+        subparser.add_argument("--max-retries", type=int, default=2, help="Maximum deterministic gate repair retries (default: 2).")
+        subparser.add_argument("--provider", choices=VALID_PROVIDERS, default="auto", help="BYOK provider protocol: auto, openai (OpenAI/DeepSeek/OpenRouter/Ollama), or anthropic.")
+        subparser.add_argument("--base-url", default=None, help="BYOK API base URL (or REPLICA_BASE_URL / llm.toml).")
+        subparser.add_argument("--model", default=None, help="BYOK model ID (or REPLICA_MODEL / llm.toml).")
+        subparser.add_argument("--api-key-env", default=None, help="Environment variable holding your BYOK API key.")
+        subparser.add_argument("--temperature", type=float, default=None, help="Sampling temperature (default: 0.4).")
+        subparser.add_argument("--max-tokens", type=int, default=None, help="Maximum output tokens (default: 1200).")
+        subparser.add_argument("--timeout", type=int, default=None, help="HTTP request timeout in seconds (default: 60).")
+        subparser.add_argument("--dry-run", action="store_true", help="Compile and print Stage-1 prompt + resolved BYOK config without calling the API.")
+        subparser.add_argument("--out", type=Path, default=None, help="Optional output file path for the generated text.")
+        subparser.add_argument("--json", action="store_true", dest="as_json")
+
+    p_draft = sub.add_parser(
+        "draft",
+        help="Generate voice-aligned text with your BYOK LLM, gated by deterministic lint/privacy/fact auto-repair.",
+    )
+    p_draft.add_argument("prompt", nargs="?", default=None, help="Drafting instruction (or pass via --stdin / pipe).")
+    p_draft.add_argument("--stdin", action="store_true", help="Read drafting instruction from stdin.")
+    p_draft.add_argument("--before", type=Path, default=None, help="Optional reference facts file for verify-edit parity.")
+    p_draft.add_argument("--before-text", default=None, help="Optional inline reference facts for verify-edit parity.")
+    _add_byok_args(p_draft)
+
+    p_rewrite = sub.add_parser(
+        "rewrite",
+        help="Rewrite an existing draft into your compiled voice using your BYOK LLM with strict numeric/URL parity.",
+    )
+    p_rewrite.add_argument("path", nargs="?", default=None, help="Source draft file path or '-' for stdin.")
+    p_rewrite.add_argument("--text", default=None, help="Inline source text to rewrite.")
+    p_rewrite.add_argument("--stdin", action="store_true", help="Read source text from stdin.")
+    p_rewrite.add_argument("--instruction", default="", help="Optional extra guidance (e.g., shorter, more casual).")
+    _add_byok_args(p_rewrite)
 
     p_check = sub.add_parser("check", help="Atomic agent gate: run lint + auto-discovered privacy + optional verify-edit via stdin/text/file.")
     p_check.add_argument("path", nargs="?", default=None, help="Draft file path or '-' for stdin.")
@@ -354,11 +403,102 @@ def main(argv: list[str] | None = None) -> int:
                 f"Compiled {summary['doc_count']} docs -> {summary['selected_exemplars']} clean exemplars + "
                 f"{len(summary['bundle_files'])} identity/memory files."
             )
-            print("\nNext steps (CLI or copy-paste 1-line prompt into your AI coding agent):")
+            print("\nNext steps (BYOK standalone CLI or AI coding agent):")
             print(f"  1) Pack a scene:  PYTHONPATH=src python3 -m replica pack {args.out} --scene email --topic example")
-            print(f"  2) Lint outbound: PYTHONPATH=src python3 -m replica lint <draft.txt> --config {args.out}/replica.toml --plain-text --strict")
-            print('  3) Agent 1-liner: "Read .replica/ via replica skill, reply to this message in my voice, and run replica lint before showing me."')
+            print(f'  2) BYOK draft:    OPENAI_API_KEY=... PYTHONPATH=src python3 -m replica draft --bundle {args.out} --scene email "回复项目进展"')
+            print(f"  3) Lint outbound: PYTHONPATH=src python3 -m replica lint <draft.txt> --config {args.out}/replica.toml --plain-text --strict")
+            print('  4) Agent 1-liner: "Read .replica/ via replica skill, reply to this message in my voice, and run replica check before showing me."')
         return 0
+
+    if args.command in ("draft", "rewrite"):
+        if args.bundle is not None:
+            bundle_dir: Path | None = args.bundle
+            if not bundle_dir.is_dir():
+                raise FileNotFoundError(f"Bundle directory not found: {bundle_dir}")
+        else:
+            try:
+                bundle_dir = find_replica_bundle()
+            except FileNotFoundError:
+                bundle_dir = None
+
+        if args.command == "draft":
+            if args.prompt is not None:
+                instruction = args.prompt
+            elif args.stdin or not sys.stdin.isatty():
+                instruction = sys.stdin.read().strip()
+            else:
+                parser.error("Provide a prompt string or pipe via --stdin to 'replica draft'.")
+            source_text = None
+            before_txt = args.before_text
+            if before_txt is None and args.before is not None:
+                before_txt = args.before.read_text(encoding="utf-8")
+        else:
+            if args.text is not None:
+                source_text = args.text
+            elif args.stdin or args.path == "-":
+                source_text = sys.stdin.read()
+            elif args.path is not None:
+                source_text = Path(args.path).read_text(encoding="utf-8")
+            elif not sys.stdin.isatty():
+                source_text = sys.stdin.read()
+            else:
+                parser.error("Provide a source file, --text, or --stdin to 'replica rewrite'.")
+            instruction = args.instruction
+            before_txt = None
+
+        plain_text = False if args.markdown else (True if args.plain_text else None)
+        res = run_byok_pipeline(
+            mode=args.command,
+            instruction=instruction,
+            scene=args.scene,
+            bundle_dir=bundle_dir,
+            to=args.to,
+            topic=args.topic,
+            ics_path=args.ics,
+            date=args.date,
+            shots=args.shots,
+            source_text=source_text,
+            before_text=before_txt,
+            plain_text=plain_text,
+            strict=not args.no_strict,
+            max_retries=max(0, args.max_retries),
+            dry_run=args.dry_run,
+            provider=args.provider,
+            base_url=args.base_url,
+            model=args.model,
+            api_key_env=args.api_key_env,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            timeout=args.timeout,
+        )
+        if args.out is not None and not res["dry_run"] and res["text"]:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(res["text"] + "\n", encoding="utf-8")
+
+        if args.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        elif res["dry_run"]:
+            llm = res["llm"]
+            print(f"# Replica BYOK Dry Run ({res['mode']} | scene={res['scene']})")
+            print(f"provider={llm['provider']} | model={llm['model']} | base_url={llm['base_url']} | key_source={llm['key_source']}")
+            for msg in res["messages"]:
+                print(f"\n--- {msg['role'].upper()} ---\n{msg['content']}")
+        else:
+            if res["privacy_blocked"]:
+                print(
+                    "ERROR: Output blocked by privacy.toml gate after repair retries; raw text withheld.",
+                    file=sys.stderr,
+                )
+            else:
+                print(res["text"])
+                if not res["ok"]:
+                    gate = res["gate"]
+                    print(
+                        f"WARNING: Gate still reported defects={len(gate['must_fix'])} "
+                        f"suggestions={len(gate['suggestions'])} after {res['attempts']} attempt(s).",
+                        file=sys.stderr,
+                    )
+        return 0 if res["ok"] else 1
 
     if args.command == "pack":
         bundle_dir = args.bundle_dir or find_replica_bundle()

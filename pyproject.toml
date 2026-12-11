@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "replica"
-version = "0.2.0"
-description = "Evidence-first personal voice distillation, bilingual stylometric profiling, and deterministic anti-AI-slop gating."
+version = "0.3.0"
+description = "Open-source personal voice library compiler, BYOK LLM voice runner, and deterministic anti-AI-slop outbound gate."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.12"

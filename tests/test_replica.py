@@ -9,8 +9,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from replica.compiler import classify_register, compile_personal_lexicon, compile_voice_kit, load_corpus_documents, select_exemplars
@@ -26,6 +28,7 @@ from replica.linter import (
     mask_protected_spans,
     verify_edit,
 )
+from replica.llm import load_llm_config, resolve_byok_config, run_byok_pipeline
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.packer import analyze_calendar, find_replica_bundle, pack_scene, parse_ics, strip_private_sections
 from replica.stylometry import effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
@@ -923,6 +926,202 @@ class PersonalMaskAndCritiqueTests(unittest.TestCase):
         )
         short_res = lint_text(short_human_note, register="notes")
         self.assertFalse(any(f["rule_id"] == "l1-punctuation-drift" for f in short_res["suggestions"]))
+
+
+class BYOKRunnerTests(unittest.TestCase):
+    def _start_mock_server(self, replies: list[str], *, protocol: str = "openai"):
+        received: list[dict] = []
+        idx = {"n": 0}
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length).decode("utf-8")
+                received.append(
+                    {
+                        "path": self.path,
+                        "auth": self.headers.get("Authorization", ""),
+                        "anthropic_key": self.headers.get("x-api-key", ""),
+                        "body": json.loads(raw),
+                    }
+                )
+                pos = min(idx["n"], len(replies) - 1)
+                idx["n"] += 1
+                text = replies[pos]
+                if protocol == "anthropic":
+                    resp = {"id": "msg_test", "content": [{"type": "text", "text": text}]}
+                else:
+                    resp = {"choices": [{"message": {"role": "assistant", "content": text}}]}
+                payload = json.dumps(resp, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args) -> None:  # noqa: A002
+                return
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        return server, f"http://127.0.0.1:{port}", received
+
+    def test_byok_config_resolution_and_plaintext_key_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td)
+            (bundle / "llm.toml").write_text('[llm]\napi_key = "sk-should-fail"\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_llm_config(bundle)
+
+            (bundle / "llm.toml").write_text(
+                '[llm]\nprovider = "openai"\nbase_url = "https://api.deepseek.com/v1"\nmodel = "deepseek-chat"\napi_key_env = "MY_CUSTOM_KEY"\n',
+                encoding="utf-8",
+            )
+            cfg = resolve_byok_config(bundle_dir=bundle, environ={"MY_CUSTOM_KEY": "sk-demo-env"})
+            self.assertEqual(cfg["provider"], "openai")
+            self.assertEqual(cfg["base_url"], "https://api.deepseek.com/v1")
+            self.assertEqual(cfg["model"], "deepseek-chat")
+            self.assertEqual(cfg["api_key"], "sk-demo-env")
+            self.assertEqual(cfg["key_source"], "MY_CUSTOM_KEY")
+
+            # Auto-detect DeepSeek and local Ollama without key
+            ds = resolve_byok_config(environ={"DEEPSEEK_API_KEY": "ds-test"})
+            self.assertEqual(ds["provider"], "openai")
+            self.assertEqual(ds["model"], "deepseek-chat")
+
+            local = resolve_byok_config(base_url="http://localhost:11434/v1", model="qwen2.5:14b", environ={})
+            self.assertEqual(local["key_source"], "local-endpoint")
+            self.assertEqual(local["model"], "qwen2.5:14b")
+
+            # Dry-run requires no API key
+            dry = run_byok_pipeline(
+                mode="draft",
+                instruction="告诉 Alex 明天 15:00 后有空。",
+                scene="sms",
+                bundle_dir=ROOT / "examples" / "demo_replica",
+                to="Alex",
+                dry_run=True,
+                environ={},
+            )
+            self.assertTrue(dry["ok"])
+            self.assertTrue(dry["dry_run"])
+            self.assertEqual(dry["attempts"], 0)
+            self.assertEqual(len(dry["messages"]), 2)
+            self.assertIn("Alex", dry["messages"][0]["content"])
+            self.assertNotIn("Project-Helios", dry["messages"][0]["content"])
+
+    def test_byok_openai_draft_auto_repairs_slop_and_cli_roundtrip(self) -> None:
+        server, base_url, received = self._start_mock_server(
+            [
+                "值得注意的是，这**不是**普通排期，而是全面赋能协作。顺颂商祺！",
+                "Alex，明早 10 点有冲突，15:00 后我有空，15:30 过一下细节行吗？",
+            ],
+            protocol="openai",
+        )
+        try:
+            env = {
+                "PYTHONPATH": str(ROOT / "src"),
+                "REPLICA_API_KEY": "sk-mock-openai",
+            }
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "replica",
+                    "draft",
+                    "--bundle",
+                    str(ROOT / "examples" / "demo_replica"),
+                    "--scene",
+                    "sms",
+                    "--to",
+                    "Alex",
+                    "--base-url",
+                    f"{base_url}/v1",
+                    "--model",
+                    "demo-model",
+                    "--json",
+                    "约明天 15:30 同步",
+                ],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            out = json.loads(r.stdout)
+            self.assertTrue(out["ok"])
+            self.assertEqual(out["attempts"], 2)
+            self.assertIn("15:30", out["text"])
+            self.assertEqual(len(received), 2)
+            self.assertEqual(received[0]["path"], "/v1/chat/completions")
+            self.assertEqual(received[0]["auth"], "Bearer sk-mock-openai")
+            # Second request includes surgical repair guidance referencing flagged rules
+            self.assertIn("Flagged Gate Findings", received[1]["body"]["messages"][-1]["content"])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_byok_anthropic_rewrite_enforces_numeric_parity_and_privacy_fail_closed(self) -> None:
+        server, base_url, received = self._start_mock_server(
+            [
+                "我们优化了缓存构建流程，速度提升了很多。",
+                "加完清单校验后，冷构建排查从 40 分钟降到 6 分钟，脚本在 https://example.org/build-check。",
+            ],
+            protocol="anthropic",
+        )
+        try:
+            source = "您好！值得注意的是，我们持续赋能构建闭环：冷构建排查耗时从 40 分钟降至 6 分钟，详情见 https://example.org/build-check。"
+            res = run_byok_pipeline(
+                mode="rewrite",
+                instruction="改成简短直接的邮件口吻",
+                scene="email",
+                bundle_dir=ROOT / "examples" / "demo_replica",
+                source_text=source,
+                provider="anthropic",
+                base_url=base_url,
+                model="claude-sonnet-4-5",
+                environ={"ANTHROPIC_API_KEY": "ak-mock-test"},
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["attempts"], 2)
+            self.assertIn("40", res["text"])
+            self.assertIn("https://example.org/build-check", res["text"])
+            self.assertEqual(received[0]["path"], "/v1/messages")
+            self.assertEqual(received[0]["anthropic_key"], "ak-mock-test")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        # Privacy leak remains fail-closed and withholds text if model keeps leaking
+        leak_res = run_byok_pipeline(
+            mode="draft",
+            instruction="同步下周安排",
+            scene="sms",
+            bundle_dir=ROOT / "examples" / "demo_replica",
+            max_retries=1,
+            caller=lambda _msgs, _cfg: "下周二把 Project-Helios 的压测发你。",
+        )
+        self.assertFalse(leak_res["ok"])
+        self.assertTrue(leak_res["privacy_blocked"])
+        self.assertEqual(leak_res["text"], "")
+
+    def test_eml_corpus_ingestion(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            eml = Path(td) / "sent_update.eml"
+            eml.write_text(
+                "From: sender@example.org\n"
+                "To: peer@example.org\n"
+                "Subject: Build check\n"
+                "Content-Type: text/plain; charset=utf-8\n\n"
+                "你好，昨天我们把发布前清单校验合并进主干了，冷构建排查从 40 分钟降到 6 分钟。\n",
+                encoding="utf-8",
+            )
+            docs = load_corpus_documents(Path(td))
+            self.assertEqual(len(docs), 1)
+            self.assertEqual(docs[0]["register"], "email")
+            self.assertIn("40 分钟降到 6 分钟", docs[0]["text"])
 
 
 if __name__ == "__main__":

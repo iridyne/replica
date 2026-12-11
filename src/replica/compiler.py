@@ -11,7 +11,7 @@ from pathlib import Path
 from .linter import DEFAULT_MANNERED_JARGON, REGISTER_L1_LIMITS, lint_text
 from .stylometry import parse_corpus_file, profile_texts
 
-_SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl"})
+_SUPPORTED_SUFFIXES = frozenset({".md", ".txt", ".html", ".htm", ".jsonl", ".eml"})
 _SKIP_DIRS = frozenset({"__pycache__", "node_modules"})
 
 _YAML_FRONTMATTER_RE = re.compile(r"\A---\s*\n.*?\n---\s*(?:\n|$)", re.DOTALL)
