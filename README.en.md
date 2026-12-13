@@ -11,15 +11,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**Feed your own notes and past emails to your AI Agent. Make Claude Code, Codex, Cursor (or any BYOK model) write in your real voice—stripping AI slop and unanchored boasts while preserving every number, URL, and relationship.**
+**Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—gating AI clichés, unanchored boasts, and private terms before anything ships.**
 
-> Pure Python 3.12+ stdlib with zero third-party dependencies, built **Agent-first** for coding-agent harnesses. Ships methodology, deterministic gates, native Claude Code hooks, synthetic fixtures, and pinned open benchmarks only—zero pre-baked personal data or secrets.
+> Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/` and enforce outbound quality mechanically via deterministic gates and a native Claude Code `PostToolUse` hook.
 
 ---
 
 ## 10-Second Diff: Why Generic Humanizers Still Fail High-Stakes Writing
 
-Low-stakes calendar demos hide what actually kills credibility in real life. In cold outreach and resumes, **two foreign AI buzzwords or one unanchored self-coined phrase** send your email straight to the trash. Here is the exact line-by-line Git Diff and mathematical attribution:
+In cold outreach, resumes, and technical proposals, **two foreign AI buzzwords or one unanchored self-coined phrase** can sink credibility in ten seconds:
 
 <p align="center">
   <img src="docs/assets/diff-anatomy-en.svg" alt="Replica Git Diff & Mathematical Attribution Anatomy" width="100%"/>
@@ -35,7 +35,7 @@ Low-stakes calendar demos hide what actually kills credibility in real life. In 
 
 ## 30-Second Setup for Your AI Agent (Primary Mode: Claude Code / Codex / Cursor)
 
-No CLI memorization required—install once and let your coding agent run the full loop automatically.
+Install once and trigger directly in natural language from your coding agent.
 
 ```text
 # Zero-terminal: paste directly into Claude Code / Codex / Cursor
@@ -150,7 +150,7 @@ Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses p
 
 - **No AI-Detector Evasion**: Never targets probabilistic detectors or synonym-spinning.
 - **No Diary Bleed**: Strips `private` sections by default; `privacy.toml` fails closed.
-- **Explicit Scope Honesty & Strict Dogfooding**: `v0.4.3` ships input-medium trust & output-casualness isolation (`media.py`), inspectable readiness diagnostics & holdout self-test (`replica status`), personal log-odds heuristic scoring (`replica score`), L1+L2+L3 extraction, 80/20 sealed holdouts, 3-arm blind `arena`, Claude Code `PostToolUse` hook, and 0-FP session-trace mining; all open limitations (heuristic prior table ceiling, anti-Goodhart guard, unpublished live BYOK multi-author `arena` runs, and substance-layer STAR depth beyond voice hygiene) are documented transparently in [`docs/dogfooding-log.md`](docs/dogfooding-log.md) and [`ROADMAP.md`](ROADMAP.md).
+- **Explicit Scope Boundaries**: Deterministic gates cover lexical/structural style, numeric/URL parity, and fail-closed privacy; open limitations—heuristic prior table ceiling, anti-Goodhart guards, unpublished live BYOK multi-author `arena` leaderboards, and substance-layer STAR depth beyond voice hygiene—are documented transparently in [`docs/dogfooding-log.md`](docs/dogfooding-log.md) and [`ROADMAP.md`](ROADMAP.md).
 
 | Document | Scope |
 |---|---|
