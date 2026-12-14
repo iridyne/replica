@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .critique import format_critiques_markdown, load_critiques
+from .induce import load_bundle_principles
 from .linter import REGISTER_L1_LIMITS, load_personal_lexicon, load_privacy_config
 from .media import get_output_scene_spec
 
@@ -290,6 +291,7 @@ def pack_scene(
     if compact:
         lines = [
             f"# Replica Compact Packet (`{scene}` | reg=`{register}` | casualness=`{scene_spec['casualness']}` | tiers=`{sorted(allowed_tiers)}` | caps: `、`≤{limits['、']} `；`≤{limits['；']} `——`≤{limits['——']} `（）`≤{limits['（）']})",
+            "LAYER0_FLOOR: 80% ASD-STE100 (short clauses, active voice, 1 point/clause, keep essential qualifiers) + zero ZH calques ('API 契约/差异评论/底稿/卡点') or dangling '针对…' clauses.",
         ]
         if privacy_cfg["blocked_terms"] or privacy_cfg["blocked_patterns"]:
             lines.append(
@@ -313,6 +315,10 @@ def pack_scene(
             lines.extend(["", "## Exemplars", *exemplars])
         if critiques:
             lines.extend(["", "## Critiques", format_critiques_markdown(critiques)])
+        norm_p = load_bundle_principles(bundle_dir)
+        if norm_p and norm_p.get("principles"):
+            p_lines = [f"- {r['statement']}" for r in norm_p["principles"]]
+            lines.extend(["", "## Normative Principles", *p_lines])
         markdown = "\n".join(lines).strip() + "\n"
         return {
             "scene": scene,
@@ -348,6 +354,18 @@ def pack_scene(
             f"- **Personal Lexicon Mask Active**: `{len(lexicon_cfg['zero_hit_terms'])}` zero-hit AI idioms derived from `{lexicon_cfg['corpus_non_ws_chars']}` corpus chars will be flagged by `replica check`."
         )
 
+    lines.extend(
+        [
+            "",
+            "## 1b. Layer 0 Readability Floor (80% ASD-STE100 + Anti-Calque)",
+            "",
+            "- **80% STE Structural Core**: Keep clauses short (`<=20` EN words / `<=25` ZH chars), 1 point per clause, active voice (`who + concrete verb + object`), 1 term = 1 meaning, condition before action (`如果/当…，再…`), and zero hollow light verbs (`进行了优化` / `performed an optimization of`).",
+            "- **20% Domain Flexibility**: Keep standard technical identifiers (`PostToolUse`, `cgroup`, `MCP`) and honest epistemic/statistical qualifiers (`假说`, `约 91%`, `~`, `FP`) intact.",
+            "- **Zero Chinese Grammar Defects or Calques**: Close every `针对…` / `排查出…` clause with an explicit noun head (`…的问题 / …的原因`); ensure valid subject-verb pairs (a proposal document cannot `试运行`); keep coordinate objects symmetric; ban literal English calques (`API 契约`, `差异评论`, `交卷契约`, `证据底稿`, `人工确认卡点`).",
+            "- **No Self-Sabotaging Disclaimers**: Never open READMEs or pitches with neurotic disclaimers (`明确边界：规则判断不了…`).",
+        ]
+    )
+
     lines.extend(["", "## 2. Identity Anchors (Privacy-Filtered)", ""])
     if identity_txt.strip():
         lines.append(identity_txt.strip())
@@ -377,6 +395,12 @@ def pack_scene(
 
     if critiques:
         lines.extend(["", "## 6. Author Critique Precedents (Post-Draft Self-Audit)", "", format_critiques_markdown(critiques)])
+
+    norm_p = load_bundle_principles(bundle_dir)
+    if norm_p and norm_p.get("principles"):
+        lines.extend(["", "## 6b. Induced Normative Quality Principles", ""])
+        for r in norm_p["principles"]:
+            lines.append(f"- **`{r['id']}`**: {r['statement']}")
 
     lines.extend(
         [

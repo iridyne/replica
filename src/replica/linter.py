@@ -91,6 +91,30 @@ DEFAULT_MANNERED_JARGON = (
     "更优解",
     "管用",
     "红线",
+    "差异评论",
+    "API 契约",
+    "接口契约",
+    "交卷契约",
+    "证据底稿",
+    "一页结论",
+    "人工确认卡点",
+    "确认卡点",
+    "审批卡点",
+    "慢而随机",
+    "赋能底座",
+    "心智沉淀",
+    "生态底座",
+)
+
+LAYER0_RULE_IDS = frozenset(
+    {
+        "zh-dangling-preposition-clause",
+        "zh-subject-verb-mismatch",
+        "zh-translationese-calque",
+        "zh-self-deprecating-disclaimer",
+        "en-ai-antithesis",
+        "en-ste-hollow-verb",
+    }
 )
 
 REGISTER_L1_LIMITS = {
@@ -162,6 +186,34 @@ _ESSAY_ENUM_SCAFFOLD_RE = re.compile(
 _TRANSLATIONESE_SHELL_RE = re.compile(
     r"(?:受到[^，。！？\n]{1,12}的(?:关注|重视|挑战)|以一种[^，。！？\n]{2,12}的(?:方式|形式))"
 )
+# Layer 0 (80% ASD-STE100 + Chinese Anti-Grammar-Defect / Anti-Calque + Bilingual De-Slop)
+_ZH_DANGLING_PREPOSITION_RE = re.compile(
+    r"(?:针对(?![^，,。；\n]{1,52}(?:问题|痛点|瓶颈|情况|场景|现象|缺陷|隐患|风险|难题|短板|需求|挑战|限制|差异))[A-Za-z0-9\u4e00-\u9fff +/_.-]{4,46}(?:易错|较慢|缓慢|慢而随机|不稳定|偏高|偏低|过高|过低|困难|繁琐|严重|滞后|混乱|冗长|低效|耗时(?:长|久)?|不一致|不兼容|不可控|难维护)[，,]"
+    r"|针对(?![^，,。；\n]{1,52}(?:问题|痛点|瓶颈|情况|场景|现象|缺陷|隐患|风险|难题|短板|需求|挑战|限制|差异))[^，,。；\n]{2,20}(?:缺|缺乏|缺少)[^，,。；\n]{2,22}[，,]"
+    r"|(?:针对|排查出|定位出)(?![^，,。；\n]{2,56}(?:问题|痛点|原因|根因|缺陷|隐患|瓶颈|情况|现象|漏洞|故障|风险|难题|场景))[^，,。；\n]{4,40}(?:导致|引发|造成)[^，,。；\n]{2,20}[，,])"
+)
+_ZH_SUBJECT_VERB_MISMATCH_RE = re.compile(
+    r"(?:(?:提案|假说|草案|提议|方案文档|设计文档|调研报告)(?:已|已经|在生产环境|在线上)?(?:试运行|上线运行|稳定运行|平稳运行|投入运行|并网运行)"
+    r"|(?:拦截|阻断|屏蔽|过滤)[^，。；\n]{1,18}(?:与|和|及)(?:丢|漏|缺|少)(?:数字|链接|参数|字段|上下文))"
+)
+_ZH_TRANSLATIONESE_CALQUE_RE = re.compile(
+    r"(?:差异评论|API\s*契约|接口契约|交卷契约|证据底稿|一页结论|(?:人工)?确认卡点|审批卡点|慢而随机|赋能底座|心智沉淀|生态底座)"
+)
+_ZH_SELF_DEPRECATING_DISCLAIMER_RE = re.compile(
+    r"(?:^|\n)\s*(?:[*>-]+\s*)?(?:明确边界|先声明边界|能力边界声明|免责边界)[：:]\s*[^。\n]{0,36}(?:判断不了|解决不了|无法判断|不能替代|不负责)"
+)
+_EN_AI_ANTITHESIS_RE = re.compile(
+    r"\b(?:[Ii]t(?:'s|\s+is)\s+not\s+just\s+[^.,;\n]{2,45}\s*(?:—|--|-|,)\s*it(?:'s|\s+is)\b"
+    r"|[Nn]ot\s+only\s+does\s+it\b[^.\n]{4,60}\bbut\s+it\s+also\b"
+    r"|[Ss]ay\s+goodbye\s+to\s+[A-Za-z])"
+)
+_EN_STE_HOLLOW_VERB_RE = re.compile(
+    r"\b(?:delve[sd]?\s+into|in\s+today's\s+fast-paced|serves?\s+as\s+a\s+testament\s+to"
+    r"|plays?\s+a\s+pivotal\s+role\s+in|unlock(?:s|ed|ing)?\s+the\s+full\s+potential\s+of"
+    r"|perform(?:ed|s|ing)?\s+an?\s+(?:optimization|analysis|investigation|enhancement|assessment)\s+of"
+    r"|conduct(?:ed|s|ing)?\s+an?\s+(?:optimization|investigation|enhancement)\s+of)\b",
+    re.IGNORECASE,
+)
 _PR_SPIN_DRAWBACK_RE = re.compile(r"(?:(?:明确的|一定的)?时代局限|故意放弃了|战略性放弃|战略取舍)")
 _PRO_CUE_RE = re.compile(r"(?:好处是|优点是)")
 _CON_CUE_RE = re.compile(r"(?:坏处|缺点|劣势|代价|局限|不足|问题在于|问题是|撑不住|没做|风险)")
@@ -174,7 +226,8 @@ _THREE_STEP_PIPELINE_RE = re.compile(r"先[^。！？\n]{4,}再[^。！？\n]{4,
 _LONG_PRE_MODIFIER_RE = re.compile(
     r"(?:(?:一个|一种|一套|一项)(?:能够|可以|用于|用来|面向|基于|具备|围绕)[^，。；！？\n()（）]{10,}的[\u4e00-\u9fff]{2,6}"
     r"|(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的(?:(?![你我他它])[\u4e00-\u9fff]){2,5}的[\u4e00-\u9fff]{2,6}"
-    r"|(?:通过|基于|围绕|针对|面向|实现|用于)(?:(?![了过着])[\u4e00-\u9fff]){14,}的[\u4e00-\u9fff]{2,6})"
+    r"|(?:通过|基于|围绕|面向|实现|用于)(?:(?![了过着])[\u4e00-\u9fff]){14,}的[\u4e00-\u9fff]{2,6}"
+    r"|针对(?:(?![了过着])[\u4e00-\u9fff]){14,}的(?!(?:问题|痛点|瓶颈|情况|场景|现象|缺陷|隐患|风险|难题|原因|根因)(?:[，,。；]|$))[\u4e00-\u9fff]{2,6})"
 )
 _TOPIC_SHELL_RE = re.compile(
     r"(?:^|(?<=[。！？]))\s*(?:对于[^，。\n]{2,14}(?:来说|而言)|就[^，。\n]{2,12}而言|在[^，。\n]{2,12}方面)[，,]"
@@ -412,6 +465,67 @@ def lint_text(
             suggestions.append(
                 _finding("suggestion", "zh-translationese-shell", lineno, raw_line, "Unpack English translationese shell ('以一种…的方式' / '受到…的关注') into direct Chinese.")
             )
+        if _ZH_DANGLING_PREPOSITION_RE.search(stripped_m):
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "zh-dangling-preposition-clause",
+                    lineno,
+                    raw_line,
+                    "Layer 0 grammar: close '针对… / 排查出…导致…' with an explicit noun head ('…的问题 / …的原因') before the comma.",
+                )
+            )
+        if _ZH_SUBJECT_VERB_MISMATCH_RE.search(stripped_m):
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "zh-subject-verb-mismatch",
+                    lineno,
+                    raw_line,
+                    "Layer 0 grammar: fix subject-verb or parallel-object mismatch (a document/proposal cannot '试运行'; keep coordinate objects grammatically symmetric).",
+                )
+            )
+        m_calque = _ZH_TRANSLATIONESE_CALQUE_RE.search(stripped_m)
+        if m_calque:
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "zh-translationese-calque",
+                    lineno,
+                    m_calque.group(0),
+                    f"Layer 0 anti-calque: replace machine-translated jargon '{m_calque.group(0)}' with idiomatic Chinese engineering phrasing and closed action-effect.",
+                )
+            )
+        if _ZH_SELF_DEPRECATING_DISCLAIMER_RE.search(stripped_m):
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "zh-self-deprecating-disclaimer",
+                    lineno,
+                    raw_line,
+                    "Layer 0 framing: drop self-deprecating '明确边界：判断不了…' disclaimer; state concrete capabilities and scope directly.",
+                )
+            )
+        if _EN_AI_ANTITHESIS_RE.search(stripped_m):
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "en-ai-antithesis",
+                    lineno,
+                    raw_line,
+                    "Layer 0 / kill-ai-slop: replace 'It's not just X — it's Y' or 'Say goodbye to X' copywriting cliché with a direct factual statement.",
+                )
+            )
+        if _EN_STE_HOLLOW_VERB_RE.search(stripped_m):
+            suggestions.append(
+                _finding(
+                    "suggestion",
+                    "en-ste-hollow-verb",
+                    lineno,
+                    raw_line,
+                    "Layer 0 (80% ASD-STE100): replace hollow light-verb nominalization or AI filler ('performed an optimization of', 'delve into') with a concrete active verb.",
+                )
+            )
         if register == "sms" and _SMS_FORMAL_WRAPPER_RE.search(stripped_m):
             suggestions.append(
                 _finding("suggestion", "sms-formal-wrapper", lineno, raw_line, "Drop formal letter wrapper ('您好/顺颂商祺/盼复') in SMS/IM replies.")
@@ -582,8 +696,32 @@ def _extract_fact_tokens(text: str) -> Counter[str]:
     return tokens
 
 
+def detect_layer0_issues(text: str) -> list[dict]:
+    """Return Layer-0 (80% ASD-STE100 + Chinese anti-grammar-defect/anti-calque) findings on masked prose."""
+    masked = mask_protected_spans(text, mask_quotes=True)
+    issues: list[dict] = []
+    specs = (
+        ("zh-dangling-preposition-clause", _ZH_DANGLING_PREPOSITION_RE),
+        ("zh-subject-verb-mismatch", _ZH_SUBJECT_VERB_MISMATCH_RE),
+        ("zh-translationese-calque", _ZH_TRANSLATIONESE_CALQUE_RE),
+        ("zh-self-deprecating-disclaimer", _ZH_SELF_DEPRECATING_DISCLAIMER_RE),
+        ("en-ai-antithesis", _EN_AI_ANTITHESIS_RE),
+        ("en-ste-hollow-verb", _EN_STE_HOLLOW_VERB_RE),
+    )
+    for rule_id, pat in specs:
+        for m in pat.finditer(masked):
+            issues.append(
+                {
+                    "rule_id": rule_id,
+                    "line": _line_number_at(text, m.start()),
+                    "quote": m.group(0).strip()[:80],
+                }
+            )
+    return issues
+
+
 def verify_edit(before: str, after: str) -> dict:
-    """Verify factual parity (numbers, URLs, inline code) and reject second-order slop swaps."""
+    """Verify factual parity (numbers, URLs, inline code) and reject second-order slop or calque swaps."""
     b_tokens = _extract_fact_tokens(before)
     a_tokens = _extract_fact_tokens(after)
 
@@ -592,9 +730,22 @@ def verify_edit(before: str, after: str) -> dict:
 
     before_masked = mask_protected_spans(before, mask_quotes=True)
     after_masked = mask_protected_spans(after, mask_quotes=True)
-    b_anti = Counter(m.group(0) for m in _ANTITHESIS_RE.finditer(before_masked))
-    a_anti = Counter(m.group(0) for m in _ANTITHESIS_RE.finditer(after_masked))
-    second_order_slop = sorted((a_anti - b_anti).elements())
+    second_order_pats = (
+        _ANTITHESIS_RE,
+        _ZH_DANGLING_PREPOSITION_RE,
+        _ZH_SUBJECT_VERB_MISMATCH_RE,
+        _ZH_TRANSLATIONESE_CALQUE_RE,
+        _EN_AI_ANTITHESIS_RE,
+        _EN_STE_HOLLOW_VERB_RE,
+    )
+    b_slop: Counter[str] = Counter()
+    a_slop: Counter[str] = Counter()
+    for pat in second_order_pats:
+        for m in pat.finditer(before_masked):
+            b_slop[m.group(0).strip()] += 1
+        for m in pat.finditer(after_masked):
+            a_slop[m.group(0).strip()] += 1
+    second_order_slop = sorted((a_slop - b_slop).elements())
 
     return {
         "ok": not (dropped or fabricated or second_order_slop),

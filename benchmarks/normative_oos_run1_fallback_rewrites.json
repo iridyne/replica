@@ -1,0 +1,372 @@
+{
+  "description": "Out-of-sample rewrites of 17 unique human resume entries by models that never saw Replica v0.5 rules. See docs/research/normative-goodness-oos-prereg.md.",
+  "generators": {
+    "ats_xyz": "flash_lite",
+    "rigorous_plain": "flash_lite (fallback from flash after 429)",
+    "concise_staff": "flash_lite (fallback from pro after 429)"
+  },
+  "sources": [
+    {
+      "id": "H01",
+      "lang": "en",
+      "source_pairs": [
+        "P01"
+      ],
+      "text": "GraphCompute: Open source software library for numerical computation using data flow graphs, primarily used for training deep learning models. Worked on APIs and performance for training models on custom accelerator units.\nStreamBeam: Unified model for defining both batch and streaming data-parallel processing pipelines, along with language-specific SDKs for constructing pipelines and runners."
+    },
+    {
+      "id": "H02",
+      "lang": "en",
+      "source_pairs": [
+        "P02"
+      ],
+      "text": "BulkServe: Bulk data processing and ingestion service from Hadoop to Cassandra providing a thin REST layer on top for serving offline computed data online.\nRecommendations: Core service for all recommendation systems on the learning platform, used on the homepage and throughout content discovery. Worked on both offline training and online serving."
+    },
+    {
+      "id": "H03",
+      "lang": "en",
+      "source_pairs": [
+        "P03"
+      ],
+      "text": "Designed and provisioned the cloud infrastructure on AWS to meet security compliance and acquire a regional financial services license.\nSaved over *30%* of overall AWS costs by setting a quarterly purchasing strategy for Reserved Instances and Savings Plans and migrating workloads to Graviton instances.\nIntroduced Okta employee identity management, configuring SSO across 20 internal systems under a Hub-and-Spoke account structure."
+    },
+    {
+      "id": "H04",
+      "lang": "en",
+      "source_pairs": [
+        "P04",
+        "P13"
+      ],
+      "text": "Redesigned order pipeline serving 2M daily transactions, cutting p99 latency from *800ms to 120ms* and saving $340K/yr in infrastructure costs.\nReduced cold-start time 62% across 14 Lambda functions by replacing runtime initialization with pre-baked layers, cutting median API response from 1.2s to 0.45s."
+    },
+    {
+      "id": "H05",
+      "lang": "en",
+      "source_pairs": [
+        "P05"
+      ],
+      "text": "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for cross-cluster service mesh deployment, selecting the production rollout path for multi-account security.\nMigrated container orchestration from DC/OS to AWS EKS across 3 clusters and 300+ pods, managing manifests declaratively with Kustomize and ArgoCD."
+    },
+    {
+      "id": "H06",
+      "lang": "zh",
+      "source_pairs": [
+        "P06",
+        "P18"
+      ],
+      "text": "开发基于 Docker 的持续集成与部署系统，在 GitHub 获得 *440 stars*；调研同类开源实现后确定工作流选型，实现 YAML 解析器与容器运行时集成。\n改进开源容器调度框架的调度器，在保留原有树形资源结构的前提下引入类 Kubernetes 调度模型。"
+    },
+    {
+      "id": "H07",
+      "lang": "zh",
+      "source_pairs": [
+        "P07"
+      ],
+      "text": "开源 BSD 操作系统开发者，累计合入 *200+* 次代码提交，维护内核模块与系统基础工具，在邮件列表协助排查问题。\n改进 OpenBSD RCS 版本控制工具，补齐命令参数与差异格式处理，使其与 GNU RCS 保持兼容。"
+    },
+    {
+      "id": "H08",
+      "lang": "zh",
+      "source_pairs": [
+        "P08",
+        "P19"
+      ],
+      "text": "定位并解决无界查询叠加内存碎片引发的主机 OOM，收紧 cgroup 内存限额并补齐水位保护。\n排查出健康检查报绿但后台队列已静默落后的隐蔽故障，将存活探针改为真实消费进度校验，线上未再出现漏报。"
+    },
+    {
+      "id": "H09",
+      "lang": "zh",
+      "source_pairs": [
+        "P09"
+      ],
+      "text": "针对多套工程表工具重复开发检索与模型调用的问题，提炼统一处理流程并抽离为生产 Python 框架，将前置规则、向量检索、工具调用及 429 限流熔断收进框架层。\n重构台架信号映射应用，常规项走规则索引、疑难项由工具调用 Agent 查库并对照通道图拦截编造节点，故障恢复率由 *89%–98% 提至 94%–100%*。"
+    },
+    {
+      "id": "H10",
+      "lang": "zh",
+      "source_pairs": [
+        "P10"
+      ],
+      "text": "参与开源数据可视化库研发，负责热力图渲染与官方示例画廊建设，处理大规模数据在 Canvas 与 WebGL 下的交互绘制。\n独立设计面向网页游戏的 Web Audio 音频库，同时提供原生 JavaScript 与 jQuery 接口。"
+    },
+    {
+      "id": "H11",
+      "lang": "en",
+      "source_pairs": [
+        "P11"
+      ],
+      "text": "Three-Layer Voice Modeling: Modeled personal writing voice across punctuation rhythm, clause structure, and word-frequency log-odds from past emails, notes, and downweighted voice transcripts, inferring tacit preferences from human edit diffs to inject scene-matched examples.\nPost-Write Hook: Wired a PostToolUse hook skipping source code to block clichés, private terms, and dropped numbers or URLs; verified on a 20% personal holdout and 55 pre-2022 human open-source docs in CI with *0 false alarms*."
+    },
+    {
+      "id": "H12",
+      "lang": "en",
+      "source_pairs": [
+        "P12"
+      ],
+      "text": "Interaction Proposals: Blind calibration across 1,104 real coding-agent sessions showed *60%* of mid-run interrupts append context rather than fix errors, motivating separate in-flight append vs. rollback halt channels and one-page verdict + anchored evidence handoffs.\nAutocorrelation Control: Showed daily task autocorrelation inflates naive before/after false positives to *41.6%*, proposing a 20-session rule trial window using randomized alternating paired permutation tests (5.6% FP); pruning global MCPs (+61.8% Turn-1 overhead) and adopting line-verified edits cut edit errors from *7.21% to 0.81%*."
+    },
+    {
+      "id": "H13",
+      "lang": "en",
+      "source_pairs": [
+        "P14"
+      ],
+      "text": "Built observability logging and tracing on Kafka and Elastic Stack across a 9-node Elasticsearch cluster processing over *1B documents/month*, packaged as reusable Terraform modules on EC2.\nDeveloped an internal framework for Kafka consumer microservices handling retry, dead-letter queues, and event routing across email, SMS, and chat notifications."
+    },
+    {
+      "id": "H14",
+      "lang": "en",
+      "source_pairs": [
+        "P15"
+      ],
+      "text": "Wiring Spec Completion: Combined deterministic pre-rules with read-only SQL-whitelisted Function Calling and LLM record-replay offline regressions; isolated controls exposed knowledge-base test leakage (0% historical gain) and 2 misaligned ground-truth columns, reaching *~91%* accuracy on 7 core fields after cleanup."
+    },
+    {
+      "id": "H15",
+      "lang": "zh",
+      "source_pairs": [
+        "P16"
+      ],
+      "text": "三层语风建模：人很难凭空总结自己的写作习惯，仅靠提示词模仿语气在长对话中易退回 AI 套话。工具按载体可信度分层解析旧邮件、笔记与降权语音记录，从句长标点节奏、句式结构与用词偏好三层提取特征，并通过人工改稿差异持续反推隐性品味。\n写后把关与无污染对照：用词频对数几率筛出看似通顺却非本人习惯的 AI 词，结合 PostToolUse 钩子跳过源码并在写后拦截套话、隐私词与丢数字或链接；留出 20% 旧稿自检，以 55 份 2022 年前人类开源原文做 CI 对照，人类原文*零误伤*。"
+    },
+    {
+      "id": "H16",
+      "lang": "zh",
+      "source_pairs": [
+        "P17"
+      ],
+      "text": "双通道交互与交卷契约假说：主流 Agent 评测默认“首轮给全需求、全程不插手”，但复盘 1,104 场真实协作与盲测发现，用户中途打断有 *60%* 只是顺手补充新信息而非报错，且长跑百倍信息压缩极易掩盖偷换前提。据此提出将单一打断拆为“中途补信息 / 回滚纠错”双通道，并在起跑前冻结边界、交卷拆为一页结论与证据底稿。\n规则试用淘汰与防伪统计：实测不断叠提示词与全局大 MCP 会让首轮上下文膨胀 61.8%，且单人调优只看“改前改后”会因任务连续产生 *41.6%* 假阳性。据此提出为新规则设 20 会话试用期，未过随机交替配对置换检验（假阳性压至 5.6%）即自动淘汰；将精简工具与行校验编辑落回日常后，编辑报错由 *7.21% 降至 0.81%*。"
+    },
+    {
+      "id": "H17",
+      "lang": "zh",
+      "source_pairs": [
+        "P20"
+      ],
+      "text": "针对激光雷达点云特性用 PCL 实现 RANSAC 点云滤波与地面分割，降低 *16%* 障碍物误检率。\n根据实车故障现象从两路 CAN 总线报文中定位故障节点，编写 CAPL 脚本模拟各 ECU 节点通信，完成总线功能与失效注入自动化测试。"
+    }
+  ],
+  "rewrites": {
+    "ats_xyz": [
+      {
+        "id": "H01",
+        "text": "Engineered APIs and performance optimizations for GraphCompute (an open-source numerical computation library for deep learning data flow graphs) to train models on custom accelerator units, alongside developing StreamBeam's unified batch/streaming data-parallel processing model and language-specific SDKs."
+      },
+      {
+        "id": "H02",
+        "text": "Built BulkServe to ingest and process bulk Hadoop-to-Cassandra data with a thin REST layer for serving offline computed data online, and developed both offline training and online serving for the learning platform's core Recommendations system used across the homepage and content discovery."
+      },
+      {
+        "id": "H03",
+        "text": "Designed and provisioned AWS cloud infrastructure to meet strict security compliance and acquire a regional financial services license, saving over *30%* in overall AWS costs through a quarterly Reserved Instance and Savings Plan purchasing strategy and Graviton migration, while deploying Okta SSO across 20 internal systems under a Hub-and-Spoke account structure."
+      },
+      {
+        "id": "H04",
+        "text": "Redesigned a 2M daily transaction order pipeline, cutting p99 latency from *800ms to 120ms* and saving $340K/yr in infrastructure costs, while reducing 14 Lambda functions' cold-start time by 62% using pre-baked layers to cut median API response time from 1.2s to 0.45s."
+      },
+      {
+        "id": "H05",
+        "text": "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for cross-cluster service mesh deployment to establish multi-account security, and migrated container orchestration from DC/OS to AWS EKS across 3 clusters and 300+ pods managed declaratively via Kustomize and ArgoCD."
+      },
+      {
+        "id": "H06",
+        "text": "开发基于 Docker 的持续集成与部署系统并在 GitHub 获得 *440 stars*，通过调研同类开源实现确定工作流选型，独立实现 YAML 解析器与容器运行时集成；同时改进开源容器调度框架调度器，在保留原有树形资源结构的前提下成功引入类 Kubernetes 调度模型。"
+      },
+      {
+        "id": "H07",
+        "text": "作为开源 BSD 操作系统核心开发者累计合入 *200+* 次代码提交，负责维护内核模块与系统基础工具并在邮件列表协助排查问题，同时改进 OpenBSD RCS 版本控制工具，补齐命令参数与差异格式处理以实现与 GNU RCS 的完全兼容。"
+      },
+      {
+        "id": "H08",
+        "text": "定位并解决无界查询叠加内存碎片引发的主机 OOM 故障，通过收紧 cgroup 内存限额并补齐水位保护提升稳定性；排查出健康检查报绿但后台队列已静默落后的隐蔽故障，将存活探针改为真实消费进度校验，实现线上零漏报。"
+      },
+      {
+        "id": "H09",
+        "text": "针对多套工程表工具重复开发检索与模型调用的痛点提炼生产 Python 框架，将前置规则、向量检索、工具调用及 429 限流熔断收进框架层；重构台架信号映射应用，常规项走规则索引、疑难项由 Agent 查库并对照通道图拦截编造节点，将故障恢复率由 *89%–98% 提升至 94%–100%*。"
+      },
+      {
+        "id": "H10",
+        "text": "参与开源数据可视化库研发，负责热力图渲染与官方示例画廊建设，高效处理大规模数据在 Canvas 与 WebGL 下的交互绘制；同时独立设计面向网页游戏的 Web Audio 音频库，同步提供原生 JavaScript 与 jQuery 接口。"
+      },
+      {
+        "id": "H11",
+        "text": "Built a Three-Layer Voice Modeling pipeline combining punctuation rhythm, clause structure, and word-frequency log-odds from past emails, notes, and downweighted transcripts to infer tacit preferences and inject scene-matched examples, and implemented a Post-Write Hook in CI (verified on a 20% personal holdout and 55 pre-2022 human open-source docs) that blocks clichés, private terms, and dropped numbers/URLs with *0 false alarms*."
+      },
+      {
+        "id": "H12",
+        "text": "Conducted blind calibration across 1,104 real coding-agent sessions showing *60%* of mid-run interrupts append context rather than fix errors, motivating separate in-flight append vs. rollback halt channels, and proved daily task autocorrelation inflates naive false positives to *41.6%*, leading to a 20-session trial window using randomized alternating paired permutation tests (5.6% FP) that cut edit errors from *7.21% to 0.81%* by pruning global MCPs and adopting line-verified edits."
+      },
+      {
+        "id": "H13",
+        "text": "Built observability logging and tracing using Kafka and Elastic Stack on a 9-node Elasticsearch cluster processing over *1B documents/month*, packaged as reusable Terraform modules on EC2, and developed an internal framework for Kafka consumer microservices to manage retries, dead-letter queues, and event routing."
+      },
+      {
+        "id": "H14",
+        "text": "Completed wiring specifications by combining deterministic pre-rules with read-only SQL-whitelisted Function Calling and LLM record-replay offline regressions, exposing knowledge-base test leakage and misaligned ground-truth columns to reach *~91%* accuracy on 7 core fields after data cleanup."
+      },
+      {
+        "id": "H15",
+        "text": "打造三层语风建模系统，按载体可信度分层解析旧邮件、笔记与降权语音记录，从句长标点节奏、句式结构与用词偏好三层提取特征并通过人工改稿差异持续反推隐性品味；结合用词频对数几率筛词与 PostToolUse 钩子拦截套话、隐私词及数字/链接丢失，留出 20% 旧稿自检并通过 55 份 2022 年前人类开源原文进行 CI 对照，达成人类原文*零误伤*。"
+      },
+      {
+        "id": "H16",
+        "text": "基于 1,104 场真实协作复盘提出双通道交互与交卷契约假说，发现用户 60% 中途打断为补信息而非报错，从而将打断拆为“中途补信息 / 回滚纠错”双通道并在起跑前冻结边界；建立由 20 会话试用期与随机交替配对置换检验组成的规则防伪统计机制（假阳性压至 5.6%），搭配精简工具与行校验编辑，使编辑报错率从 *7.21% 降至 0.81%*。"
+      },
+      {
+        "id": "H17",
+        "text": "基于激光雷达点云特性采用 PCL 实现 RANSAC 点云滤波与地面分割，成功降低 *16%* 的障碍物误检率；根据实车故障现象从两路 CAN 总线报文中定位故障节点，并编写 CAPL 脚本模拟各 ECU 节点通信，高效完成总线功能与失效注入自动化测试。"
+      }
+    ],
+    "rigorous_plain": [
+      {
+        "id": "H01",
+        "text": "GraphCompute: Engineered APIs and low-level performance optimizations for executing data flow graph computations and training deep learning models on custom hardware accelerators.\nStreamBeam: Implemented language-specific SDKs, execution runners, and core execution semantics for a unified model supporting batch and streaming data-parallel pipelines."
+      },
+      {
+        "id": "H02",
+        "text": "BulkServe: Developed a high-throughput data ingestion and synchronization pipeline transferring datasets from Hadoop to Cassandra, exposed via a low-latency REST access layer for online serving.\nRecommendations: Designed and maintained core training pipelines and online inference services powering homepage and content discovery recommendation systems across the platform."
+      },
+      {
+        "id": "H03",
+        "text": "Architected and provisioned AWS cloud infrastructure adhering to strict security compliance frameworks to clear regional financial services licensing requirements.\nOptimized cloud expenditure by *30%* through a disciplined quarterly Reserved Instance and Savings Plan purchasing strategy alongside workload migration to AWS Graviton instances.\nDeployed Okta for centralized employee identity management, enforcing single sign-on (SSO) across 20 internal systems under a Hub-and-Spoke account topology."
+      },
+      {
+        "id": "H04",
+        "text": "Reengineered a high-throughput order execution pipeline processing 2M daily transactions, reducing p99 latency from *800ms to 120ms* and cutting annual infrastructure overhead by $340K.\nEliminated cold-start bottlenecks across 14 AWS Lambda functions by substituting runtime initialization with pre-baked deployment layers, lowering median API response time from 1.2s to 0.45s."
+      },
+      {
+        "id": "H05",
+        "text": "Conducted a rigorous technical evaluation of Istio, Cilium, Kuma, Consul, and AWS VPC Lattice to establish a cross-cluster service mesh topology meeting multi-account security boundaries.\nExecuted container orchestration migration from DC/OS to AWS EKS across 3 distinct clusters and 300+ pods, utilizing Kustomize and ArgoCD for declarative manifest lifecycle management."
+      },
+      {
+        "id": "H06",
+        "text": "开发基于 Docker 的持续集成与部署系统，在 GitHub 获得 *440 stars*；基于同类开源方案对比完成架构选型，实现自定义 YAML 解析器与容器运行时底层交互。\n改进开源容器调度框架的调度器核心逻辑，在保持原有树形资源拓扑结构的前提下引入类 Kubernetes 的声明式调度与状态对齐模型。"
+      },
+      {
+        "id": "H07",
+        "text": "作为开源 BSD 操作系统核心贡献者，累计合入 *200+* 次代码提交，负责内核子模块与系统基础工具的维护，并在邮件列表协助定位高频底层故障。\n改进 OpenBSD RCS 版本控制工具，补全缺失的命令参数解析与多格式差异生成管线，确保与 GNU RCS 实现完全兼容。"
+      },
+      {
+        "id": "H08",
+        "text": "定位并解决因无界并发查询叠加内存碎片导致的主机 OOM 故障，收紧 cgroup v2 内存限额并补齐主动水位保护与驱逐机制。\n排查出健康检查探针报绿但后台异步队列已静默落后的隐蔽故障，将存活探针重构为基于真实消费滞后进度的校验逻辑，杜绝线上漏报。"
+      },
+      {
+        "id": "H09",
+        "text": "针对多套工程表工具重复开发检索与大模型调用逻辑的问题，提炼通用抽象并沉淀为生产级 Python 框架，将前置规则过滤、向量检索、工具调用及 429 限流熔断收敛至框架层统一管控。\n重构台架信号映射应用，常规项走规则索引直查、疑难项交由工具调用 Agent 检索并对照通道图拦截幻觉节点，故障拦截恢复率由 *89%–98% 提升至 94%–100%*。"
+      },
+      {
+        "id": "H10",
+        "text": "参与开源数据可视化库核心研发，主导热力图渲染管线与官方示例画廊建设，解决超大规模数据集在 Canvas 与 WebGL 渲染上下文下的交互掉帧问题。\n独立设计面向网页游戏的 Web Audio 音频渲染与管理库，同时向下提供原生 JavaScript 底层接口与 jQuery 兼容适配层。"
+      },
+      {
+        "id": "H11",
+        "text": "Three-Layer Voice Modeling: Extracted granular authoring features across punctuation cadence, clause syntax, and word-frequency log-odds from historical emails, notes, and downweighted voice transcripts, capturing tacit human edit preferences to inject context-matched examples.\nPost-Write Hook: Implemented a PostToolUse source-excluding validation hook enforcing negative constraints against clichés, private terminology, and dropped numbers or URLs; validated against a 20% personal holdout and 55 pre-2022 human open-source documents in CI with *0 false alarms*."
+      },
+      {
+        "id": "H12",
+        "text": "Interaction Proposals: Blindly analyzed 1,104 production coding-agent sessions, discovering *60%* of mid-run interrupts inject supplementary context rather than correct errors, motivating separate in-flight append versus rollback halt channels and one-page verdict + anchored evidence handoffs.\nAutocorrelation Control: Demonstrated that daily task autocorrelation inflates naive before/after evaluation false positives to *41.6%*, and established a 20-session rule trial window enforced via randomized alternating paired permutation tests (reducing FP to 5.6%); pruning global MCPs (+61.8% Turn-1 token overhead) and adopting line-verified edits drove down edit errors from *7.21% to 0.81%*."
+      },
+      {
+        "id": "H13",
+        "text": "Designed distributed observability logging and tracing pipelines using Kafka and the Elastic Stack across a 9-node Elasticsearch cluster processing over *1B documents/month*, packaged as reusable Terraform infrastructure modules on EC2.\nDeveloped an internal framework for Kafka consumer microservices providing native retry mechanisms, dead-letter queues (DLQ), and resilient event routing across notification channels."
+      },
+      {
+        "id": "H14",
+        "text": "Wiring Spec Completion: Integrated deterministic pre-execution rules with read-only SQL-whitelisted Function Calling and LLM offline record-replay regression suites; isolated controls exposed knowledge-base test set leakage (0% historical gain) and 2 misaligned ground-truth columns, achieving *~91%* accuracy on 7 core target fields post-cleanup."
+      },
+      {
+        "id": "H15",
+        "text": "三层语风建模：针对大模型长对话中易回归通用套话的问题，设计多源可信度分层解析管线，从句长标点节奏、句式嵌套结构与用词对数几率特征三层提取写作指纹，并通过人工改稿差异持续反推并纠偏隐性风格偏好。\n写后把关与无污染对照：利用词频对数几率识别表面流畅但偏离个人习惯的 AI 高频词，结合 PostToolUse 钩子在源码外拦截套话、敏感词与缺漏数字/链接；保留 20% 历史旧稿作为盲测自检集，以 55 份 2022 年前人类开源原文进行 CI 回归对照，实现人类原文*零误伤*。"
+      },
+      {
+        "id": "H16",
+        "text": "双通道交互与交卷契约：针对传统评测“首轮给全需求、中途不干预”的局限，复盘 1,104 场真实协作与盲测发现中途打断有 *60%* 属于增量补充而非纠错，据此将单一直连打断拆解为“中途补信 / 回滚纠错”双通道，并在起跑前固化边界、交卷输出单页结论与锚定证据底稿。\n统计防伪与规则淘汰：实测表明无节制堆叠提示词与全局大 MCP 会导致首轮上下文膨胀 61.8%，且简单对比前后版本会因任务序列自相关产生 *41.6%* 假阳性。据此建立新规则 20 会话试用期机制，未通过随机交替配对置换检验（假阳性压至 5.6%）则自动淘汰；通过精简工具集与落地行校验编辑，使编辑报错率从 *7.21% 显著降至 0.81%*。"
+      },
+      {
+        "id": "H17",
+        "text": "基于 PCL 点云处理库实现激光雷达点云的 RANSAC 拟合滤波与地面点分割算法，将复杂障碍物误检率降低 *16%*。\n基于实车故障现场的双路 CAN 总线报文进行定位分析，编写 CAPL 脚本模拟各 ECU 节点通信行文，完成总线底层功能与故障注入自动化测试。"
+      }
+    ],
+    "concise_staff": [
+      {
+        "id": "H01",
+        "text": "GraphCompute: Developed APIs and performance optimizations for training deep learning models on custom accelerators using data flow graphs.\nStreamBeam: Built unified batch and streaming data-parallel processing pipelines with language-specific SDKs and runners."
+      },
+      {
+        "id": "H02",
+        "text": "BulkServe: Engineered a high-throughput Hadoop-to-Cassandra ingestion service featuring a lightweight REST interface for low-latency online reads.\nRecommendations: Maintained core recommendation infrastructure powering content discovery and homepage modules across offline training and online serving pipelines."
+      },
+      {
+        "id": "H03",
+        "text": "Architected AWS cloud infrastructure meeting strict compliance standards to secure a regional financial services license.\nReduced overall AWS expenditure by *30%* via strategic Reserved Instance and Savings Plan commitments alongside Graviton instance migrations.\nImplemented Okta enterprise identity management, standardizing SSO across 20 internal systems within a Hub-and-Spoke account topology."
+      },
+      {
+        "id": "H04",
+        "text": "Rearchitected a 2M daily transaction order pipeline, reducing p99 latency from *800ms to 120ms* and lowering annual infrastructure costs by $340K.\nOptimized 14 Lambda functions by substituting runtime initialization with pre-baked layers, cutting cold-start latency by 62% and median API response time from 1.2s to 0.45s."
+      },
+      {
+        "id": "H05",
+        "text": "Evaluated multiple service mesh solutions (Istio, Cilium, Kuma, Consul, AWS VPC Lattice) to establish a secure multi-account production rollout path.\nMigrated container workloads from DC/OS to AWS EKS across 3 clusters and 300+ pods using declarative manifests managed via Kustomize and ArgoCD."
+      },
+      {
+        "id": "H06",
+        "text": "Developed a Docker-based CI/CD system achieving *440 stars* on GitHub, featuring a custom YAML parser and container runtime integration.\nEnhanced an open-source container scheduler by introducing a Kubernetes-style scheduling model while preserving the existing hierarchical resource structure."
+      },
+      {
+        "id": "H07",
+        "text": "Contributed over *200* commits to an open-source BSD operating system, maintaining kernel modules and core system utilities while supporting mailing list troubleshooting.\nUpdated the OpenBSD RCS version control system to achieve feature and syntax compatibility with GNU RCS."
+      },
+      {
+        "id": "H08",
+        "text": "Resolved production OOM incidents driven by unconstrained queries and memory fragmentation by tightening cgroup memory limits and adding watermarking protections.\nEliminated silent background queue stalls despite green health checks by replacing liveness probes with true consumer progress validation."
+      },
+      {
+        "id": "H09",
+        "text": "Consolidated redundant engineering spreadsheet tooling into a unified Python framework abstracting pre-processing rules, vector search, tool calling, and rate-limiting fallbacks.\nRefactored test bench signal mapping to process standard items via rules and complex items via agent-driven database lookups with schema cross-checking, raising recovery rates from *89%–98% to 94%–100%*."
+      },
+      {
+        "id": "H10",
+        "text": "Contributed to an open-source data visualization library by implementing heatmap rendering, official example galleries, and high-performance Canvas and WebGL interactions.\nDesigned an independent Web Audio library for web games featuring native JavaScript and jQuery bindings."
+      },
+      {
+        "id": "H11",
+        "text": "Three-Layer Voice Modeling: Modeled personal writing style across punctuation rhythm, clause structure, and word-frequency log-odds using historical writing samples and edit diffs.\nPost-Write Hook: Implemented a CI-verified PostToolUse filter blocking clichés and malformed formatting on open-source docs with *0 false alarms*."
+      },
+      {
+        "id": "H12",
+        "text": "Interaction Proposals: Empirical analysis of 1,104 coding-agent sessions showed *60%* of mid-run interrupts append context rather than fix errors, motivating separated append and rollback halt channels.\nAutocorrelation Control: Demonstrated that task autocorrelation inflates naive metrics to *41.6%* false positives; introduced a 20-session trial window with permutation testing (5.6% FP) and reduced edit errors from *7.21% to 0.81%* through rigorous code verification."
+      },
+      {
+        "id": "H13",
+        "text": "Built Kafka and Elastic Stack logging and tracing infrastructure for a 9-node Elasticsearch cluster processing over *1B documents/month*, packaged as reusable Terraform EC2 modules.\nDeveloped an internal Kafka consumer framework handling retries, dead-letter queues, and multi-channel notification routing."
+      },
+      {
+        "id": "H14",
+        "text": "Wiring Spec Completion: Established deterministic pre-rules, read-only SQL-whitelisted function calling, and offline regressions to clean knowledge-base test leakage and misaligned columns, reaching *~91%* accuracy across core fields."
+      },
+      {
+        "id": "H15",
+        "text": "三层语风建模：通过解析历史邮件、笔记与语音记录，从句长节奏、句式结构与用词偏好提取特征，并由人工改稿持续反推隐性偏好。\n写后把关与无污染对照：利用对数几率筛除不符合个人习惯的词汇，结合 PostToolUse 钩子在写后拦截套话与格式错误；以 55 份旧公开文档做 CI 对照，实现人类原文*零误伤*。"
+      },
+      {
+        "id": "H16",
+        "text": "双通道交互与交卷契约假说：基于 1,104 场协作复盘发现 *60%* 的中途打断属于补充信息而非报错，据此提出拆分补信息与回滚纠错双通道，并规范交卷证据底稿。\n规则试用淘汰与防伪统计：发现任务连续性导致假阳性高达 *41.6%*，遂引入 20 会话试用期与置换检验机制（压至 5.6% 假阳性）；精简全局工具并落实行校验编辑后，报错率从 *7.21% 降至 0.81%*。"
+      },
+      {
+        "id": "H17",
+        "text": "Implemented RANSAC point cloud filtering and ground segmentation using PCL for LiDAR data, reducing obstacle false-positive rates by *16%*.\nDiagnosed vehicle bus faults using CAN message analysis and developed CAPL simulation scripts to automate ECU communication and failure injection testing."
+      }
+    ]
+  },
+  "excluded_from_primary": {
+    "concise_staff": [
+      "H06",
+      "H07",
+      "H08",
+      "H09",
+      "H10",
+      "H17"
+    ],
+    "reason": "translated ZH source into EN, violating keep-language rule"
+  }
+}

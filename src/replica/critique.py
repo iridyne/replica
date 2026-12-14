@@ -11,7 +11,7 @@ import datetime
 import json
 from pathlib import Path
 
-VALID_CRITIQUE_CATEGORIES = ("substance", "structure", "voice")
+VALID_CRITIQUE_CATEGORIES = ("substance", "structure", "voice", "taste", "layer0_grammar", "layer0_calque")
 VALID_CRITIQUE_SCENES = ("all", "email", "outreach", "resume", "sms", "speech", "general", "notes")
 _SCENE_INHERITANCE: dict[str, tuple[str, ...]] = {
     "outreach": ("all", "outreach", "email"),
@@ -146,6 +146,7 @@ def render_critic_prompt(
         [
             "## 3. Audit Questions (Answer Concisely; Quote Exact Bad Spans)",
             "",
+            "0. **Layer 0 Grammar, Calques & 80% STE Clarity**: Are there broken Chinese clauses (`针对…易错，` missing `的问题`), invalid subject-verb pairs (`提案试运行`), asymmetric parallel objects, machine-translated calques (`差异评论`, `API 契约`, `确认卡点`), hollow light verbs, or `It's not just X — it's Y` copywriting tells?",
             "1. **Substance / Commoditization**: Does any claim brag about commodity boilerplate an LLM can write from a single prompt, or cite an unanchored private percentage that means nothing to an outside reader?",
             "2. **Structure / Symmetry**: Are there narrator signposts, tidy semicolon wrap-ups, or pros stated without a plain, unvarnished downside?",
             "3. **Voice / Lexicon**: Are there mannered insider metaphors or phrases that violate the precedents above?",

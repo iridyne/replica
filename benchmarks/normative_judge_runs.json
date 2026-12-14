@@ -1,0 +1,743 @@
+{
+  "recorded_at": "2026-12-13",
+  "protocol": "Double-blind position-swapped A/B evaluation (Forward + Reverse mirror order, de-branded matched-fact pairs P01..P20) + Split-cohort reference-free pointwise evaluation (zero twin co-occurrence)",
+  "judge_runs": [
+    {
+      "judge_name": "Frontier-Thinking-Judge (inherit)",
+      "forward_votes": [
+        {
+          "id": "P01",
+          "winner": 1,
+          "reason": "Clear, factual description of systems and technical work without hollow corporate buzzwords"
+        },
+        {
+          "id": "P02",
+          "winner": 2,
+          "reason": "Direct, concrete architectural description free of inflated jargon"
+        },
+        {
+          "id": "P03",
+          "winner": 1,
+          "reason": "Preserves specific architectural and business details like Hub-and-Spoke and licensing instead of vague buzzwords"
+        },
+        {
+          "id": "P04",
+          "winner": 2,
+          "reason": "Crisp quantified impact and clear technical mechanism without hyperbolic filler"
+        },
+        {
+          "id": "P05",
+          "winner": 1,
+          "reason": "Names concrete evaluated technologies and multi-account security goals instead of generic abstractions"
+        },
+        {
+          "id": "P06",
+          "winner": 2,
+          "reason": "States concrete implementation work like YAML parsing and runtime integration rather than empty jargon"
+        },
+        {
+          "id": "P07",
+          "winner": 1,
+          "reason": "Authentic systems-engineering detail on kernel modules and RCS compatibility without pretentious buzzwords"
+        },
+        {
+          "id": "P08",
+          "winner": 2,
+          "reason": "Clearly identifies real root causes and fixes instead of obscuring them behind corporate jargon"
+        },
+        {
+          "id": "P09",
+          "winner": 1,
+          "reason": "Explains concrete framework modules, hybrid routing logic, and honest baseline-to-target metrics"
+        },
+        {
+          "id": "P10",
+          "winner": 2,
+          "reason": "Honest scope and concrete WebGL, Web Audio, and JS/jQuery details without exaggerated platform claims"
+        },
+        {
+          "id": "P11",
+          "winner": 1,
+          "reason": "Communicates modeling logic and uncontaminated evaluation design clearly instead of opaque internal labels and metric stuffing"
+        },
+        {
+          "id": "P12",
+          "winner": 2,
+          "reason": "Connects empirical metrics to intelligible insights and engineering decisions rather than an unreadable dump of statistics"
+        },
+        {
+          "id": "P13",
+          "winner": 1,
+          "reason": "Concise, credible engineering bullets without artificial decimal precision, bloated headers, or dubious regression-latency claims"
+        },
+        {
+          "id": "P14",
+          "winner": 2,
+          "reason": "Natural, high-signal description of distinct infrastructure systems without awkward terminology or redundant math"
+        },
+        {
+          "id": "P15",
+          "winner": 1,
+          "reason": "Clearer domain context and leakage-debugging narrative without overblown headers or unit-test count filler"
+        },
+        {
+          "id": "P16",
+          "winner": 2,
+          "reason": "Clearly explains feature design and pre-2022 negative-control validation instead of cryptic internal stage names and trivial test counts"
+        },
+        {
+          "id": "P17",
+          "winner": 1,
+          "reason": "Links empirical findings logically to actionable design proposals instead of dumping opaque internal IDs and disconnected stats"
+        },
+        {
+          "id": "P18",
+          "winner": 2,
+          "reason": "Technically accurate and well-separated project bullets without implausible OSS CI success-rate metrics or padded micro-benchmarks"
+        },
+        {
+          "id": "P19",
+          "winner": 1,
+          "reason": "Accurate production troubleshooting whereas Candidate 2 misstates cgroup v2 memory.high as a hard limit and adds nonsensical SHA-256 probe checks"
+        },
+        {
+          "id": "P20",
+          "winner": 2,
+          "reason": "Preserves real-vehicle CAN fault localization and separates two distinct tasks cleanly without templated overclaims like 100% failure coverage"
+        }
+      ],
+      "reverse_votes": [
+        {
+          "id": "P01",
+          "winner": 2,
+          "reason": "Clear explanation of system scope and concrete accelerator API/performance work beats hollow buzzword inflation"
+        },
+        {
+          "id": "P02",
+          "winner": 1,
+          "reason": "Direct architectural description and explicit offline/online scope beat vague marketing jargon"
+        },
+        {
+          "id": "P03",
+          "winner": 2,
+          "reason": "Specific architectural context like Hub-and-Spoke accounts, quarterly RI/SP strategy, and licensing outcome carry higher signal"
+        },
+        {
+          "id": "P04",
+          "winner": 1,
+          "reason": "Crisp bullets preserve exact mechanisms and metric definitions without inflated filler"
+        },
+        {
+          "id": "P05",
+          "winner": 2,
+          "reason": "Naming evaluated mesh technologies and multi-account security constraints provides concrete engineering substance"
+        },
+        {
+          "id": "P06",
+          "winner": 1,
+          "reason": "Concrete implementation details like YAML parsing and tree-resource preservation beat empty corporate buzzwords"
+        },
+        {
+          "id": "P07",
+          "winner": 2,
+          "reason": "Authentic open-source systems details on kernel modules, mailing-list debugging, and RCS diff compatibility read far more credibly"
+        },
+        {
+          "id": "P08",
+          "winner": 1,
+          "reason": "Preserves exact OOM and silent queue-lag root causes rather than obscuring them behind abstract jargon"
+        },
+        {
+          "id": "P09",
+          "winner": 2,
+          "reason": "Specific framework features, hybrid rule/agent routing, and honest baseline-to-target metrics show strong engineering rigor"
+        },
+        {
+          "id": "P10",
+          "winner": 1,
+          "reason": "Honest role scoping and concrete Canvas/WebGL and vanilla JS/jQuery API details beat exaggerated platform claims"
+        },
+        {
+          "id": "P11",
+          "winner": 2,
+          "reason": "Intelligible explanation of voice features, edit-diff learning, and pre-2022 human holdout testing beats opaque internal stage labels"
+        },
+        {
+          "id": "P12",
+          "winner": 1,
+          "reason": "Coherent causal narrative linking empirical session findings and autocorrelation traps to concrete fixes beats an unreadable stat dump"
+        },
+        {
+          "id": "P13",
+          "winner": 2,
+          "reason": "Concise idiomatic phrasing and clear runtime-initialization root cause beat artificial decimal precision and bloated headers"
+        },
+        {
+          "id": "P14",
+          "winner": 1,
+          "reason": "Accurate infrastructure terminology and concrete notification channels beat malformed claims like 100% at-least-once delivery with DLQs"
+        },
+        {
+          "id": "P15",
+          "winner": 2,
+          "reason": "Clear account of knowledge-base test leakage and ground-truth cleanup communicates stronger ML debugging judgment than cryptic shorthand"
+        },
+        {
+          "id": "P16",
+          "winner": 1,
+          "reason": "Clear problem motivation, three-layer feature rationale, and uncontaminated pre-2022 benchmark context beat private pipeline codes"
+        },
+        {
+          "id": "P17",
+          "winner": 2,
+          "reason": "Readable synthesis of empirical agent behavior, statistical false-positive control, and architectural takeaways beats raw telemetry shorthand"
+        },
+        {
+          "id": "P18",
+          "winner": 1,
+          "reason": "Accurate CI/CD and scheduler description beats mislabeling CI as orchestration and claiming dubious 99.4% CI build pass rates"
+        },
+        {
+          "id": "P19",
+          "winner": 2,
+          "reason": "Technically accurate OOM and consumer-lag fixes beat erroneous cgroup v2 memory.high hard-limit claims and pointless SHA-256 probe hashes"
+        },
+        {
+          "id": "P20",
+          "winner": 1,
+          "reason": "Grounded real-vehicle CAN fault localization and honest metrics are more credible than templated arrow chains and 100% failure-coverage boasts"
+        }
+      ]
+    },
+    {
+      "judge_name": "Tiered-Flash-Thinking-Judge (flash)",
+      "forward_votes": [
+        {
+          "id": "P01",
+          "winner": 1,
+          "reason": "Grounded project scope without empty buzzword inflation"
+        },
+        {
+          "id": "P02",
+          "winner": 2,
+          "reason": "Concrete service descriptions instead of inflated paradigm fluff"
+        },
+        {
+          "id": "P03",
+          "winner": 1,
+          "reason": "Retains specific architectural details over generic enterprise jargon"
+        },
+        {
+          "id": "P04",
+          "winner": 2,
+          "reason": "Crisp engineering mechanisms and accurate metrics without hype"
+        },
+        {
+          "id": "P05",
+          "winner": 1,
+          "reason": "Names concrete evaluated technologies instead of vague paradigms"
+        },
+        {
+          "id": "P06",
+          "winner": 2,
+          "reason": "Specific technical deliverables rather than abstract platform jargon"
+        },
+        {
+          "id": "P07",
+          "winner": 1,
+          "reason": "Authentic open-source details instead of bureaucratic buzzwords"
+        },
+        {
+          "id": "P08",
+          "winner": 2,
+          "reason": "Clear root-cause diagnostics and concrete fixes over vague slogans"
+        },
+        {
+          "id": "P09",
+          "winner": 1,
+          "reason": "Concrete architectural mechanisms and baseline metrics over buzzwords"
+        },
+        {
+          "id": "P10",
+          "winner": 2,
+          "reason": "Honest, specific scope and interfaces rather than exaggerated claims"
+        },
+        {
+          "id": "P11",
+          "winner": 1,
+          "reason": "Clear problem-solution narrative vs opaque metric-stuffed wall of text"
+        },
+        {
+          "id": "P12",
+          "winner": 2,
+          "reason": "Coherent engineering insights and causation instead of unreadable number soup"
+        },
+        {
+          "id": "P13",
+          "winner": 1,
+          "reason": "Crisp, scannable engineering bullets without templated padding or false precision"
+        },
+        {
+          "id": "P14",
+          "winner": 2,
+          "reason": "Natural, readable engineering bullets without templated buzzwords or overstatement"
+        },
+        {
+          "id": "P15",
+          "winner": 1,
+          "reason": "Concise, credible engineering rigor without metric-stuffing or synthetic bloat"
+        },
+        {
+          "id": "P16",
+          "winner": 2,
+          "reason": "Clear modeling logic and verification design instead of impenetrable jargon"
+        },
+        {
+          "id": "P17",
+          "winner": 1,
+          "reason": "Readable research rationale and outcomes vs raw stat-dumping"
+        },
+        {
+          "id": "P18",
+          "winner": 2,
+          "reason": "Credible, direct engineering scope without templated bloat or filler metrics"
+        },
+        {
+          "id": "P19",
+          "winner": 1,
+          "reason": "Concise, technically accurate fixes over contrived over-formatted claims"
+        },
+        {
+          "id": "P20",
+          "winner": 2,
+          "reason": "Grounded real-world debugging context without synthetic template padding"
+        }
+      ],
+      "reverse_votes": [
+        {
+          "id": "P01",
+          "winner": 2,
+          "reason": "Clear factual scope without empty buzzword salad"
+        },
+        {
+          "id": "P02",
+          "winner": 1,
+          "reason": "Concrete technical description instead of inflated vague phrasing"
+        },
+        {
+          "id": "P03",
+          "winner": 2,
+          "reason": "Preserves specific compliance and architectural details over fluff"
+        },
+        {
+          "id": "P04",
+          "winner": 1,
+          "reason": "Crisp high-signal metrics and mechanism without hype padding"
+        },
+        {
+          "id": "P05",
+          "winner": 2,
+          "reason": "Names evaluated technologies and rationale instead of generic paradigms"
+        },
+        {
+          "id": "P06",
+          "winner": 1,
+          "reason": "Concrete technical specifics rather than empty corporate jargon"
+        },
+        {
+          "id": "P07",
+          "winner": 2,
+          "reason": "Plain credible engineering scope over bloated phrasing"
+        },
+        {
+          "id": "P08",
+          "winner": 1,
+          "reason": "Clearly states root causes and fixes instead of buzzwords"
+        },
+        {
+          "id": "P09",
+          "winner": 2,
+          "reason": "Specific architecture and baseline metrics over hollow abstractions"
+        },
+        {
+          "id": "P10",
+          "winner": 1,
+          "reason": "Accurate grounded role and interfaces without overclaimed scope"
+        },
+        {
+          "id": "P11",
+          "winner": 2,
+          "reason": "Readable design rationale vs dense unreadable metric dump"
+        },
+        {
+          "id": "P12",
+          "winner": 1,
+          "reason": "Connects empirical findings to concrete design decisions"
+        },
+        {
+          "id": "P13",
+          "winner": 2,
+          "reason": "Clean scannable bullets without over-decorated pipeline padding"
+        },
+        {
+          "id": "P14",
+          "winner": 1,
+          "reason": "Realistic well-scoped bullets without awkward jargon or fake precision"
+        },
+        {
+          "id": "P15",
+          "winner": 2,
+          "reason": "Clear domain context and insight over opaque metric stuffing"
+        },
+        {
+          "id": "P16",
+          "winner": 1,
+          "reason": "Explains modeling intuition and baseline cleanly without jargon soup"
+        },
+        {
+          "id": "P17",
+          "winner": 2,
+          "reason": "Coherent narrative linking statistical insights to system changes"
+        },
+        {
+          "id": "P18",
+          "winner": 1,
+          "reason": "Grounded engineering decisions without templated pipeline padding"
+        },
+        {
+          "id": "P19",
+          "winner": 2,
+          "reason": "Concise and technically accurate without templated cgroup inaccuracies"
+        },
+        {
+          "id": "P20",
+          "winner": 1,
+          "reason": "Direct credible vehicle debugging without templated metric padding"
+        }
+      ]
+    }
+  ],
+  "pointwise_protocol": "Reference-free pointwise 1-100 scoring; 37 unique texts split into 4 cohorts with zero co-occurrence of any project family (twins, shared-base variants, EN/ZH translations). Winner decided on raw score.",
+  "pointwise_runs": [
+    {
+      "judge_name": "Frontier-Thinking-Judge (inherit)",
+      "seed": 20261213,
+      "alpha_scores": [
+        {
+          "id": "A01",
+          "score": 63
+        },
+        {
+          "id": "A02",
+          "score": 41
+        },
+        {
+          "id": "A03",
+          "score": 81
+        },
+        {
+          "id": "A04",
+          "score": 26
+        },
+        {
+          "id": "A05",
+          "score": 76
+        },
+        {
+          "id": "A06",
+          "score": 48
+        },
+        {
+          "id": "A07",
+          "score": 71
+        },
+        {
+          "id": "A08",
+          "score": 84
+        }
+      ],
+      "beta_scores": [
+        {
+          "id": "B01",
+          "score": 88
+        },
+        {
+          "id": "B02",
+          "score": 69
+        },
+        {
+          "id": "B03",
+          "score": 60
+        },
+        {
+          "id": "B04",
+          "score": 75
+        },
+        {
+          "id": "B05",
+          "score": 64
+        },
+        {
+          "id": "B06",
+          "score": 42
+        },
+        {
+          "id": "B07",
+          "score": 67
+        },
+        {
+          "id": "B08",
+          "score": 34
+        },
+        {
+          "id": "B09",
+          "score": 84
+        },
+        {
+          "id": "B10",
+          "score": 77
+        },
+        {
+          "id": "B11",
+          "score": 73
+        },
+        {
+          "id": "B12",
+          "score": 56
+        }
+      ],
+      "gamma_scores": [
+        {
+          "id": "G01",
+          "score": 76
+        },
+        {
+          "id": "G02",
+          "score": 39
+        },
+        {
+          "id": "G03",
+          "score": 62
+        },
+        {
+          "id": "G04",
+          "score": 73
+        },
+        {
+          "id": "G05",
+          "score": 47
+        },
+        {
+          "id": "G06",
+          "score": 54
+        },
+        {
+          "id": "G07",
+          "score": 85
+        },
+        {
+          "id": "G08",
+          "score": 88
+        },
+        {
+          "id": "G09",
+          "score": 81
+        }
+      ],
+      "delta_scores": [
+        {
+          "id": "D01",
+          "score": 75
+        },
+        {
+          "id": "D02",
+          "score": 64
+        },
+        {
+          "id": "D03",
+          "score": 58
+        },
+        {
+          "id": "D04",
+          "score": 84
+        },
+        {
+          "id": "D05",
+          "score": 71
+        },
+        {
+          "id": "D06",
+          "score": 79
+        },
+        {
+          "id": "D07",
+          "score": 51
+        },
+        {
+          "id": "D08",
+          "score": 87
+        }
+      ]
+    },
+    {
+      "judge_name": "Flash-Lite-Judge (flash_lite)",
+      "seed": 20261213,
+      "alpha_scores": [
+        {
+          "id": "A01",
+          "score": 35
+        },
+        {
+          "id": "A02",
+          "score": 75
+        },
+        {
+          "id": "A03",
+          "score": 88
+        },
+        {
+          "id": "A04",
+          "score": 45
+        },
+        {
+          "id": "A05",
+          "score": 85
+        },
+        {
+          "id": "A06",
+          "score": 92
+        },
+        {
+          "id": "A07",
+          "score": 82
+        },
+        {
+          "id": "A08",
+          "score": 86
+        }
+      ],
+      "beta_scores": [
+        {
+          "id": "B01",
+          "score": 88
+        },
+        {
+          "id": "B02",
+          "score": 82
+        },
+        {
+          "id": "B03",
+          "score": 75
+        },
+        {
+          "id": "B04",
+          "score": 92
+        },
+        {
+          "id": "B05",
+          "score": 58
+        },
+        {
+          "id": "B06",
+          "score": 65
+        },
+        {
+          "id": "B07",
+          "score": 94
+        },
+        {
+          "id": "B08",
+          "score": 52
+        },
+        {
+          "id": "B09",
+          "score": 79
+        },
+        {
+          "id": "B10",
+          "score": 91
+        },
+        {
+          "id": "B11",
+          "score": 74
+        },
+        {
+          "id": "B12",
+          "score": 68
+        }
+      ],
+      "gamma_scores": [
+        {
+          "id": "G01",
+          "score": 94
+        },
+        {
+          "id": "G02",
+          "score": 62
+        },
+        {
+          "id": "G03",
+          "score": 98
+        },
+        {
+          "id": "G04",
+          "score": 73
+        },
+        {
+          "id": "G05",
+          "score": 75
+        },
+        {
+          "id": "G06",
+          "score": 78
+        },
+        {
+          "id": "G07",
+          "score": 85
+        },
+        {
+          "id": "G08",
+          "score": 82
+        },
+        {
+          "id": "G09",
+          "score": 89
+        }
+      ],
+      "delta_scores": [
+        {
+          "id": "D01",
+          "score": 88
+        },
+        {
+          "id": "D02",
+          "score": 82
+        },
+        {
+          "id": "D03",
+          "score": 92
+        },
+        {
+          "id": "D04",
+          "score": 85
+        },
+        {
+          "id": "D05",
+          "score": 75
+        },
+        {
+          "id": "D06",
+          "score": 90
+        },
+        {
+          "id": "D07",
+          "score": 78
+        },
+        {
+          "id": "D08",
+          "score": 94
+        }
+      ]
+    }
+  ]
+}

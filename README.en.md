@@ -11,9 +11,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—gating AI clichés, unanchored boasts, and private terms before anything ships.**
+**Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—gating AI clichés, machine-translated calques, unanchored boasts, and private terms before anything ships.**
 
-> Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/` and enforce outbound quality mechanically via deterministic gates and a native Claude Code `PostToolUse` hook.
+> Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/`, enforce a **Layer-0 (`80% ASD-STE100` + Chinese anti-calque/grammar) readability floor** and corpus anti-self-poisoning gate, and verify outbound drafts mechanically via a native Claude Code `PostToolUse` hook.
 
 ---
 
@@ -63,8 +63,9 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, `.eml`/
 | `Mine my local Claude Code / Codex sessions for style corrections` | `learn --from-sessions` scans local JSONL traces and converts your real in-chat rejections into `critiques.jsonl` and `replica.toml` patches |
 | `Score my outreach draft vs the previous version with replica score` | `score --before-text` quantifies exact Before → After deltas in Personal Log-Odds Surprisal (bits/100c), Signal-to-Fluff Ratio (SFR), and unanchored claims |
 | `Run replica status to inspect readiness and blind spots` | `status` runs an inspectable 5-dimension diagnostic rubric (0–100%), Train→Holdout generalization self-test, per-scene readiness matrix (`READY`/`PARTIAL`/`COLD_START`), and lowest-friction next actions |
-| `This final hand-edited email sounds like me—save it to .replica` | `ingest --scene outreach --stdin` runs fail-closed privacy check, promotes it as a deduplicated gold exemplar, and incrementally updates `lexicon.json` |
-| `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on sealed tasks, scores objective fact retention, privacy safety, and holdout cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
+| `This final hand-edited email sounds like me—save it to .replica` | `ingest --scene outreach --stdin` runs fail-closed privacy + Layer-0/anti-slop quality checks, promotes it as a deduplicated gold exemplar, and updates `lexicon.json` |
+| `Audit my revised resume bullets against the previous version` | `normative diff` runs a zero-false-alarm reference-anchored check catching dropped numbers/tech tokens, eroded `proposal/假说` qualifiers, collapsed bullets, or newly injected calques/grammar defects |
+| `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on holdout tasks, scores objective fact retention, privacy safety, and cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
 
 ---
 
@@ -88,10 +89,10 @@ Prompt tweaking alone cannot overcome three structural failure modes:
      - **L1 + L2 + L3 Fingerprinting + 20% Sealed Holdout (`holdout.json`)** paired with `replica distill` Delta filtering.
 2. **Control Theory — Open-Loop Prompts Drift; Manual Feedback Loops Die in Week 1**
    - Advisory `SKILL.md` reminders get silently skipped on short turns (`CE07`), long blocklists in drafting prompts cause attention priming (`CE01`), and nobody keeps saving manual `draft.md`/`final.md` folders every week.
-   - **Replica's fix**: Decouples positive Stage-1 drafting from zero-LLM Stage-2 gating; ships a native **Claude Code `PostToolUse` Hook ([`hooks/hooks.json`](hooks/hooks.json))** that stays invisible during coding, hard-blocks `privacy.toml` leaks fail-closed (`exit 2`), and flags outbound draft issues automatically; and adds **`replica learn --from-sessions`** to mine real rejections directly from Claude Code / Codex JSONL logs at zero workflow friction.
+   - **Replica's fix**: Decouples positive Stage-1 drafting (with an **`80% ASD-STE100` + Chinese anti-calque/grammar Layer-0 floor**) from zero-LLM Stage-2 gating; ships a native **Claude Code `PostToolUse` Hook ([`hooks/hooks.json`](hooks/hooks.json))** that stays invisible during coding, hard-blocks `privacy.toml` leaks fail-closed (`exit 2`), and flags outbound `.md/.txt/.typ` draft issues automatically; and adds **`replica learn --from-sessions`** to mine real style and grammar rejections directly from Claude Code / Codex JSONL logs at zero workflow friction.
 3. **Evaluation Science — The Authenticity Gap (`arXiv:2604.24444`: $r = 0.244$) & Linter Illusion**
-   - Human self-judged authenticity correlates weakly ($r = 0.244$) with measured style similarity, and zero regex hits still allow structural AI prose or silently dropped metrics (`Humanizer-zh#37`).
-   - **Replica's fix**: Two-layer verification—pinned **`replica eval`** (`55` SHA-256 fixtures including `9` unmodified pre-2022 MIT/Apache open-source docs, `0.0%` structural FP) PLUS end-to-end 3-arm **`replica arena`** scoring objective fact retention, privacy safety, holdout cadence distance, and shuffled blind ballots with exact sign-test p-values.
+   - Human self-judged authenticity correlates weakly ($r = 0.244$) with measured style similarity, and zero regex hits still allow structural AI prose, second-order translationese calques, or silently dropped metrics (`Humanizer-zh#37`).
+   - **Replica's fix**: Two-layer verification—**`replica eval`** (`55` real-prose & slop fixtures including `9` unmodified pre-2022 MIT/Apache open-source docs, `0.0%` structural FP), reference-anchored **`replica normative diff`**, PLUS end-to-end 3-arm **`replica arena`** scoring objective fact retention, privacy safety, holdout cadence distance, and shuffled blind ballots with exact sign-test p-values.
 
 ---
 
@@ -110,10 +111,10 @@ Open-source writing skills split into two incomplete camps: **stateless anti-slo
 
 ---
 
-## Pinned Real-Prose Benchmark (`replica eval`, `55` SHA-256 Fixtures, CI-Verified)
+## Pre-2022 Real-Prose Benchmark (`replica eval`, `55` Checksummed Fixtures, CI-Verified)
 
 - **Human Clean Structural FP**: **`0.0%`** (`0/24`, CI gate `<= 5.0%`)
-- **AI-Slop & Privacy Leak Recall**: **`100.0%`** (`25/25`, bilingual sentence-unit calibration & 17 structural rules)
+- **AI-Slop, Layer-0 Calque & Privacy Leak Recall**: **`100.0%`** (`25/25`, bilingual sentence-unit calibration & 23 structural/Layer-0 rules)
 - **Edit Parity Fact Gate**: **`100.0%`** (`6/6`)
 
 ```bash
@@ -158,7 +159,8 @@ Optional `.replica/llm.toml` stores only `api_key_env` variable names (refuses p
 | [`docs/architecture-formal.md`](docs/architecture-formal.md) | **System Design & Architecture Breakdown** (4-pillar closed loop, medium/casualness matrices, reproducible `replica eval` separation) |
 | [`ROADMAP.md`](ROADMAP.md) | **Red-Team Gap Roadmap** (60-second System-Under-Test audit + M0–M5 milestones) |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | `agentskills.io`-compliant Agent Skill & Claude Code Hook guide |
-| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose & multi-register benchmark (`55` SHA-256 fixtures) |
+| [`benchmarks/README.md`](benchmarks/README.md) | Pre-2022 MIT/Apache Chinese real-prose & multi-register benchmark (`55` checksummed fixtures) |
+| [`docs/research/normative-phase3-human-eval.md`](docs/research/normative-phase3-human-eval.md) | **Real 10+10 Human Blind Evaluation & Layer-0 (`80% ASD-STE100` + Anti-Calque) Study** |
 | [`docs/product-thesis.md`](docs/product-thesis.md) | Dual-pillar thesis: De-AI / Anti-Slop (subtractive gate) × Personal Distillation (additive kernel) |
 | [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | From-Zero Language Normative Mask methodology & Dual-Brain Personal Critic |
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | Code teardown of `13` anti-slop repos (`E01–E11`, counter-examples `CE01–CE08`) |

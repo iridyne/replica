@@ -1,0 +1,534 @@
+{
+  "recorded_at": "2026-12-13",
+  "run": "Run 2 (preregistered multi-model: ats_xyz=flash_lite, rigorous_plain=flash, concise_staff=pro)",
+  "judge_model": "inherit (Gemini 4 Neon, XHigh)",
+  "protocol": "position-swapped pairwise, one sheet per rewrite style",
+  "ats_xyz": {
+    "forward_votes": [
+      {
+        "id": "A01",
+        "reason": "Candidate 2 leads with active engineering verbs (\"Engineered\", \"developing\") and clearly states the candidate's contribution on both projects in fewer words, whereas Candidate 1 reads like product descriptions, buries weak \"Worked on\", and omits any verb or personal role for StreamBeam.",
+        "winner": 2
+      },
+      {
+        "id": "A02",
+        "reason": "Candidate 1 directly states concrete engineering ownership (\"Built BulkServe\", \"developed\") while preserving every technical detail more concisely, whereas Candidate 2 reads like project blurbs with no action verb on BulkServe and a weak \"Worked on\" for Recommendations.",
+        "winner": 1
+      },
+      {
+        "id": "A03",
+        "reason": "Candidate 1 separates three distinct initiatives (compliance infra, 30% FinOps savings, Okta SSO) into crisp, scannable, action-led bullets, whereas Candidate 2 crams all three into a single sprawling run-on sentence with awkward participial phrasing and filler (\"strict\").",
+        "winner": 1
+      },
+      {
+        "id": "A04",
+        "reason": "Candidate 2 separates two distinct performance wins into punchy, scannable bullets and retains the exact optimization mechanism (\"replacing runtime initialization with pre-baked layers\"), while Candidate 1 merges both into a long run-on sentence and softens that detail.",
+        "winner": 2
+      },
+      {
+        "id": "A05",
+        "reason": "Candidate 1 cleanly separates the service mesh evaluation from the DC/OS-to-EKS migration into two focused bullets and preserves the concrete decision outcome (\"selecting the production rollout path\"), whereas Candidate 2 merges both into one sentence with a vaguer goal clause.",
+        "winner": 1
+      },
+      {
+        "id": "A06",
+        "reason": "Candidate 2 separates two unrelated systems (Docker CI/CD and open-source container scheduler) into two crisp, scannable bullets with grounded engineering phrasing, whereas Candidate 1 merges both into a dense paragraph with awkward wording (\"框架调度器\") and puffery (\"成功引入\").",
+        "winner": 2
+      },
+      {
+        "id": "A07",
+        "reason": "Candidate 1 cleanly separates overarching BSD maintainership from the specific OpenBSD RCS compatibility work while keeping claims grounded (\"开发者\", \"保持兼容\"), whereas Candidate 2 jams everything into one long sentence and introduces inflated qualifiers (\"核心开发者\", \"完全兼容\").",
+        "winner": 1
+      },
+      {
+        "id": "A08",
+        "reason": "Candidate 2 separates two distinct production incident fixes into crisp, scannable bullets with direct, factual wording (\"线上未再出现漏报\"), whereas Candidate 1 merges both into one dense line padded with generic fluff (\"提升稳定性\", \"实现线上零漏报\").",
+        "winner": 2
+      },
+      {
+        "id": "A09",
+        "reason": "Candidate 1 clearly separates reusable framework extraction from the concrete downstream application refactor and recovery-rate improvement in two scannable bullets with natural, precise wording, whereas Candidate 2 packs everything into a single dense semicolon-joined paragraph.",
+        "winner": 1
+      },
+      {
+        "id": "A10",
+        "reason": "Candidate 2 cleanly separates two unrelated projects (data visualization library and Web Audio game library) into two crisp, factual bullets, whereas Candidate 1 merges them into one sentence padded with hollow adverbs (\"高效处理\", \"同步提供\").",
+        "winner": 2
+      },
+      {
+        "id": "A11",
+        "reason": "Candidate 1 separates two subsystems with clear lead-in headers and strong verbs (\"Modeled\", \"Wired\") while retaining key engineering specifics (\"from human edit diffs\", \"PostToolUse hook skipping source code\"), whereas Candidate 2 compresses both into a 64-word run-on sentence and drops those details.",
+        "winner": 1
+      },
+      {
+        "id": "A12",
+        "reason": "Candidate 2 uses two structured titled bullets that preserve critical technical evidence (\"one-page verdict + anchored evidence handoffs\", \"naive before/after\", \"+61.8% Turn-1 overhead\") and clean logic, whereas Candidate 1 collapses everything into a 72-word run-on that drops details and muddles causality.",
+        "winner": 2
+      },
+      {
+        "id": "A13",
+        "reason": "Candidate 1 cleanly separates observability infrastructure from the internal Kafka consumer microservice framework into two scannable bullets and preserves the concrete domain context (\"across email, SMS, and chat notifications\"), which Candidate 2 drops in a single merged sentence.",
+        "winner": 1
+      },
+      {
+        "id": "A14",
+        "reason": "Candidate 2 opens with a scannable topic label that avoids Candidate 1's ambiguous \"Completed wiring specifications\", separates architecture from evaluation cleanly, and preserves crucial experimental rigor (\"isolated controls\", \"0% historical gain\", \"2 misaligned ground-truth columns\").",
+        "winner": 2
+      },
+      {
+        "id": "A15",
+        "reason": "Candidate 1 divides the work into two scannable titled modules, clearly frames the engineering problem being solved, and retains specific implementation details (\"跳过源码\", log-odds filtering purpose), whereas Candidate 2 merges everything into a dense paragraph starting with generic \"打造\" and drops those specifics.",
+        "winner": 1
+      },
+      {
+        "id": "A16",
+        "reason": "Candidate 2 structures two distinct engineering contributions into scannable titled bullets with clear problem-evidence-solution-impact flow and retains vital baseline numbers and design details (61.8% context inflation, 41.6% naive FP, handoff contract, auto-eviction) that Candidate 1 strips out.",
+        "winner": 2
+      },
+      {
+        "id": "A17",
+        "reason": "Candidate 1 cleanly separates LiDAR point-cloud perception from CAN bus fault diagnosis and CAPL automated testing into two crisp, grounded bullets, whereas Candidate 2 chains both into a single sentence padded with empty adverbs (\"成功降低\", \"高效完成\").",
+        "winner": 1
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "A01",
+        "reason": "Candidate 1 leads with active engineering verbs (\"Engineered\", \"developing\") and states the candidate's contribution on both projects concisely, whereas Candidate 2 reads like product descriptions with weak \"Worked on\" for GraphCompute and no verb or stated contribution at all for StreamBeam.",
+        "winner": 1
+      },
+      {
+        "id": "A02",
+        "reason": "Candidate 2 uses strong ownership verbs (\"Built\", \"developed\") for both systems while retaining every technical detail in fewer words, whereas Candidate 1 reads like service catalog descriptions with no action verb on BulkServe and passive \"Worked on\" on Recommendations.",
+        "winner": 2
+      },
+      {
+        "id": "A03",
+        "reason": "Candidate 2 separates three distinct achievements (compliance infra, 30% FinOps savings, Okta SSO) into crisp, scannable action-led bullets with clear cause-and-effect, whereas Candidate 1 jams all three into a 55-word run-on sentence that buries the metric and muddles causality.",
+        "winner": 2
+      },
+      {
+        "id": "A04",
+        "reason": "Candidate 1 separates the order pipeline redesign and Lambda cold-start optimization into two punchy bullets and preserves the concrete mechanism (\"replacing runtime initialization with pre-baked layers\"), whereas Candidate 2 merges both into one dense sentence and drops that detail.",
+        "winner": 1
+      },
+      {
+        "id": "A05",
+        "reason": "Candidate 2 cleanly separates the service mesh evaluation and EKS migration, states the concrete evaluation outcome (\"selecting the production rollout path\"), and accurately describes \"managing manifests declaratively\" instead of Candidate 1's less precise \"pods managed declaratively\".",
+        "winner": 2
+      },
+      {
+        "id": "A06",
+        "reason": "Candidate 1 cleanly separates two distinct container projects into concise, factual bullets, whereas Candidate 2 mashes them into a single long sentence with \"；同时\" and adds unnecessary puffery (\"成功引入\").",
+        "winner": 1
+      },
+      {
+        "id": "A07",
+        "reason": "Candidate 2 cleanly splits ongoing BSD maintainer work and the specific OpenBSD RCS improvement into two scannable, grounded bullets, whereas Candidate 1 merges them into one long sentence and inflates claims (\"核心开发者\", \"完全兼容\").",
+        "winner": 2
+      },
+      {
+        "id": "A08",
+        "reason": "Candidate 1 presents two distinct production troubleshooting wins as crisp, concrete bullets, whereas Candidate 2 merges them into a single semicolon-joined sentence padded with generic filler (\"提升稳定性\", \"实现线上零漏报\").",
+        "winner": 1
+      },
+      {
+        "id": "A09",
+        "reason": "Candidate 2 cleanly separates the Python framework abstraction from the signal-mapping refactor and keeps fuller technical precision (\"统一处理流程\", \"工具调用 Agent\"), whereas Candidate 1 packs both into one dense sentence that buries the recovery-rate gain.",
+        "winner": 2
+      },
+      {
+        "id": "A10",
+        "reason": "Candidate 1 cleanly separates two unrelated projects (data visualization library and Web Audio library) without fluff, whereas Candidate 2 jams them into one sentence with unsupported filler (\"高效\") and awkward phrasing (\"同步提供\").",
+        "winner": 1
+      },
+      {
+        "id": "A11",
+        "reason": "Candidate 2 separates both components into scannable action-led bullets and retains critical technical details (\"human edit diffs\", \"PostToolUse\", \"skipping source code\") with accurate CI placement, whereas Candidate 1 drops those specifics and misstates the hook itself as running \"in CI\".",
+        "winner": 2
+      },
+      {
+        "id": "A12",
+        "reason": "Candidate 1 cleanly separates the two findings with clear labels, preserves key details (\"one-page verdict + anchored evidence handoffs\", \"+61.8% Turn-1 overhead\"), and keeps causal attribution intact, whereas Candidate 2 merges them into a 70-word run-on that falsely attributes the edit-error drop to the statistical trial window.",
+        "winner": 1
+      },
+      {
+        "id": "A13",
+        "reason": "Candidate 2 cleanly separates the observability stack from the Kafka consumer microservices framework and retains the concrete downstream scope (\"across email, SMS, and chat notifications\"), which Candidate 1 drops while merging both into one sentence.",
+        "winner": 2
+      },
+      {
+        "id": "A14",
+        "reason": "Candidate 1 clearly frames the system (\"Wiring Spec Completion:\") and retains rigorous evaluation details (\"isolated controls\", \"0% historical gain\", \"2 misaligned ground-truth columns\"), whereas Candidate 2 ambiguously writes \"Completed wiring specifications\" and strips out the ablation evidence and counts.",
+        "winner": 1
+      },
+      {
+        "id": "A15",
+        "reason": "Candidate 2 divides the system into two scannable modules with clear problem-to-solution rationale (why prompt imitation regresses and what log-odds filters) and preserves the \"跳过源码\" engineering detail, whereas Candidate 1 compresses everything into one dense sentence that omits both.",
+        "winner": 2
+      },
+      {
+        "id": "A16",
+        "reason": "Candidate 1 cleanly splits the two contributions and preserves essential baselines (61.8% turn-1 bloat, 41.6% naive FP, 100x compression) plus the actual \"交卷契约\" design (\"一页结论与证据底稿\"), whereas Candidate 2 drops those baselines and mentions \"交卷契约假说\" without ever explaining it.",
+        "winner": 1
+      },
+      {
+        "id": "A17",
+        "reason": "Candidate 2 cleanly separates the LiDAR point-cloud segmentation and CAN bus fault-injection testing into two concise, unpadded bullets, whereas Candidate 1 merges two unrelated tasks into one sentence with empty filler adverbs (\"成功降低\", \"高效完成\").",
+        "winner": 2
+      }
+    ]
+  },
+  "rigorous_plain": {
+    "forward_votes": [
+      {
+        "id": "R01",
+        "reason": "Leads with concrete engineering contributions ('Engineered training APIs and runtime performance optimizations') instead of burying them behind a boilerplate project description and weak 'Worked on', and clarifies StreamBeam's SDK/runner decoupling.",
+        "winner": 2
+      },
+      {
+        "id": "R02",
+        "reason": "Tighter, more idiomatic architectural phrasing ('bridging Hadoop to Cassandra, exposing offline-computed datasets...'), avoids wordy filler ('on top for serving offline computed data online') and the weak tacked-on 'Worked on' sentence.",
+        "winner": 1
+      },
+      {
+        "id": "R03",
+        "reason": "Stronger verbs and more standard cloud/IAM terminology ('Architected', 'security compliance controls', 'Cut total AWS spend', 'procurement strategy', 'Deployed Okta workforce identity management').",
+        "winner": 2
+      },
+      {
+        "id": "R04",
+        "reason": "Maintains parallel Action-to-Impact structure across both bullets, uses stronger 'Re-architected the order pipeline', keeps 'by 62%' and 'response time' grammatically complete, and avoids repeating 'cutting' or splitting the two metrics around the mechanism.",
+        "winner": 1
+      },
+      {
+        "id": "R05",
+        "reason": "'establishing declarative manifest management' better captures the greenfield GitOps setup introduced during the DC/OS-to-EKS migration than ongoing 'managing manifests declaratively', and fits the completed 'Migrated' clause more naturally.",
+        "winner": 2
+      },
+      {
+        "id": "R06",
+        "reason": "More scannable hierarchy with concise 'CI/CD' and parenthetical '(GitHub 440 stars):', highlights comparative evaluation ('调研对比'), disambiguates parser vs. runtime integration, and uses the more accurate structural verb '改造' over '改进'.",
+        "winner": 1
+      },
+      {
+        "id": "R07",
+        "reason": "More precise parallel engineering phrasing ('命令参数解析与差异格式处理'), semantically accurate outcome ('实现与 GNU RCS 兼容' rather than '保持兼容'), and smoother clause flow with '负责...维护，并在...'.",
+        "winner": 2
+      },
+      {
+        "id": "R08",
+        "reason": "Eliminates the tautological redundancy of '主机 OOM...通过...防止内存耗尽' (OOM already means memory exhaustion) for tighter, higher-density phrasing with no loss of technical substance.",
+        "winner": 2
+      },
+      {
+        "id": "R09",
+        "reason": "Cleaner punctuation and hierarchy in bullet 2 (colon and comma instead of awkward '、' between mismatched clauses, plus '提升至' over '提至'), and more standard Chinese platform-engineering framing ('抽象', '收口至框架层') than casual '收进框架层'.",
+        "winner": 2
+      },
+      {
+        "id": "R10",
+        "reason": "'实现...交互绘制' is idiomatic and signals concrete implementation, whereas '处理...交互绘制' is a weak verb that does not collocate well with rendering.",
+        "winner": 1
+      },
+      {
+        "id": "R11",
+        "reason": "Parenthesizing '(skipping source code)' eliminates the garden-path parse ('skipping source code to block clichés'), and placing 'in CI' directly after 'verified' improves clarity and rhythm.",
+        "winner": 2
+      },
+      {
+        "id": "R12",
+        "reason": "Consistent compound-modifier hyphenation ('rollback-halt', 'anchored-evidence'), avoids repeating 'showed'/'Showed' via stronger 'Demonstrated', and specifies the exact statistical role with 'gated by' instead of generic 'using'.",
+        "winner": 1
+      },
+      {
+        "id": "R13",
+        "reason": "More precise system architecture and wording ('logging and tracing pipelines', 'backed by... ingesting', 'Engineered', 'standardizing retries' parallel with 'dead-letter queues') while removing modifier ambiguity in bullet 2.",
+        "winner": 2
+      },
+      {
+        "id": "R14",
+        "reason": "Proper coordinate-adjective comma in 'read-only, SQL-whitelisted Function Calling', more natural 'across 7 core fields' for multi-field accuracy, and tighter 'post-cleanup' matching the compact technical register.",
+        "winner": 1
+      },
+      {
+        "id": "R15",
+        "reason": "Removes blog-like commentary ('人很难凭空总结自己的写作习惯') and passive third-person framing ('工具按...'), uses proper modeling terminology ('隐性偏好'), fixes the unparallel noun list ('丢失的数字或链接'), and closes cleanly with '实现人类原文零误伤'.",
+        "winner": 2
+      },
+      {
+        "id": "R16",
+        "reason": "Preserves critical epistemic boundaries and causal attribution—explicitly distinguishing proposed designs ('假说', '据此提出') from the daily-workflow change that drove the 7.21% to 0.81% error drop (separated cleanly by a semicolon)—and improves scannability with sentence breaks and quotation delimiters, whereas Candidate 1 blurs proposals into shipped work and conflates causes.",
+        "winner": 2
+      },
+      {
+        "id": "R17",
+        "reason": "More formal, idiomatic Chinese engineering phrasing ('，基于 PCL', '将障碍物误检率降低 16%') and adds concrete diagnostic action ('解析两路 CAN 总线报文并定位故障节点') over vaguer '从...报文中定位'.",
+        "winner": 2
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "R01",
+        "reason": "Leads immediately with active engineering contribution (\"Engineered training APIs...\") rather than a library definition plus weak \"Worked on\", and states StreamBeam's SDK-from-runner decoupling more clearly.",
+        "winner": 1
+      },
+      {
+        "id": "R02",
+        "reason": "Tighter, cleaner technical phrasing (\"bridging Hadoop to Cassandra, exposing offline-computed datasets\") and integrates training/serving cleanly without a weak, fragmented \"Worked on\" sentence.",
+        "winner": 2
+      },
+      {
+        "id": "R03",
+        "reason": "Stronger senior-level verbs and standard cloud/security terminology across all three bullets (\"Architected\", \"security compliance controls\", \"Cut total AWS spend\", \"Deployed Okta workforce identity\").",
+        "winner": 1
+      },
+      {
+        "id": "R04",
+        "reason": "Cleaner Action-then-Metrics parallelism across both bullets, avoids sandwiching the pre-baked layers mechanism between two metrics, avoids repeating \"cutting\", and keeps \"by 62%\" and \"response time\" complete.",
+        "winner": 2
+      },
+      {
+        "id": "R05",
+        "reason": "\"establishing declarative manifest management\" better aligns in aspect with the completed migration and signals higher ownership (setting up the GitOps workflow) than the ongoing/operational \"managing manifests declaratively\".",
+        "winner": 1
+      },
+      {
+        "id": "R06",
+        "reason": "More concise and idiomatic (\"CI/CD\", parenthetical stars with colon hierarchy), disambiguates the YAML parser and container-runtime integration deliverables, and uses the more accurate architectural verb \"改造\".",
+        "winner": 2
+      },
+      {
+        "id": "R07",
+        "reason": "Tighter, more direct verb phrasing (\"维护内核模块与系统基础工具\" instead of the padded \"负责...维护\" and redundant \"技术\"), with smooth natural phrasing across both bullets.",
+        "winner": 2
+      },
+      {
+        "id": "R08",
+        "reason": "More concise and avoids Candidate 2's tautological \"防止内存耗尽\" right after \"主机 OOM\", while \"改为\" is cleaner and less inflated than \"改造为\" for updating a liveness probe.",
+        "winner": 1
+      },
+      {
+        "id": "R09",
+        "reason": "Cleaner punctuation and structure (colon separating headline from details, avoiding non-standard \"、\" between long clauses), clearer \"提升至\" vs. clipped \"提至\", and more formal architecture wording (\"抽象\", \"收口至框架层\" vs. colloquial \"收进框架层\").",
+        "winner": 1
+      },
+      {
+        "id": "R10",
+        "reason": "\"实现...交互绘制\" is both a stronger engineering verb and a much more accurate collocation than the vague \"处理...交互绘制\".",
+        "winner": 2
+      },
+      {
+        "id": "R11",
+        "reason": "Parentheses around \"(skipping source code)\" prevent a garden-path parse with \"to block clichés\", and placing \"in CI\" directly after \"verified\" removes the misplaced \"docs in CI\" modifier.",
+        "winner": 1
+      },
+      {
+        "id": "R12",
+        "reason": "\"gated by\" more accurately conveys the trial-window pass/fail mechanism than \"using\", \"Demonstrated\" avoids repeating \"showed\" from bullet 1, and consistent compound hyphenation (\"rollback-halt\", \"anchored-evidence\") improves scannability.",
+        "winner": 2
+      },
+      {
+        "id": "R13",
+        "reason": "More accurate infrastructure phrasing (\"pipelines... backed by... ingesting\" vs. \"across... processing\") and a stronger, parallel framework bullet (\"Engineered\", \"standardizing retries, dead-letter queues\").",
+        "winner": 1
+      },
+      {
+        "id": "R14",
+        "reason": "Adds the needed coordinate-adjective comma (\"read-only, SQL-whitelisted\") for easier parsing and uses crisp aggregate evaluation phrasing (\"across 7 core fields post-cleanup\").",
+        "winner": 2
+      },
+      {
+        "id": "R15",
+        "reason": "Tighter resume register replacing Candidate 2's blog-like opener and \"工具\" subject, fixes the non-parallel \"套话、隐私词与丢数字或链接\" into \"丢失的数字或链接\", and closes more cleanly with \"实现人类原文零误伤\".",
+        "winner": 1
+      },
+      {
+        "id": "R16",
+        "reason": "Preserves intellectual honesty and causal clarity by distinguishing proposed protocols (\"假说\"/\"据此提出\") from deployed changes and cleanly separating the edit-error drop with a semicolon rather than blurring attribution via \"结合\"; quote delimiters and two-sentence rhythm also improve scannability.",
+        "winner": 1
+      },
+      {
+        "id": "R17",
+        "reason": "Better punctuation and formal phrasing (\"，基于 PCL\" vs. cramped \"用 PCL\"), clearer metric phrasing (\"将障碍物误检率降低 16%\"), and explicitly keeps the concrete action \"解析两路 CAN 总线报文\".",
+        "winner": 1
+      }
+    ]
+  },
+  "concise_staff": {
+    "forward_votes": [
+      {
+        "id": "C01",
+        "reason": "Candidate 2 is much tighter and more scannable, stripping boilerplate project descriptions to surface actual API and performance contributions faster without losing technical detail.",
+        "winner": 2
+      },
+      {
+        "id": "C02",
+        "reason": "Candidate 1 is crisper and eliminates filler words ('on top', 'used on the', 'throughout', 'both'), uses proper hyphenation ('offline-computed'), and integrates scope cleanly via parentheses.",
+        "winner": 1
+      },
+      {
+        "id": "C03",
+        "reason": "Candidate 2 uses stronger, more idiomatic phrasing across the board ('AWS infrastructure', 'meet security compliance requirements', 'obtain a ... license', 'Rolled out Okta for...', and lowercase 'hub-and-spoke').",
+        "winner": 2
+      },
+      {
+        "id": "C04",
+        "reason": "Candidate 1 preserves essential grammar ('the order pipeline', 'by 62%'), whereas Candidate 2's clipped phrasing ('Redesigned order pipeline', 'Reduced cold-start time 62%') reads awkwardly ungrammatical.",
+        "winner": 1
+      },
+      {
+        "id": "C05",
+        "reason": "Candidate 2 avoids the redundant 'deployment' (given 'rollout path') and tucks scale metrics cleanly into '(3 clusters, 300+ pods)' instead of the less precise 'across 3 clusters and 300+ pods'.",
+        "winner": 2
+      },
+      {
+        "id": "C06",
+        "reason": "Candidate 1's parenthetical metric and colon ('（GitHub *440 stars*）：') establish a clean headline-to-implementation hierarchy, whereas Candidate 2's semicolon and wordier phrasing flatten the structure.",
+        "winner": 1
+      },
+      {
+        "id": "C07",
+        "reason": "Candidate 2 tightens both bullets cleanly ('以兼容 GNU RCS' vs wordy '使其与 GNU RCS 保持兼容', drops redundant '代码' before '提交', and smooths the parallel clause with '并在').",
+        "winner": 2
+      },
+      {
+        "id": "C08",
+        "reason": "Candidate 1 maintains a cleaner professional register ('健康检查正常' vs colloquial '报绿'), matches Bullet 1's verb pairing ('排查并修复'), and uses smoother verb-object phrasing ('改为校验真实消费进度').",
+        "winner": 1
+      },
+      {
+        "id": "C09",
+        "reason": "Candidate 2 uses more natural technical Chinese ('Python 生产框架', '封装' over colloquial '收进'), cuts redundant '提炼统一处理流程并', and uses proper colon/comma punctuation in the second bullet.",
+        "winner": 2
+      },
+      {
+        "id": "C10",
+        "reason": "Candidate 1 uses more natural OSS wording ('开发' vs '研发') and clean parallel syntax ('负责...以及...交互绘制'), avoiding Candidate 2's awkward collocation '处理...交互绘制'.",
+        "winner": 1
+      },
+      {
+        "id": "C11",
+        "reason": "Candidate 2 fixes 'scene-matched' to idiomatic 'context-matched', breaks the dense first bullet with '; inferred', clarifies '(excluding source code)', moves 'in CI' to fix a dangling modifier, and uses 'human-written'.",
+        "winner": 2
+      },
+      {
+        "id": "C12",
+        "reason": "Candidate 1 reads more cleanly and consistently: properly hyphenated 'rollback-halt', lowercase 'turn-1', and clear prose ('handoffs split into a one-page verdict and anchored evidence') instead of shorthand '+' noun-stacking.",
+        "winner": 1
+      },
+      {
+        "id": "C13",
+        "reason": "Candidate 2 uses proper 'the Elastic Stack', clearer phrasing ('logging and tracing observability'), and parallel plural 'retries' instead of the awkward singular 'handling retry'.",
+        "winner": 2
+      },
+      {
+        "id": "C14",
+        "reason": "Candidate 1 is technically more accurate and cleaner: 'whitelisted read-only SQL function calling' avoids Candidate 2's garbled 'SQL-whitelisted Function Calling', uses a clean three-item parallel list, and orders 'offline LLM record-replay regressions' naturally.",
+        "winner": 1
+      },
+      {
+        "id": "C15",
+        "reason": "Candidate 2 cuts the essay-like opening fluff for direct engineering framing, isolates '（跳过源码）' cleanly, and replaces colloquial '丢数字或链接' with parallel noun phrasing '数字或链接遗漏'.",
+        "winner": 2
+      },
+      {
+        "id": "C16",
+        "reason": "Candidate 1 leads directly with empirical findings, maintains a sharper technical register ('长程', '任务连续性', '叠加', '仅比对' vs colloquial '长跑', '不断叠', '只看'), and frames the rule trial as implemented rather than merely proposed.",
+        "winner": 1
+      },
+      {
+        "id": "C17",
+        "reason": "Candidate 2 removes the redundant second '点云', flows more smoothly ('结合...，基于 PCL', '将障碍物误检率降低 *16%*'), and uses a semicolon to cleanly separate two distinct CAN bus tasks.",
+        "winner": 2
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "C01",
+        "reason": "More concise and scannable; cuts repetitive filler ('training... training', 'defining... constructing pipelines') and avoids the ambiguous 'SDKs for constructing pipelines and runners'.",
+        "winner": 1
+      },
+      {
+        "id": "C02",
+        "reason": "Tighter phrasing with cleaner compound modifiers ('Hadoop-to-Cassandra', 'offline-computed') and compact parenthetical scope without losing any technical detail.",
+        "winner": 2
+      },
+      {
+        "id": "C03",
+        "reason": "More idiomatic and action-oriented throughout ('AWS infrastructure', 'meet security compliance requirements and obtain a ... license', 'Cut overall AWS costs by over 30%', 'Rolled out Okta for...').",
+        "winner": 1
+      },
+      {
+        "id": "C04",
+        "reason": "Preserves precise technical wording ('API response time' vs. 'API response') and natural grammar ('by 62%', 'the order pipeline') without adding meaningful length.",
+        "winner": 2
+      },
+      {
+        "id": "C05",
+        "reason": "Removes redundant 'deployment' in bullet 1 and uses clean parenthetical scale '(3 clusters, 300+ pods)' instead of the awkward 'across 3 clusters and 300+ pods'.",
+        "winner": 1
+      },
+      {
+        "id": "C06",
+        "reason": "Better resume hierarchy in bullet 1: inline parenthetical metric '(GitHub *440 stars*)' followed by a colon cleanly separates summary/impact from implementation details.",
+        "winner": 2
+      },
+      {
+        "id": "C07",
+        "reason": "More concise and crisp ('以兼容 GNU RCS' vs. wordy '使其与 GNU RCS 保持兼容') and uses '并' cleanly to connect ongoing responsibilities in bullet 1.",
+        "winner": 1
+      },
+      {
+        "id": "C08",
+        "reason": "Stronger verb pair ('排查并修复' matching '定位并解决'), more professional terminology ('健康检查正常' vs. colloquial '报绿'), and smoother syntax ('改为校验真实消费进度').",
+        "winner": 2
+      },
+      {
+        "id": "C09",
+        "reason": "More idiomatic and concise technical phrasing ('Python 生产框架', '在框架层封装') and proper Chinese punctuation ('：' and '，' rather than using '、' between full clauses).",
+        "winner": 1
+      },
+      {
+        "id": "C10",
+        "reason": "Clean three-item parallel structure under '负责', avoiding Candidate 1's awkward verb-object collocation ('处理...交互绘制').",
+        "winner": 2
+      },
+      {
+        "id": "C11",
+        "reason": "Much more idiomatic technical English ('context-matched examples', 'human-written open-source docs', 'verified in CI on...', parenthetical '(excluding source code)') vs. awkward phrasing like 'scene-matched' and 'human open-source docs'.",
+        "winner": 1
+      },
+      {
+        "id": "C12",
+        "reason": "Avoids '+' shorthand and ambiguous noun stacking ('handoffs split into a one-page verdict and anchored evidence'), properly hyphenates 'rollback-halt', and uses cleaner lowercase 'turn-1 overhead'.",
+        "winner": 2
+      },
+      {
+        "id": "C13",
+        "reason": "More idiomatic grammar and parallelism ('the Elastic Stack', plural 'retries, dead-letter queues', and 'logging and tracing observability' vs. 'Elastic Stack' and singular 'retry').",
+        "winner": 1
+      },
+      {
+        "id": "C14",
+        "reason": "Cleaner parallel list and accurate modifier order ('whitelisted read-only SQL function calling', 'offline LLM record-replay regressions'), whereas Candidate 1's 'SQL-whitelisted Function Calling' reads backward.",
+        "winner": 2
+      },
+      {
+        "id": "C15",
+        "reason": "Concise, direct engineering resume tone ('针对...的问题', parallel '数字或链接遗漏') instead of Candidate 2's essay-like opener ('人很难凭空总结自己的写作习惯'), third-person '工具按...', and colloquial '丢数字或链接'.",
+        "winner": 1
+      },
+      {
+        "id": "C16",
+        "reason": "Leads with concrete empirical work ('复盘与盲测 1,104 场真实协作发现'), tightens clause structure, and replaces colloquialisms ('顺手', '长跑', '不断叠', '只看', '落回日常') with formal, precise engineering prose.",
+        "winner": 2
+      },
+      {
+        "id": "C17",
+        "reason": "Cleaner cadence and formal technical phrasing ('结合...，基于 PCL', avoids repeating '点云', '将障碍物误检率降低 *16%*') and uses a semicolon in bullet 2 to properly separate two distinct tasks.",
+        "winner": 1
+      }
+    ]
+  }
+}

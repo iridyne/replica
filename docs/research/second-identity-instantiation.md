@@ -1,6 +1,8 @@
 # Second-Identity Instantiation Architecture (`Replicant` Blueprint)
 
 > **Date**: `2026-12-04` · **Status**: Evidence-first architecture specification (technical scope only)
+> **Note (2026-12)**: This is an early design record. The `calendar` / `.ics` scene described below was later removed; current scenes are `sms`, `email`, `outreach`, `resume`, `speech`.
+>
 > **Core Question**: How do we unify open-source persona distillation, multi-file workspace identity patterns, and deterministic anti-slop engineering so an AI agent rapidly acquires a user's voice, working memory, and strict safety boundaries across concrete outbound actions (SMS/IM, email, calendar coordination, and speeches)?
 
 ---

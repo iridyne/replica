@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from .critique import add_critique
-from .linter import DEFAULT_BUZZWORDS
+from .linter import DEFAULT_BUZZWORDS, detect_layer0_issues, lint_text
 from .media import INPUT_MEDIUM_PROFILES, detect_asr_spoken_noise
 from .stylometry import profile_texts
 
@@ -36,8 +36,10 @@ _SESSION_STRONG_VOICE_RE = re.compile(
     r"不像我|我的(?:语气|口吻|风格|语调)|模仿(?:学习)?我的(?:这个)?(?:风格|语气|口吻)|"
     r"语气(?:太|偏|上要|不对|怪|重)|口吻(?:太|偏|不对|怪)|说人话|改轻松|太客套|自嗨|套话|词藻|像人一点|"
     r"去\s*AI\s*味|(?:严肃|客观|专业).{0,8}语气|"
+    r"语病|病句|机翻|翻译腔|直译|生造词|主谓搭配|缺宾语|不通顺|拗口|读不通|不像人话|"
     r"\b(?:sounds?\s+like\s+ai|too\s+(?:formal|stiff|robotic|salesy|chatty)|"
-    r"sound\s+like\s+me|my\s+(?:tone|voice|style)|less\s+(?:formal|salesy|robotic|stiff))\b)",
+    r"sound\s+like\s+me|my\s+(?:tone|voice|style)|less\s+(?:formal|salesy|robotic|stiff)|"
+    r"translationese|calque|ungrammatical|ai\s+slop)\b)",
     re.IGNORECASE,
 )
 
@@ -65,10 +67,15 @@ _SESSION_NON_PROSE_NOISE_RE = re.compile(
 )
 
 # Explicit rejected-term extraction: require quotes for English/mixed tokens and word boundaries; block CLI flags
-_SESSION_QUOTED_REJECT_RE = re.compile(
-    r"(?:(?:别用|不要用|去掉|删掉|禁用)\s*[「『\"'“‘`]([^」』\"'”’`\n]{2,20})[」』\"'”’`]"
-    r"|\b(?:don't\s+use|avoid|drop|replace)\s+[\"'“‘`]([A-Za-z0-9\u4e00-\u9fff _-]{2,24})[\"'”’`])",
+_SESSION_REJECT_CLAUSE_RE = re.compile(
+    r"(?:(?:别用|不要用|去掉|删掉|禁用|避免|禁写)\s*"
+    r"([「『\"'“‘`][^」』\"'”’`\n]{2,20}[」』\"'”’`](?:\s*(?:和|与|及|或|、|,|，)\s*[「『\"'“‘`][^」』\"'”’`\n]{2,20}[」』\"'”’`])*)"
+    r"|\b(?:don't\s+use|avoid|drop|replace|ban)\s+"
+    r"([\"'“‘`][A-Za-z0-9\u4e00-\u9fff _-]{2,24}[\"'”’`](?:\s*(?:,|and|or)\s*[\"'“‘`][A-Za-z0-9\u4e00-\u9fff _-]{2,24}[\"'”’`])*))",
     re.IGNORECASE,
+)
+_QUOTED_INNER_TOKEN_RE = re.compile(
+    r"(?:「([^」\n]{2,24})」|『([^』\n]{2,24})』|“([^”\n]{2,24})”|‘([^’\n]{2,24})’|\"([^\"\n]{2,24})\"|'([^'\n]{2,24})'|`([^`\n]{2,24})`)"
 )
 _SESSION_CJK_UNQUOTED_REJECT_RE = re.compile(
     r"(?:别用|不要用|去掉|删掉)(?:那个|这个)?([\u4e00-\u9fff]{2,5})(?:这个词|这种词|两字|两个字|四字|这几个字)"
@@ -271,6 +278,8 @@ def analyze_edit_pairs(pairs: list[dict]) -> dict:
     punct_keys = ("、", "；", "——", "（）", "，", "。")
     punct_deltas: dict[str, list[float]] = {k: [] for k in punct_keys}
     clause_shifts: list[float] = []
+    layer0_fixes = 0
+    slop_rule_fixes = 0
 
     for pair in pairs:
         before = pair.get("before", "")
@@ -279,6 +288,15 @@ def analyze_edit_pairs(pairs: list[dict]) -> dict:
         a_nws = len(re.sub(r"\s+", "", after))
         char_deltas.append(a_nws - b_nws)
         retentions.append(a_nws / max(1, b_nws))
+
+        b_l0 = len(detect_layer0_issues(before))
+        a_l0 = len(detect_layer0_issues(after))
+        if b_l0 > a_l0:
+            layer0_fixes += (b_l0 - a_l0)
+        b_sug = len(lint_text(before)["suggestions"])
+        a_sug = len(lint_text(after)["suggestions"])
+        if b_sug > a_sug:
+            slop_rule_fixes += (b_sug - a_sug)
 
         b_prof = profile_texts([before])
         a_prof = profile_texts([after])
@@ -325,6 +343,8 @@ def analyze_edit_pairs(pairs: list[dict]) -> dict:
         },
         "frequent_deletions": frequent_deletions,
         "candidate_extra_banned": candidate_extra_banned,
+        "layer0_fixes": layer0_fixes,
+        "slop_rule_fixes": slop_rule_fixes,
         "suggested_toml_patch": suggested_toml_patch,
     }
 
@@ -432,16 +452,18 @@ def _is_system_injected_user_turn(text: str) -> bool:
 def _extract_explicit_rejected_terms(text: str) -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
-    for m in _SESSION_QUOTED_REJECT_RE.finditer(text):
-        raw = (m.group(1) or m.group(2) or "").strip()
-        if not raw or raw.startswith("-") or raw.startswith("_"):
-            continue
-        low = raw.lower()
-        if low in _CLI_OR_TECH_REJECT_STOP or raw in _DEFAULT_PAIR_STOPWORDS:
-            continue
-        if raw not in seen:
-            seen.add(raw)
-            found.append(raw)
+    for clause_m in _SESSION_REJECT_CLAUSE_RE.finditer(text):
+        quoted_span = clause_m.group(1) or clause_m.group(2) or ""
+        for q_m in _QUOTED_INNER_TOKEN_RE.finditer(quoted_span):
+            raw = next((g for g in q_m.groups() if g is not None), "").strip()
+            if not raw or raw.startswith("-") or raw.startswith("_"):
+                continue
+            low = raw.lower()
+            if low in _CLI_OR_TECH_REJECT_STOP or raw in _DEFAULT_PAIR_STOPWORDS:
+                continue
+            if raw not in seen:
+                seen.add(raw)
+                found.append(raw)
     for m in _SESSION_CJK_UNQUOTED_REJECT_RE.finditer(text):
         raw = m.group(1).strip()
         if raw and raw not in _DEFAULT_PAIR_STOPWORDS and raw not in seen:

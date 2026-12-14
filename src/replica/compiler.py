@@ -9,7 +9,16 @@ import re
 from pathlib import Path
 
 from .information import detect_unanchored_claims
-from .linter import DEFAULT_MANNERED_JARGON, REGISTER_L1_LIMITS, check_privacy, lint_text, load_privacy_config
+from .linter import (
+    DEFAULT_BUZZWORDS,
+    DEFAULT_MANNERED_JARGON,
+    LAYER0_RULE_IDS,
+    REGISTER_L1_LIMITS,
+    check_privacy,
+    detect_layer0_issues,
+    lint_text,
+    load_privacy_config,
+)
 from .media import (
     INPUT_MEDIUM_PROFILES,
     detect_asr_spoken_noise,
@@ -38,8 +47,16 @@ _SEVERE_TRACK_B = frozenset(
         "zh-colon-label-opener",
         "zh-moralizing-closer",
         "zh-essay-enum-scaffold",
-        "zh-pr-spin-drawback",
+        "zh-fake-tradeoff",
         "zh-narrator-signpost",
+        "zh-light-verb-padding",
+        "zh-translationese-shell",
+        "zh-dangling-preposition-clause",
+        "zh-subject-verb-mismatch",
+        "zh-translationese-calque",
+        "zh-self-deprecating-disclaimer",
+        "en-ai-antithesis",
+        "en-ste-hollow-verb",
     }
 )
 _AI_FORMAL_EXEMPLAR_RE = re.compile(
@@ -431,12 +448,12 @@ def _format_voice_card(
         )
     lines.extend(
         [
-            "## 1. Stage-1 Generative Floor (`nofluff` 2 Tests + 5 Rules)",
+            "## 1. Stage-1 Generative Floor (`80% ASD-STE100` + Layer-0 Anti-Calque + `nofluff`)",
             "",
-            "- **Deletion Test**: Drop any adjective, clause, or transition that removes zero facts.",
-            "- **Follow-up Test**: Every claim or technical term must answer 'what concrete failure or mechanism does this refer to?'.",
-            "- **No decorative colloquial swaps**: Name actual failures and deterministic guards plainly instead of dressing abstractions in slang.",
-            "- **No fake antitheses or label colons**: Drop unprompted `不是…而是…` reversals and `短标签：正文` lines.",
+            "- **80% ASD-STE100 Structure**: Short clauses (`<=20` EN words / `<=25` ZH chars), active voice (`who + concrete verb + object`), 1 point per clause, condition before action; keep domain terms and honest epistemic/statistical bounds intact.",
+            "- **Layer-0 Zero Grammar Defects & Calques**: Close `针对…` / `排查出…` clauses with `…的问题`; forbid invalid subject-verb pairs (`提案试运行`) and machine-translated calques (`API 契约`, `差异评论`, `交卷契约`, `证据底稿`, `确认卡点`).",
+            "- **Deletion & Follow-up Tests**: Drop any adjective, clause, or transition that removes zero facts; every technical claim must name the concrete failure and deterministic mechanism.",
+            "- **No fake antitheses or label colons**: Drop unprompted `不是…而是…` / `It's not just X — it's Y` reversals and `短标签：正文` lines.",
             "- **Unpack compressed sentences**: Split single-sentence `先…再…看…` chains and `>15`-char pre-modifiers into short declarative clauses.",
             "",
             "## 2. Measured L1 Cadence & Guardrail Targets",
@@ -610,28 +627,92 @@ def render_distill_prompt(bundle_dir: Path) -> str:
     return "\n".join(lines)
 
 
+def audit_corpus_hygiene(docs: list[dict]) -> dict:
+    """Inspect corpus documents for AI-draft contamination, Layer-0 grammar/calque defects, and ASR noise."""
+    clean_docs = 0
+    layer0_flagged_docs = 0
+    slop_contaminated_docs = 0
+    asr_noisy_docs = 0
+    quarantined_from_lexicon = 0
+    for d in docs:
+        txt = d.get("text", "")
+        if not txt:
+            continue
+        reg = d.get("register", "general")
+        l_res = lint_text(txt, register=reg if reg in REGISTER_L1_LIMITS else "general")
+        sug_ids = {s["rule_id"] for s in l_res["suggestions"]}
+        has_l0 = bool(sug_ids & LAYER0_RULE_IDS)
+        severe_hits = len(sug_ids & _SEVERE_TRACK_B)
+        buzz_hits = sum(1 for bw in DEFAULT_BUZZWORDS if bw in txt)
+        is_ai_polluted = bool(l_res["defects"]) or (severe_hits >= 2 and buzz_hits >= 2) or buzz_hits >= 3
+        asr = detect_asr_spoken_noise(txt)
+        if has_l0:
+            layer0_flagged_docs += 1
+        if is_ai_polluted:
+            slop_contaminated_docs += 1
+            quarantined_from_lexicon += 1
+        if asr["voice_asr_detected"]:
+            asr_noisy_docs += 1
+        if not has_l0 and not is_ai_polluted:
+            clean_docs += 1
+    total = len(docs)
+    return {
+        "total_docs": total,
+        "clean_docs": clean_docs,
+        "clean_ratio": round(clean_docs / max(1, total), 3),
+        "layer0_flagged_docs": layer0_flagged_docs,
+        "slop_contaminated_docs": slop_contaminated_docs,
+        "asr_noisy_docs": asr_noisy_docs,
+        "quarantined_from_lexicon": quarantined_from_lexicon,
+    }
+
+
+def _is_ai_polluted_corpus_doc(doc: dict) -> bool:
+    """Detect pasted raw AI drafts inside a personal folder so they do not poison zero-hit lexicon masks."""
+    txt = doc.get("text", "")
+    if not txt:
+        return True
+    buzz_hits = sum(1 for bw in DEFAULT_BUZZWORDS if bw in txt)
+    if buzz_hits >= 3:
+        return True
+    reg = doc.get("register", "general")
+    l_res = lint_text(txt, register=reg if reg in REGISTER_L1_LIMITS else "general")
+    if any(f["rule_id"] in ("chatbot-wrapper", "chatbot-citation-leak") for f in l_res["defects"]):
+        return True
+    sug_ids = {s["rule_id"] for s in l_res["suggestions"]}
+    return len(sug_ids & _SEVERE_TRACK_B) >= 2 and buzz_hits >= 2
+
+
 def compile_personal_lexicon(
     docs: list[dict],
     *,
     candidate_terms: tuple[str, ...] = DEFAULT_MANNERED_JARGON,
     min_corpus_chars: int = 5000,
 ) -> dict:
-    """Compile a privacy-safe personal lexicon index (aggregate counts only, zero raw text)."""
-    eligible_docs = [
+    """Compile a privacy-safe personal lexicon index (aggregate counts only, zero raw text).
+
+    Quarantines pasted chatbot/AI-slop drafts (`_is_ai_polluted_corpus_doc`) unless all docs would be
+    filtered, preventing stray unedited AI outputs from erasing zero-hit discriminators.
+    """
+    medium_ok = [
         d
         for d in docs
         if d.get("text")
         and INPUT_MEDIUM_PROFILES.get(d.get("medium", "deliberate_prose"), {}).get("allow_lexicon", True)
     ]
+    decontaminated = [d for d in medium_ok if not _is_ai_polluted_corpus_doc(d)]
+    eligible_docs = decontaminated if decontaminated else medium_ok
+    quarantined_count = max(0, len(medium_ok) - len(eligible_docs))
     joined = "\n".join(d["text"] for d in eligible_docs)
     non_ws_chars = len(re.sub(r"\s+", "", joined))
     counts = {term: joined.count(term) for term in candidate_terms}
     zero_hit = [term for term, cnt in counts.items() if cnt == 0]
     active = non_ws_chars >= min_corpus_chars
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "corpus_docs": len(eligible_docs),
+        "quarantined_ai_docs": quarantined_count,
         "corpus_non_ws_chars": non_ws_chars,
         "min_corpus_chars": min_corpus_chars,
         "active": active,
@@ -738,6 +819,7 @@ def compile_voice_kit(
     )
 
     bundle_files = _scaffold_bundle_files(out_dir, author_label) if bundle else []
+    hygiene = audit_corpus_hygiene(docs)
     lexicon = compile_personal_lexicon(docs, min_corpus_chars=min_lexicon_chars)
     lexicon_path = out_dir / "lexicon.json"
     lexicon_path.write_text(json.dumps(lexicon, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -753,6 +835,7 @@ def compile_voice_kit(
         "train_doc_count": len(docs),
         "holdout_doc_count": len(holdout_docs),
         "medium_counts": medium_counts,
+        "corpus_hygiene": hygiene,
         "holdout_doc_hashes": [
             hashlib.sha256(d["text"].encode("utf-8")).hexdigest()[:16] for d in holdout_docs
         ],
@@ -771,6 +854,7 @@ def compile_voice_kit(
         "holdout_doc_count": len(holdout_docs),
         "lexicon_active": lexicon["active"],
         "lexicon_zero_hit_count": len(lexicon["zero_hit_terms"]),
+        "corpus_hygiene": hygiene,
         "doc_count": len(docs),
         "total_doc_count": len(all_docs),
         "register": register,
@@ -792,8 +876,13 @@ def ingest_gold_exemplar(
     scene: str = "outreach",
     label: str = "",
     tier: int | None = None,
+    force: bool = False,
 ) -> dict:
-    """Incrementally promote a single human-approved gold sample into voice-card.md & lexicon.json."""
+    """Incrementally promote a single human-approved gold sample into voice-card.md & lexicon.json.
+
+    Enforces both the outbound privacy gate and a fail-closed Corpus Anti-Self-Poisoning Quality Gate
+    (blocking Track-A defects, Layer-0 grammar/calque defects, and severe AI-slop clusters unless `force=True`).
+    """
     if not bundle_dir.is_dir():
         raise FileNotFoundError(f"Bundle directory not found: {bundle_dir}")
 
@@ -813,6 +902,7 @@ def ingest_gold_exemplar(
             return {
                 "ok": False,
                 "privacy_blocked": True,
+                "quality_blocked": False,
                 "duplicate": False,
                 "exemplar_id": None,
                 "scene": scene,
@@ -821,6 +911,26 @@ def ingest_gold_exemplar(
 
     scene_spec = get_output_scene_spec(scene)
     register = str(scene_spec["register"])
+    if not force:
+        lint_res = lint_text(cleaned, register=register if register in REGISTER_L1_LIMITS else "general")
+        blocking_defects = [f["rule_id"] for f in lint_res["defects"]]
+        layer0_issues = [x["rule_id"] for x in detect_layer0_issues(cleaned)]
+        severe_slop = sorted({s["rule_id"] for s in lint_res["suggestions"]} & _SEVERE_TRACK_B)
+        quality_issues = sorted(set(blocking_defects + layer0_issues + severe_slop))
+        if quality_issues:
+            return {
+                "ok": False,
+                "privacy_blocked": False,
+                "quality_blocked": True,
+                "quality_issues": quality_issues,
+                "duplicate": False,
+                "exemplar_id": None,
+                "scene": scene,
+                "message": (
+                    f"Refused to ingest sample failing Layer-0 / anti-slop corpus gate ({', '.join(quality_issues)}). "
+                    "Fix the defect or pass --force if intentional."
+                ),
+            }
     if tier is None:
         eff_tier = 1 if scene in ("email", "outreach", "resume") else (3 if scene in ("sms", "notes") else 2)
     else:
@@ -891,6 +1001,7 @@ def ingest_gold_exemplar(
     return {
         "ok": True,
         "privacy_blocked": False,
+        "quality_blocked": False,
         "duplicate": False,
         "exemplar_id": next_id,
         "scene": scene,

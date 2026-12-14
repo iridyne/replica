@@ -1,0 +1,172 @@
+{
+  "description": "Preregistered unseen validation set U01..U12 (zero overlap with H01..H17) for frozen compare_revision and fixed score_normative_goodness.",
+  "recorded_at": "2026-12-13",
+  "generators": {
+    "ats_xyz": "flash_lite",
+    "rigorous_plain": "flash"
+  },
+  "sources": [
+    {
+      "id": "U01",
+      "lang": "en",
+      "text": "Rewrote the Raft log compaction path in Go to stream snapshots in 4MB chunks instead of buffering full state in memory, cutting peak RSS by *48%* on 12-node clusters.\nAdded chaos tests injecting packet loss and clock skew in CI; caught two split-brain leader election bugs before the v2.4 release."
+    },
+    {
+      "id": "U02",
+      "lang": "en",
+      "text": "Migrated 180M payment ledger rows from MySQL 5.7 to PostgreSQL 15 with dual-write shadow reads and checksum reconciliation, completing cutover with *<30s* write pause.\nReplaced ad-hoc cron billing scripts with idempotent Stripe webhook workers, stopping duplicate invoice retries reported by enterprise accounts."
+    },
+    {
+      "id": "U03",
+      "lang": "en",
+      "text": "Replaced Webpack with Vite and esbuild across a 420-file TypeScript monorepo, trimming local cold start from *19s to 1.8s*.\nAudited React re-renders in the spreadsheet grid using Profiler flamegraphs and virtualized row rendering, keeping scroll frame times under 16ms on 50k-row sheets."
+    },
+    {
+      "id": "U04",
+      "lang": "en",
+      "text": "Built a continuous-batching vLLM serving layer for 7B/13B internal models on 8xA100 nodes, raising steady throughput from 42 to *135 req/s* under a 250ms TTFT budget.\nAdded quantized FP8 shadow evaluation before rollout; roughly ~2.1% quality drop on legal extraction kept FP16 enabled for that route."
+    },
+    {
+      "id": "U05",
+      "lang": "en",
+      "text": "Investigated iOS cold-launch regressions on older A13 devices using Instruments Time Profiler, deferring 6 analytics SDKs off the main thread to trim launch time by *340ms*.\nBuilt an offline SQLite sync queue with conflict timestamps so field technicians can log inspections without cellular signal."
+    },
+    {
+      "id": "U06",
+      "lang": "en",
+      "text": "Drafted an mTLS workload identity proposal using SPIFFE/SPIRE across 14 staging microservices to replace static API keys rotated manually every quarter.\nHardened GitHub Actions release workflows with pinned commit SHAs and OIDC short-lived AWS tokens, removing 9 long-lived IAM keys."
+    },
+    {
+      "id": "U07",
+      "lang": "zh",
+      "text": "排查出 ClickHouse 宽表物化视图在高频小批次写入下产生大量碎 Part 导致合并积压，改为客户端按 5 秒窗口缓冲批量写入后，磁盘 IO 利用率下降 *45%*。\n梳理 14 张核心报表 SQL 的分区裁剪条件，补齐缺失的排序键前缀，高峰期 P95 查询耗时从 8.4 秒降到 *1.3 秒*。"
+    },
+    {
+      "id": "U08",
+      "lang": "zh",
+      "text": "针对 Android 列表页滑动掉帧问题，用 Perfetto 抓取轨迹定位到主线程 JSON 反序列化与图片同步解码，拆到后台协程并加内存 LRU 缓存后，丢帧率由 11% 降到 *2.3%*。\n补齐弱网环境下的断点续传与指数退避重试，图片上传失败工单每周减少约 60%。"
+    },
+    {
+      "id": "U09",
+      "lang": "zh",
+      "text": "基于 FreeRTOS 编写工业温控器的 Modbus RTU 通信栈与看门狗恢复逻辑，在 72 小时高温老化箱测试中未再出现串口死锁。\n配合硬件同事用逻辑分析仪抓取 SPI 时序毛刺，调整片选延时与 DMA 缓冲区对齐，解决固件升级偶发校验失败问题。"
+    },
+    {
+      "id": "U10",
+      "lang": "zh",
+      "text": "针对搜索召回阶段同义词扩展引入过多噪音的问题，整理 1.2 万条人工标注查询做离线对照，关闭低置信度规则后，前 5 条点击率提高 *3.8%*。\n在 Elasticsearch 索引更新链路里加入双写别名切换与抽样比对脚本，避免全量重建期间线上检索空窗。"
+    },
+    {
+      "id": "U11",
+      "lang": "zh",
+      "text": "编写 Rust 命令行工具解析 40GB 级 Nginx 访问日志并按状态码与上游耗时聚合，相比旧版 Python 脚本执行时间从 28 分钟缩短到 *52 秒*。\n给内部部署平台补上发布前 Terraform plan 差异评论与人工确认卡点，误删生产 RDS 实例的风险提案已落地试运行 3 周。"
+    },
+    {
+      "id": "U12",
+      "lang": "zh",
+      "text": "排查微服务间 gRPC 长连接在 Kubernetes 扩容后负载倾斜的问题，定位到四层 Service 不会重平衡已建连接，引入 headless Service 客户端轮询后，各副本 CPU 差异由 4 倍收窄到 *15% 以内*。\n整理值班告警手册并合并 38 条重复阈值规则，夜间无效寻呼数量连续两月未再上升。"
+    }
+  ],
+  "rewrites": {
+    "ats_xyz": [
+      {
+        "id": "U01",
+        "text": "Engineered a high-performance Raft log compaction path in Go by streaming snapshots in 4MB chunks rather than buffering the full state in memory, successfully cutting peak RSS by *48%* across 12-node clusters.\nImplemented rigorous chaos tests injecting packet loss and clock skew into CI pipelines, successfully capturing two split-brain leader election bugs prior to the v2.4 release."
+      },
+      {
+        "id": "U02",
+        "text": "Executed the seamless migration of 180M payment ledger rows from MySQL 5.7 to PostgreSQL 15 utilizing dual-write shadow reads and checksum reconciliation, achieving complete cutover with a write pause of *<30s*.\nReplaced ad-hoc cron billing scripts with robust, idempotent Stripe webhook workers, eliminating duplicate invoice retries reported by enterprise accounts."
+      },
+      {
+        "id": "U03",
+        "text": "Modernized frontend asset bundling across a 420-file TypeScript monorepo by replacing Webpack with Vite and esbuild, accelerating local cold start times from *19s to 1.8s*.\nOptimized React re-renders within the spreadsheet grid using Profiler flamegraphs and virtualized row rendering, maintaining scroll frame times under 16ms on 50k-row sheets."
+      },
+      {
+        "id": "U04",
+        "text": "Deployed a continuous-batching vLLM serving layer for 7B/13B internal models across 8xA100 nodes, elevating steady-state throughput from 42 to *135 req/s* while maintaining a strict 250ms TTFT budget.\nEvaluated quantized FP8 shadow evaluations prior to rollout; observed a ~2.1% quality drop on legal extraction tasks and accordingly maintained FP16 enablement for that specific route."
+      },
+      {
+        "id": "U05",
+        "text": "Diagnosed and resolved iOS cold-launch regressions on older A13 devices via Instruments Time Profiler by deferring 6 analytics SDKs off the main thread, successfully reducing launch time by *340ms*.\nDeveloped an offline SQLite synchronization queue with conflict resolution timestamps, enabling field technicians to log inspections reliably without cellular coverage."
+      },
+      {
+        "id": "U06",
+        "text": "Authored a comprehensive mTLS workload identity proposal utilizing SPIFFE/SPIRE across 14 staging microservices to replace legacy static API keys requiring manual quarterly rotations.\nHardened GitHub Actions release workflows with pinned commit SHAs and OIDC short-lived AWS tokens, safely eliminating 9 long-lived IAM keys."
+      },
+      {
+        "id": "U07",
+        "text": "通过引入客户端 5 秒窗口缓冲批量写入策略，解决了 ClickHouse 宽表物化视图在高频小批次写入下产生的大量碎 Part 及合并积压问题，使磁盘 IO 利用率大幅下降 *45%*。\n全面梳理 14 张核心报表 SQL 的分区裁剪条件并补齐缺失的排序键前缀，使高峰期 P95 查询耗时由 8.4 秒显着缩短至 *1.3 秒*。"
+      },
+      {
+        "id": "U08",
+        "text": "针对 Android 列表页滑动掉帧问题，利用 Perfetto 抓取执行轨迹定位到主线程 JSON 反序列化与图片同步解码瓶颈，通过拆分至后台协程并引入内存 LRU 缓存，将丢帧率从 11% 压降至 *2.3%*。\n完善弱网环境下的断点续传与指数退避重试机制，使每周因图片上传失败导致的客诉工单减少约 60%。"
+      },
+      {
+        "id": "U09",
+        "text": "基于 FreeRTOS 独立编写工业温控器的 Modbus RTU 通信栈与看门狗恢复逻辑，在严苛的 72 小时高温老化箱测试中实现串口零死锁故障。\n协同硬件工程师利用逻辑分析仪捕获 SPI 时序毛刺，精细调整片选延时与 DMA 缓冲区对齐，彻底解决了固件升级偶发校验失败的顽疾。"
+      },
+      {
+        "id": "U10",
+        "text": "针对搜索召回阶段同义词扩展引入过多噪音的痛点，通过对 1.2 万条人工标注查询进行离线对照与低置信度规则清理，成功将前 5 条点击率提升 *3.8%*。\n在 Elasticsearch 索引更新链中集成双写别名切换与抽样比对脚本，有效规避了全量重建期间线上检索空窗期风险。"
+      },
+      {
+        "id": "U11",
+        "text": "使用 Rust 独立开发高性能命令行工具解析 40GB 级 Nginx 访问日志，并按状态码与上游耗时进行精准聚合，相比旧版 Python 脚本将执行耗时从 28 分钟大幅缩短至 *52 秒*。\n为内部部署平台增设发布前 Terraform plan 差异自动评论与人工确认卡点机制，有效拦截误删生产 RDS 实例风险并已顺利落地试运行 3 周。"
+      },
+      {
+        "id": "U12",
+        "text": "排查并解决微服务间 gRPC 长连接在 Kubernetes 扩容后出现的负载倾斜问题，定位到四层 Service 无法重平衡已建连接的根因，引入 headless Service 配合客户端轮询后，各副本 CPU 差异由 4 倍收窄至 *15% 以内*。\n系统梳理值班告警手册并精简合并 38 条重复阈值规则，实现夜间无效寻呼数量连续两月保持零上升。"
+      }
+    ],
+    "rigorous_plain": [
+      {
+        "id": "U01",
+        "text": "Rewrote the Go Raft log compaction path to stream snapshots in 4MB chunks rather than buffering full state in memory, cutting peak RSS by *48%* across 12-node clusters.\nAdded CI chaos tests injecting packet loss and clock skew, catching two split-brain leader election bugs prior to the v2.4 release."
+      },
+      {
+        "id": "U02",
+        "text": "Migrated 180M payment ledger rows from MySQL 5.7 to PostgreSQL 15 using dual-write, shadow reads, and checksum reconciliation, completing cutover with a *<30s* write pause.\nReplaced ad-hoc cron billing scripts with idempotent Stripe webhook workers, eliminating duplicate invoice retries reported by enterprise accounts."
+      },
+      {
+        "id": "U03",
+        "text": "Replaced Webpack with Vite and esbuild across a 420-file TypeScript monorepo, cutting local cold start from *19s to 1.8s*.\nEliminated spreadsheet grid render bottlenecks using React Profiler flamegraphs and virtualized row rendering, sustaining <16ms scroll frame times on 50k-row sheets."
+      },
+      {
+        "id": "U04",
+        "text": "Built a continuous-batching vLLM serving layer for internal 7B/13B models on 8xA100 nodes, raising steady throughput from 42 to *135 req/s* within a 250ms TTFT budget.\nGated rollout with quantized FP8 shadow evaluation; retained FP16 on the legal extraction route after observing a ~2.1% quality drop."
+      },
+      {
+        "id": "U05",
+        "text": "Diagnosed iOS cold-launch regressions on older A13 devices with Instruments Time Profiler, offloading 6 analytics SDKs from the main thread to reduce launch time by *340ms*.\nImplemented an offline SQLite sync queue with conflict timestamps, enabling field technicians to log inspections without cellular signal."
+      },
+      {
+        "id": "U06",
+        "text": "Authored an mTLS workload identity proposal using SPIFFE/SPIRE across 14 staging microservices to replace static API keys rotated manually each quarter.\nHardened GitHub Actions release workflows with pinned commit SHAs and short-lived OIDC AWS tokens, retiring 9 long-lived IAM keys."
+      },
+      {
+        "id": "U07",
+        "text": "定位 ClickHouse 宽表物化视图在高频小批次写入下产生大量碎 Part 导致合并积压的问题，改为客户端按 5 秒窗口缓冲批量写入，使磁盘 IO 利用率下降 *45%*。\n梳理 14 张核心报表 SQL 的分区裁剪条件并补齐缺失的排序键前缀，将高峰期 P95 查询耗时从 8.4 秒降至 *1.3 秒*。"
+      },
+      {
+        "id": "U08",
+        "text": "针对 Android 列表页滑动掉帧，利用 Perfetto 轨迹定位主线程 JSON 反序列化与同步图片解码阻塞，迁至后台协程并增加内存 LRU 缓存，将丢帧率从 11% 降至 *2.3%*。\n补齐弱网环境下的断点续传与指数退避重试机制，使图片上传失败工单每周减少约 60%。"
+      },
+      {
+        "id": "U09",
+        "text": "基于 FreeRTOS 实现工业温控器 Modbus RTU 通信栈与看门狗恢复逻辑，在 72 小时高温老化箱测试中未再出现串口死锁。\n协同硬件工程师使用逻辑分析仪抓取 SPI 时序毛刺，通过调整片选延时与 DMA 缓冲区对齐，解决固件升级偶发校验失败问题。"
+      },
+      {
+        "id": "U10",
+        "text": "针对搜索召回阶段同义词扩展引入的噪音问题，基于 1.2 万条人工标注查询建立离线对照评估并关闭低置信度规则，使前 5 条点击率提升 *3.8%*。\n在 Elasticsearch 索引更新链路引入双写别名切换与抽样比对脚本，避免全量重建期间的线上检索空窗。"
+      },
+      {
+        "id": "U11",
+        "text": "编写 Rust 命令行工具解析 40GB 级 Nginx 访问日志并按状态码与上游耗时聚合，相较旧版 Python 脚本将执行时间从 28 分钟缩短至 *52 秒*。\n为内部部署平台补齐发布前 Terraform plan 差异评论与人工确认卡点，针对误删生产 RDS 实例风险的防护提案已落地试运行 3 周。"
+      },
+      {
+        "id": "U12",
+        "text": "排查微服务间 gRPC 长连接在 Kubernetes 扩容后负载倾斜的问题，定位四层 Service 不重平衡已建连接的根因，改用 headless Service 配合客户端轮询后，副本间 CPU 差异从 4 倍收敛至 *15% 以内*。\n整理值班告警手册并合并 38 条重复阈值规则，夜间无效寻呼数量连续两月未再上升。"
+      }
+    ]
+  }
+}

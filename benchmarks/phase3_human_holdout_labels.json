@@ -1,0 +1,16 @@
+{
+  "recorded_at": "2026-12-14T12:27:00+08:00",
+  "annotator": "author_direct_in_chat",
+  "labels": [
+    {"id": "S01", "winner": 2, "reason": ""},
+    {"id": "S02", "winner": 2, "reason": ""},
+    {"id": "S03", "winner": 1, "reason": "“差异评论”(diff comments机翻)、“人工确认卡点”(缺动作闭环)、“提案已试运行3周”(主谓搭配语病：提案不能试运行)均不合格"},
+    {"id": "S04", "winner": 2, "reason": ""},
+    {"id": "S05", "winner": 2, "reason": ""},
+    {"id": "S06", "winner": 1, "reason": ""},
+    {"id": "S07", "winner": 1, "reason": ""},
+    {"id": "S08", "winner": 2, "reason": ""},
+    {"id": "S09", "winner": 2, "reason": ""},
+    {"id": "S10", "winner": 1, "reason": ""}
+  ]
+}

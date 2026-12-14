@@ -1,11 +1,11 @@
 ---
 name: replica
-description: Agent-native personal voice library compiler (`quickstart`/`ingest`), readiness check (`status`), token-efficient scene packer (`pack --compact`), zero-LLM outbound gate (`check`), and zero-friction critique/session learner (`critique`/`learn`). Auto-discovers `.replica/` upward from CWD, strips private blocks, and enforces anti-AI-slop, personal lexicon, privacy, and numeric/URL parity.
+description: Agent-native personal voice library compiler (`quickstart`/`ingest`), readiness check (`status`), token-efficient scene packer (`pack --compact`), zero-LLM Layer-0 + outbound gate (`check` / `normative diff`), and zero-friction critique/session learner (`critique`/`learn`). Auto-discovers `.replica/` upward from CWD, strips private blocks, and enforces 80% ASD-STE100 readability, Chinese anti-calque/grammar hygiene, anti-AI-slop, personal lexicon, privacy, and numeric/URL parity.
 license: MIT
 compatibility: Python 3.12+ with standard library only; works across Claude Code, Codex, Cursor, Antigravity, DeepSeek Harness, and standalone BYOK LLMs (OpenAI/DeepSeek/OpenRouter/Anthropic/Ollama).
 metadata:
   author: iridyne
-  version: "0.4.3"
+  version: "0.5.0"
 ---
 
 # Replica: 6-Primitive Agent-Native Voice & Outbound Gate Protocol
@@ -21,8 +21,8 @@ Run from **any working directory** without `PYTHONPATH` or temporary files via `
 | **2. `status`** | Before first draft or when asked "how well have you learned my voice?" | `python3 scripts/replica_run.py status --json` |
 | **3. `pack --compact`** | **Before drafting ANY outbound message** (`outreach` / `resume` / `email` / `sms` / `speech`) | `python3 scripts/replica_run.py pack --scene <scene> --compact [--to <name>] [--topic <kw>]` |
 | **4. `check --stdin`** | **Before showing ANY outbound draft to the user** (runs lint + personal lexicon + privacy + optional `verify-edit` + taste score in one call) | `printf '%s' "<draft>" \| python3 scripts/replica_run.py check --scene <scene> --strict --json --stdin [--before-text "<facts>"]` |
-| **5. `ingest --stdin`** | User hands you a finalized text they love (*"这封才像我，学进去"*) — incrementally promotes it as a gold exemplar & updates `lexicon.json` | `printf '%s' "<gold_text>" \| python3 scripts/replica_run.py ingest --scene <scene> --label "<tag>" --stdin --json` |
-| **6. `critique` / `learn`** | User rejects/criticizes a phrase or structure, OR asks to mine past coding-agent sessions | `python3 scripts/replica_run.py critique add --category voice\|structure\|substance --scene <scene> --reason "<why>" --bad "<span_rejected>"` / `learn --from-sessions ~/.claude/projects --apply` |
+| **5. `ingest --stdin`** | User hands you a finalized text they love (*"这封才像我，学进去"*) — enforces fail-closed privacy + Layer-0/anti-slop quality gate before promoting as a gold exemplar & updating `lexicon.json` | `printf '%s' "<gold_text>" \| python3 scripts/replica_run.py ingest --scene <scene> --label "<tag>" --stdin --json` |
+| **6. `critique` / `learn`** | User rejects/criticizes a phrase, calque, or grammar defect, OR asks to mine past coding-agent sessions | `python3 scripts/replica_run.py critique add --category voice\|structure\|substance\|taste\|layer0_grammar\|layer0_calque --scene <scene> --reason "<why>" --bad "<span_rejected>"` / `learn --from-sessions ~/.claude/projects --apply` |
 
 ---
 
@@ -42,6 +42,6 @@ Run from **any working directory** without `PYTHONPATH` or temporary files via `
 ## Secondary / Headless Commands (When Explicitly Requested)
 
 - **L3 Delta Distillation**: `python3 scripts/replica_run.py distill` (appends transferable `## 4. L3` rules to `voice-card.md` without touching `holdout.json`).
-- **Before→After Taste Diff**: `python3 scripts/replica_run.py score --before <old> <new>`
+- **Before→After Taste & Reference-Anchored Revision Diff**: `python3 scripts/replica_run.py score --before <old> <new>` / `python3 scripts/replica_run.py normative diff --source <old> --candidate <new>` (zero-false-alarm check for dropped numbers/tech anchors, eroded `假说/proposal` qualifiers, collapsed bullets, or newly injected Layer-0 calques/grammar bugs).
 - **Headless BYOK Drafting / Blind Arena**: `draft` / `rewrite` / `arena` (OpenAI / DeepSeek / OpenRouter / Anthropic / Ollama).
 - **Benchmark Verification**: `python3 scripts/replica_run.py eval`

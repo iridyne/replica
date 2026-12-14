@@ -11,9 +11,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**把你的旧笔记和往来邮件编译成个人风格库，让 Claude Code / Codex / Cursor 按你的真实语气写稿，并在落盘外发前拦截 AI 套话、空洞自吹与隐私词。**
+**把你的旧笔记和往来邮件编译成个人风格库，让 Claude Code / Codex / Cursor 按你的真实语气写稿，并在落盘外发前拦截 AI 套话、机翻病句、空洞自吹与隐私词。**
 
-> 纯 Python 3.12+ 标准库零依赖，面向 Coding Agent 原生设计：本地 `.replica/` 几秒编译多语域风格切片，配合确定性门禁与 Claude Code 原生 `PostToolUse` Hook 闭环拦截。
+> 纯 Python 3.12+ 标准库零依赖，面向 Coding Agent 原生设计：本地 `.replica/` 几秒编译多语域风格切片，内置 `Layer 0`（`80% ASD-STE100` + 中文反语病/反直译造词）与语料入库防自污染门禁，配合确定性外发检查与 Claude Code 原生 `PostToolUse` Hook 闭环把关。
 
 ---
 
@@ -67,8 +67,9 @@ npx skills add https://github.com/iridyne/replica
 | `从我本机的 Claude Code / Codex 会话里自动学习我打回过哪些 AI 表达` | `learn --from-sessions` 直接解析本机 JSONL 会话日志，零手工摩擦把你的真实纠偏抽成 `critiques.jsonl` 与规则补丁 |
 | `用 replica score 给这封求职信和上一版改稿做信息论打分` | `score --before-text` 量化改稿前后的个人词表对数几率惊异度（bits/100字）、硬锚点/废话信噪比（SFR）与无锚空泛主张 |
 | `用 replica status 检查你对我的风格到底学了多少、哪里还是盲区` | `status` 执行可审计 5 维诊断清单（0–100%）+ 封存集 Train→Holdout 泛化自检 + 分场景就绪矩阵与最低摩擦下一步建议 |
-| `这封手改后的邮件才像我，学进 .replica` | `ingest --scene outreach --stdin` 脱敏校验后原子沉淀为金标准正例（自动去重并增量更新 `lexicon.json`） |
-| `用 replica arena 盲测裸模型、通用去 AI 味和 Replica 谁更好` | 同台跑 3 路对比，客观算数字留存率、隐私零泄露率、封存集节奏距离，生成随机打乱的匿名选票并算精确二项检验 $p$ 值 |
+| `这封手改后的邮件才像我，学进 .replica` | `ingest --scene outreach --stdin` 先跑隐私与 `Layer 0`/反套话防污染校验，通过后原子升为金标准正例并增量更新 `lexicon.json` |
+| `用 replica normative diff 检查这版简历改稿有没有把原稿改丢指标或改出机翻腔` | `normative diff` 对照原稿做零误报回归审计，拦截合并挤占、漏数字/技术栈、删“假说”夸大及新引入的机翻生造词/语病 |
+| `用 replica arena 盲测裸模型、通用去 AI 味和 Replica 谁更好` | 同台跑 3 路对比，客观算数字留存率、隐私零泄露率、留出集节奏距离，生成随机打乱的匿名选票并算精确二项检验 $p$ 值 |
 
 ---
 
@@ -92,10 +93,10 @@ Replica 把 **隐性品味提取（P0） → 风格编译与启发式量化（P1
      - **L1 + L2 + L3 风格指纹 + 20% 封存切分（`holdout.json`）**：同步抽取句长标点、开篇收尾结构、校准立场与闭类连接词差量，并配合 `replica distill` 只留“裸模型不会说、但你会说”的 Delta 规则。
 2. **控制论问题：开环 Prompt 必然漂移，手工反馈活不过第一周**
    - 只靠 `SKILL.md` 口头提醒“别丢数字、别泄密、写完记得自检”，Agent 在短任务里经常跳步；把几十条禁用词塞进起草 Prompt 反而污染注意力；而要求用户每次手工建 `draft.md` / `final.md` 文件夹做复盘，现实里极少有人坚持。
-   - **Replica 的解法**：生成与检查物理拆离（Stage 1 只见正例与场景切片，Stage 2 零模型确定性门禁）；在 Claude Code 中通过 **[`hooks/hooks.json`](hooks/hooks.json) 原生 `PostToolUse` Hook** 机械拦截外发草稿（非稿件代码文件零打扰，隐私词命中 `exit 2` 硬阻断）；反馈侧通过 **`replica learn --from-sessions`** 直接从你日常的 Claude Code / Codex 会话日志自动提取纠偏回合，把学习摩擦压到零。
+   - **Replica 的解法**：生成与检查物理拆离（Stage 1 注入正例切片与 **`80% ASD-STE100` + 中文反语病/反直译造词底线**，Stage 2 零模型确定性把关）；在 Claude Code 中通过 **[`hooks/hooks.json`](hooks/hooks.json) 原生 `PostToolUse` Hook** 自动检查外发草稿与 `.typ` 简历文件（非稿件代码文件零打扰，隐私词命中 `exit 2` 硬阻断，并拦截 `针对…缺宾语`、`提案试运行` 主谓错位与 `差异评论/API 契约/确认卡点` 等机翻造词）；反馈侧通过 **`replica learn --from-sessions`** 直接从日常 Claude Code / Codex 会话日志自动提取语风与语病纠偏回合，把学习摩擦压到零。
 3. **评测科学问题：人类真实感错觉与 Linter 假安全**
-   - `ACL 2026`（`arXiv:2604.24444`）证实作者主观感受与实测风格贴合度相关性仅 $r = 0.244$；即使正则检测 0 命中，文本依然可能因为结构对称或事实丢失而穿帮。
-   - **Replica 的解法**：双层公开评测——底层用 **`replica eval`** 锁定 `55` 份 SHA-256 样本（含 `9` 篇 2022 年前开源中文工程原文）卡死规则误报率；端到端用 **`replica arena`** 做三臂封存盲测（`bare_llm` vs `generic_humanizer` vs `replica`），同时给硬指标（数字/链接保留率、隐私零泄露率、封存集节奏距离）和打乱匿名的盲测选票与精确符号检验 $p$ 值。
+   - `ACL 2026`（`arXiv:2604.24444`）证实作者主观感受与实测风格贴合度相关性仅 $r = 0.244$；即使正则检测 0 命中，文本依然可能因为结构对称、二阶机翻造词或事实丢失而穿帮。
+   - **Replica 的解法**：双层公开评测——底层用 **`replica eval`** 以 `55` 份固定基准样本（含 `9` 篇 2022 年前开源中文工程原文）卡死规则误报率；改稿侧用 **`replica normative diff`** 做对照原稿零误报回归校验；端到端用 **`replica arena`** 做三臂盲测（`bare_llm` vs `generic_humanizer` vs `replica`），同时给硬指标（数字/链接保留率、隐私零泄露率、留出集节奏距离）和打乱匿名的盲测选票与精确符号检验 $p$ 值。
 
 ---
 
@@ -107,19 +108,19 @@ Replica 把 **隐性品味提取（P0） → 风格编译与启发式量化（P1
 |---|---|---|---|
 | **多语域个人风格库 & 隐私分级切片** | 无（每次重贴背景） | 有（多为大段 Markdown，缺少场景切片） | **内置**（`L1+L2+L3` + Casualness 隔离 + 默认剥离 `private` 块） |
 | **发送前确定性门禁（零 LLM / `<50ms`）** | 多数靠 LLM 自查，少数带规则脚本 | 基本无（依赖 Prompt 自觉） | **内置**（AI 味 + 个人零命中词表 + `privacy.toml` fail-closed） |
-| **改写后数字 / 链接 100% 守恒** | 仅极少数提供确定性校验 | 无 | **内置**（`verify-edit` 硬校验，丢数字直接打回重修） |
-| **Agent Harness 机械强制（原生 Hook）** | 无（纯 Prompt Skill，短对话易跳过） | 无 | **内置**（Claude Code `PostToolUse` Hook，仅扫外发稿件） |
-| **零摩擦反馈采集（免手工建对照目录）** | 无或需手工整理 | 多为手工追加或易截断脚本 | **内置**（`learn --from-sessions` 直挖 Claude Code / Codex 纠偏日志） |
-| **公开基准 + 端到端三臂封存盲测** | `shuorenhua` 有盲测；多数无预大模型误报集 | `nuwa` 有封存盲测；无预大模型 Linter 基准 | **双层内置**（`55` 份 SHA-256 基准 `eval` + 三臂盲测 `arena`） |
+| **改写后数字 / 链接与二阶机翻校验** | 仅极少数提供确定性校验 | 无 | **内置**（`verify-edit` + `normative diff`，丢数字或改出机翻病句直接打回） |
+| **Agent Harness 机械强制（原生 Hook）** | 无（纯 Prompt Skill，短对话易跳过） | 无 | **内置**（Claude Code `PostToolUse` Hook，仅扫外发稿件与 `.typ` 简历） |
+| **零摩擦反馈采集 & 语料防自污染** | 无或需手工整理 | 多为手工追加或易截断脚本 | **内置**（`learn --from-sessions` + `ingest`/`lexicon` 自动隔离 AI 脏稿） |
+| **公开基准 + 端到端三臂盲测** | `shuorenhua` 有盲测；多数无预大模型误报集 | `nuwa` 有留出盲测；无预大模型 Linter 基准 | **双层内置**（`55` 份 2022 年前人类对照基准 `eval` + 三臂盲测 `arena`） |
 
 ---
 
-## 公开实证基准（`replica eval`，55 份 SHA-256 锁定样本，CI 每次自动跑）
+## 公开实证基准（`replica eval`，55 份 2022 年前人类对照与反例样本，CI 每次自动跑）
 
 内置 [`benchmarks/`](benchmarks/README.md) 含 `9` 篇 2022 年前 MIT/Apache 开源中文工程原文（Vue / Ant Design / TiDB / OceanBase / frp / JavaGuide / Arthas / Rust Book / Hexo）+ `15` 篇分场景基线 + `25` 篇 AI 味/泄密样本 + `6` 组改稿对照：
 
 - **真实人类原文结构性误报率**：**`0.0%`**（`0/24`，CI 硬门槛 `<= 5.0%`）
-- **AI 味与隐私泄密召回率**：**`100.0%`**（`25/25`，含中英双语句长标定与 17 条结构/套话规则）
+- **AI 味、机翻病句与隐私泄密召回率**：**`100.0%`**（`25/25`，覆盖 `Layer 0` 双语语法/反机翻与 23 条结构规则）
 - **改稿数字与链接守恒准确率**：**`100.0%`**（`6/6`）
 
 ```bash
@@ -170,7 +171,8 @@ PYTHONPATH=src python3 -m replica arena --bundle .replica --out-dir ./arena_run
 | [`docs/architecture-formal.md`](docs/architecture-formal.md) | **系统构想与底层设计剖析**（四支柱闭环、输入介质/输出 Casualness 矩阵、公开可复现分离度与启发式边界） |
 | [`ROADMAP.md`](ROADMAP.md) | **红队视角短板长期路线图**（System-Under-Test 追问清单 + M0–M5 演进状态） |
 | [`skills/replica/SKILL.md`](skills/replica/SKILL.md) | Agent Skill 完整触发规范与 Claude Code Hook 说明 |
-| [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前开源中文工程原文与多场景基准（`55` 份 SHA-256 锁定样本） |
+| [`benchmarks/README.md`](benchmarks/README.md) | 2022 年前开源中文工程原文与多场景对照基准（`55` 份固定样本） |
+| [`docs/research/normative-phase3-human-eval.md`](docs/research/normative-phase3-human-eval.md) | **真人 10+10 盲测与 Layer 0（80% ASD-STE100 + 反机翻/反语病）实证报告** |
 | [`docs/product-thesis.md`](docs/product-thesis.md) | 双支柱设计哲学：去 AI 化（减法门禁）× 个人风格蒸馏（加法记忆） |
 | [`docs/de-ai-mask-methodology.md`](docs/de-ai-mask-methodology.md) | 从 0 构建个人语言规范 Mask 方法论与双脑 Personal Critic |
 | [`docs/research/anti-slop-benchmark.md`](docs/research/anti-slop-benchmark.md) | `13` 个主流去 AI 味开源项目代码拆解与反例记录 |

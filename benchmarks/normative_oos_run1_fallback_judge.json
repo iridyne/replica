@@ -1,0 +1,533 @@
+{
+  "recorded_at": "2026-12-13",
+  "judge_model": "inherit (differs from flash_lite rewriter)",
+  "protocol": "position-swapped pairwise, one sheet per rewrite style",
+  "ats_xyz": {
+    "forward_votes": [
+      {
+        "id": "A01",
+        "reason": "Strong action verbs and clear ownership; C1 is only project descriptions with a vague 'worked on'",
+        "winner": 2
+      },
+      {
+        "id": "A02",
+        "reason": "Action-led ('Built', 'developed') and shows ownership; C2 reads like service descriptions",
+        "winner": 1
+      },
+      {
+        "id": "A03",
+        "reason": "Separate, easy-to-scan bullets, one achievement each; C2 crams three wins into one sentence",
+        "winner": 1
+      },
+      {
+        "id": "A04",
+        "reason": "Two unrelated wins kept in separate bullets and adds the cause (replaced runtime init); C1 merges them",
+        "winner": 2
+      },
+      {
+        "id": "A05",
+        "reason": "Separate bullets and states the outcome (selected rollout path); C2 is one run-on sentence",
+        "winner": 1
+      },
+      {
+        "id": "A06",
+        "reason": "Split bullets without filler like '成功'/'独立'; cleaner",
+        "winner": 2
+      },
+      {
+        "id": "A07",
+        "reason": "Concise split bullets; C2 inflates with '核心' and '完全兼容' in one long sentence",
+        "winner": 1
+      },
+      {
+        "id": "A08",
+        "reason": "Split bullets with a measured claim ('未再出现漏报') rather than the overclaimed '零漏报'",
+        "winner": 2
+      },
+      {
+        "id": "A09",
+        "reason": "Framework and refactor kept in separate bullets with the same detail; C2 merges them",
+        "winner": 1
+      },
+      {
+        "id": "A10",
+        "reason": "Separate bullets and no filler like '高效'",
+        "winner": 2
+      },
+      {
+        "id": "A11",
+        "reason": "Labeled split bullets keep the edit-diff and source-code-skip details; C2 is one long sentence",
+        "winner": 1
+      },
+      {
+        "id": "A12",
+        "reason": "Two findings in separate bullets with extra evidence (+61.8% overhead, handoff format); C1 is one dense sentence",
+        "winner": 2
+      },
+      {
+        "id": "A13",
+        "reason": "Split bullets that keep the notification channels C2 drops",
+        "winner": 1
+      },
+      {
+        "id": "A14",
+        "reason": "More specific evidence (0% historical gain, 2 misaligned columns, isolated controls)",
+        "winner": 2
+      },
+      {
+        "id": "A15",
+        "reason": "Split bullets that explain the problem being solved; C2 is one crammed sentence with filler like '打造'/'达成'",
+        "winner": 1
+      },
+      {
+        "id": "A16",
+        "reason": "Separate bullets with full context and evidence (41.6%, 61.8%, auto-elimination rule); C1 is compressed and loses detail",
+        "winner": 2
+      },
+      {
+        "id": "A17",
+        "reason": "Concise split bullets without filler like '成功'/'高效'",
+        "winner": 1
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "A01",
+        "reason": "States what the candidate did on both projects. Candidate 2 describes StreamBeam without saying what the candidate contributed.",
+        "winner": 1
+      },
+      {
+        "id": "A02",
+        "reason": "Uses action verbs for both projects. Candidate 1's BulkServe line describes the product but not the candidate's role.",
+        "winner": 2
+      },
+      {
+        "id": "A03",
+        "reason": "Three separate bullets make three separate wins easy to scan, and the Okta identity-management work stays clear.",
+        "winner": 2
+      },
+      {
+        "id": "A04",
+        "reason": "Gives each metric-backed result its own bullet instead of merging both into one long sentence.",
+        "winner": 1
+      },
+      {
+        "id": "A05",
+        "reason": "Keeps the outcome of the evaluation (choosing the production rollout path) and splits the two efforts into clear bullets.",
+        "winner": 2
+      },
+      {
+        "id": "A06",
+        "reason": "Separate bullets with no filler words like 独立 or 成功; clearer and less padded.",
+        "winner": 1
+      },
+      {
+        "id": "A07",
+        "reason": "Separate bullets, and it avoids inflated claims like 核心 and 完全兼容.",
+        "winner": 2
+      },
+      {
+        "id": "A08",
+        "reason": "Concise separate bullets. Candidate 2 adds a generic phrase (提升稳定性) and overclaims 零漏报.",
+        "winner": 1
+      },
+      {
+        "id": "A09",
+        "reason": "The framework and the refactor are separate bullets, and it keeps details such as the tool-calling Agent.",
+        "winner": 2
+      },
+      {
+        "id": "A10",
+        "reason": "Separate bullets with no filler like 高效 or 同步.",
+        "winner": 1
+      },
+      {
+        "id": "A11",
+        "reason": "Separate labeled bullets that keep more technical detail (edit-diff inference, skipping source code) than the merged run-on.",
+        "winner": 2
+      },
+      {
+        "id": "A12",
+        "reason": "Keeps the causal chain accurate and keeps the +61.8% figure. Candidate 2 wrongly implies the statistical test itself cut edit errors.",
+        "winner": 1
+      },
+      {
+        "id": "A13",
+        "reason": "Separate bullets that add scope (email, SMS, chat notifications).",
+        "winner": 2
+      },
+      {
+        "id": "A14",
+        "reason": "Keeps the specific evidence (0% historical gain, 2 misaligned columns) that Candidate 2 drops.",
+        "winner": 1
+      },
+      {
+        "id": "A15",
+        "reason": "Two structured bullets that explain the problem and the reasoning behind the design. Candidate 1 is one dense merged sentence with filler like 打造 and 达成.",
+        "winner": 2
+      },
+      {
+        "id": "A16",
+        "reason": "Keeps the key evidence (41.6% false positives, 61.8% context bloat) and the reasoning. Candidate 2 drops these and blurs cause and effect.",
+        "winner": 1
+      },
+      {
+        "id": "A17",
+        "reason": "Concise separate bullets without filler like 成功 or 高效.",
+        "winner": 2
+      }
+    ]
+  },
+  "rigorous_plain": {
+    "forward_votes": [
+      {
+        "id": "R01",
+        "reason": "States the candidate's own role for both projects; C1 only describes what the products are",
+        "winner": 2
+      },
+      {
+        "id": "R02",
+        "reason": "Plainly says what the candidate did; C1 adds unsupported adjectives and inflates 'worked on' to 'designed'",
+        "winner": 2
+      },
+      {
+        "id": "R03",
+        "reason": "Direct and concrete; C2 pads it with words like 'strict' and 'disciplined'",
+        "winner": 1
+      },
+      {
+        "id": "R04",
+        "reason": "Shorter and keeps all the metrics, plus adds the 62% cold-start figure",
+        "winner": 2
+      },
+      {
+        "id": "R05",
+        "reason": "Short and names the outcome (rollout path chosen); C2 is wordy",
+        "winner": 1
+      },
+      {
+        "id": "R06",
+        "reason": "Plain and accurate; C1 inflates with claims like '底层交互' and '状态对齐'",
+        "winner": 2
+      },
+      {
+        "id": "R07",
+        "reason": "Honest scope; C2 inflates to 'core contributor', 'high-frequency faults' and 'fully compatible'",
+        "winner": 1
+      },
+      {
+        "id": "R08",
+        "reason": "Concise, with an observed result (no further misses) instead of the absolute '杜绝'",
+        "winner": 2
+      },
+      {
+        "id": "R09",
+        "reason": "Clear and accurate; C2 adds jargon and relabels the metric",
+        "winner": 1
+      },
+      {
+        "id": "R10",
+        "reason": "Plain scope; C1 inflates to '主导', '超大规模' and claims fixes it doesn't show",
+        "winner": 2
+      },
+      {
+        "id": "R11",
+        "reason": "Clearer, more natural wording; C2 is buzzword-heavy",
+        "winner": 1
+      },
+      {
+        "id": "R12",
+        "reason": "Says 'proposing' accurately; C1 overclaims 'established/enforced' and has the odd 'blindly analyzed'",
+        "winner": 2
+      },
+      {
+        "id": "R13",
+        "reason": "Concrete (email/SMS/chat) without buzzwords like 'resilient' and 'native'",
+        "winner": 1
+      },
+      {
+        "id": "R14",
+        "reason": "Same content in fewer words",
+        "winner": 2
+      },
+      {
+        "id": "R15",
+        "reason": "Plain and explains the motivation; C2 adds jargon and mislabels the holdout as blind testing",
+        "winner": 1
+      },
+      {
+        "id": "R16",
+        "reason": "Honestly frames the work as a proposal or hypothesis; C1 overclaims 'established' and adds '显著'",
+        "winner": 2
+      },
+      {
+        "id": "R17",
+        "reason": "Concise and accurate; C2 is padded, says 'complex obstacles' without support and has awkward wording",
+        "winner": 1
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "R01",
+        "reason": "States the candidate's own contribution with action verbs; C2 mostly describes the projects and says little about what the candidate did.",
+        "winner": 1
+      },
+      {
+        "id": "R02",
+        "reason": "Uses action verbs to show ownership of the pipelines and services; C1 reads like a product description.",
+        "winner": 2
+      },
+      {
+        "id": "R03",
+        "reason": "Same facts stated more directly, without filler like 'strict' and 'disciplined'.",
+        "winner": 2
+      },
+      {
+        "id": "R04",
+        "reason": "Shorter and keeps the 62% cold-start metric, which C2 drops.",
+        "winner": 1
+      },
+      {
+        "id": "R05",
+        "reason": "Shorter, and it states the outcome (choosing the production rollout path) instead of padding the wording.",
+        "winner": 2
+      },
+      {
+        "id": "R06",
+        "reason": "Plain and accurate; C2 adds unsupported jargon such as 声明式调度与状态对齐.",
+        "winner": 1
+      },
+      {
+        "id": "R07",
+        "reason": "Plain claims; C1 inflates with 核心贡献者, 高频底层故障 and 完全兼容.",
+        "winner": 2
+      },
+      {
+        "id": "R08",
+        "reason": "Specific and believable; C2 piles on embellishments and makes an absolute 杜绝 claim.",
+        "winner": 1
+      },
+      {
+        "id": "R09",
+        "reason": "Uses more precise terms (幻觉节点, 故障拦截恢复率) and frames the framework's role more clearly.",
+        "winner": 1
+      },
+      {
+        "id": "R10",
+        "reason": "Plain scope; C2 inflates with 主导 and an unverified claim about fixing dropped frames.",
+        "winner": 1
+      },
+      {
+        "id": "R11",
+        "reason": "Clearer, more direct wording; C1 hides the same work behind jargon ('negative constraints', 'source-excluding').",
+        "winner": 2
+      },
+      {
+        "id": "R12",
+        "reason": "Same content in fewer words; C2 is wordier and upgrades 'real' sessions to 'production'.",
+        "winner": 1
+      },
+      {
+        "id": "R13",
+        "reason": "Names the concrete channels (email, SMS, chat) and avoids buzzwords like 'native' and 'resilient'.",
+        "winner": 2
+      },
+      {
+        "id": "R14",
+        "reason": "Same facts, more concise, no padding.",
+        "winner": 1
+      },
+      {
+        "id": "R15",
+        "reason": "Keeps concrete details (data sources, skipping source code, 隐私词) instead of C1's vague pipeline jargon.",
+        "winner": 2
+      },
+      {
+        "id": "R16",
+        "reason": "Honestly frames the work as a proposal or hypothesis and adds a real insight; C2 overclaims with 建立 and 显著.",
+        "winner": 1
+      },
+      {
+        "id": "R17",
+        "reason": "Concise and clear (it pinpoints the faulty node); C1 adds filler (复杂, 底层) and awkward wording (行文).",
+        "winner": 2
+      }
+    ]
+  },
+  "concise_staff": {
+    "forward_votes": [
+      {
+        "id": "C01",
+        "reason": "Uses action verbs and states the candidate's own contribution. Version 1 mostly describes the projects.",
+        "winner": 2
+      },
+      {
+        "id": "C02",
+        "reason": "Opens with what the candidate did and is tighter. Version 2 describes the services and only mentions the candidate's work at the end.",
+        "winner": 1
+      },
+      {
+        "id": "C03",
+        "reason": "Very close call. Version 1 gives concrete ownership details, such as setting a quarterly purchasing strategy and provisioning the infrastructure.",
+        "winner": 1
+      },
+      {
+        "id": "C04",
+        "reason": "Nearly identical. Version 2 leads with the result and is slightly tighter.",
+        "winner": 2
+      },
+      {
+        "id": "C05",
+        "reason": "Shows the candidate made the decision by selecting the rollout path. Version 2 is vaguer about who decided.",
+        "winner": 1
+      },
+      {
+        "id": "C06",
+        "reason": "Keeps the step of surveying similar tools before choosing the workflow, so it says more about technical judgement.",
+        "winner": 2
+      },
+      {
+        "id": "C07",
+        "reason": "Says exactly what was fixed for GNU RCS compatibility (command options and diff format). Version 2 is generic.",
+        "winner": 1
+      },
+      {
+        "id": "C08",
+        "reason": "Includes the diagnosis and the result: no missed alerts in production afterwards.",
+        "winner": 2
+      },
+      {
+        "id": "C09",
+        "reason": "Keeps specifics: 429 rate-limit circuit breaking and blocking made-up nodes by checking the channel map.",
+        "winner": 1
+      },
+      {
+        "id": "C10",
+        "reason": "Explains the actual challenge (large-scale data in Canvas/WebGL) instead of the vague 'high-performance'.",
+        "winner": 2
+      },
+      {
+        "id": "C11",
+        "reason": "Keeps the verification details: a 20% personal holdout, 55 human docs from before 2022, and skipping source code.",
+        "winner": 1
+      },
+      {
+        "id": "C12",
+        "reason": "Accurately credits the error drop to pruning MCPs and line-verified edits, and keeps the method detail. Version 1's 'rigorous code verification' is vague.",
+        "winner": 2
+      },
+      {
+        "id": "C13",
+        "reason": "Keeps the concrete notification channels (email, SMS, chat) and is just as concise.",
+        "winner": 1
+      },
+      {
+        "id": "C14",
+        "reason": "Quantifies what the controls found (0% gain, 2 misaligned columns, 7 core fields), which makes the ~91% figure credible.",
+        "winner": 2
+      },
+      {
+        "id": "C15",
+        "reason": "Keeps the evidence that the result holds up: the 20% holdout, the pre-2022 human docs, and skipping private terms and source code. Version 2 drops them.",
+        "winner": 1
+      },
+      {
+        "id": "C16",
+        "reason": "Concise and keeps all the key numbers. Version 2 reads like an essay and is too long for a resume.",
+        "winner": 1
+      },
+      {
+        "id": "C17",
+        "reason": "More specific about the diagnosis: starting from the real vehicle's fault symptoms and working across two CAN buses.",
+        "winner": 1
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "C01",
+        "reason": "Opens with what the candidate did, where 2 mostly describes the project and makes the personal contribution hard to find.",
+        "winner": 1
+      },
+      {
+        "id": "C02",
+        "reason": "Keeps the real scope (core service for all recommendations, offline and online). 2 adds unsupported 'high-throughput/low-latency' claims and weakens the role to 'Maintained'.",
+        "winner": 1
+      },
+      {
+        "id": "C03",
+        "reason": "More concrete: names a quarterly purchasing strategy and says 'designed and provisioned', instead of the vague 'strategic commitments'.",
+        "winner": 2
+      },
+      {
+        "id": "C04",
+        "reason": "Same facts, but each bullet leads with the result and scope, which reads tighter.",
+        "winner": 1
+      },
+      {
+        "id": "C05",
+        "reason": "Shows a decision was made (picked the rollout path) and states the context: a cross-cluster mesh.",
+        "winner": 2
+      },
+      {
+        "id": "C06",
+        "reason": "Written in the target language and keeps the research and selection step that 2 drops.",
+        "winner": 1
+      },
+      {
+        "id": "C07",
+        "reason": "Written in the target language and spells out the compatibility work (command options, diff format handling).",
+        "winner": 2
+      },
+      {
+        "id": "C08",
+        "reason": "Written in the target language and keeps the result: no more missed alerts in production.",
+        "winner": 1
+      },
+      {
+        "id": "C09",
+        "reason": "Written in the target language and keeps specifics such as the 429 circuit-breaker and channel-diagram checks against made-up nodes.",
+        "winner": 2
+      },
+      {
+        "id": "C10",
+        "reason": "Written in the target language and keeps the accurate 'large-scale data' framing, where 2 adds a vague 'high-performance' claim.",
+        "winner": 1
+      },
+      {
+        "id": "C11",
+        "reason": "Names the data sources, what the hook blocks, and how it was checked (20% holdout plus 55 pre-2022 docs), so the claims can be verified.",
+        "winner": 2
+      },
+      {
+        "id": "C12",
+        "reason": "Keeps the method details (blind calibration, randomized paired permutation test, MCP pruning +61.8%) that tie the drop in edit errors to its cause. 2 falls back on 'rigorous verification'.",
+        "winner": 1
+      },
+      {
+        "id": "C13",
+        "reason": "More specific: names the email, SMS and chat notification channels and frames the work as observability.",
+        "winner": 2
+      },
+      {
+        "id": "C14",
+        "reason": "Keeps the evidence (record-replay, 0% historical gain, 2 misaligned columns, 7 fields), so the ~91% figure is believable.",
+        "winner": 1
+      },
+      {
+        "id": "C15",
+        "reason": "Richer technical detail: weighting sources by reliability, what the hook blocks, a 20% holdout and pre-2022 controls.",
+        "winner": 2
+      },
+      {
+        "id": "C16",
+        "reason": "Keeps the motivation, the 61.8% context bloat and the auto-elimination rule, so the argument from cause to fix is complete. 2 drops the key evidence.",
+        "winner": 1
+      },
+      {
+        "id": "C17",
+        "reason": "Written in the target language and adds diagnostic detail: working from real-vehicle symptoms across two CAN buses to find the faulty node.",
+        "winner": 2
+      }
+    ]
+  }
+}

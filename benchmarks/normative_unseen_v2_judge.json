@@ -1,0 +1,257 @@
+{
+  "recorded_at": "2026-12-13",
+  "judge_model": "inherit (Gemini 4 Neon, XHigh)",
+  "protocol": "position-swapped pairwise blind evaluation on unseen U01..U12",
+  "ats_xyz": {
+    "forward_votes": [
+      {
+        "id": "UA01",
+        "reason": "Direct, concise engineering verbs ('Rewrote', 'Added', 'caught') with zero filler; Candidate 2 pads with 'high-performance', 'rigorous', repeated 'successfully', and awkward 'capturing bugs'.",
+        "winner": 1
+      },
+      {
+        "id": "UA02",
+        "reason": "Stronger verb-first opening ('Migrated') and cleaner phrasing; Candidate 1 bloats with 'Executed the seamless migration', 'utilizing', and 'robust' while contradicting 'seamless' with a <30s write pause.",
+        "winner": 2
+      },
+      {
+        "id": "UA03",
+        "reason": "Leads directly with the concrete migration ('Replaced Webpack') and cleanly separates profiling from the fix; Candidate 2 adds vague 'Modernized' framing and awkward 'accelerating local cold start times'.",
+        "winner": 1
+      },
+      {
+        "id": "UA04",
+        "reason": "Stronger ownership verb ('Built') and natural, tighter phrasing; Candidate 1 suffers from redundant 'Evaluated ... evaluations' and stiff wording ('accordingly maintained FP16 enablement for that specific route').",
+        "winner": 2
+      },
+      {
+        "id": "UA05",
+        "reason": "Tighter and more idiomatic; Candidate 2 adds filler qualifiers ('successfully', 'reliably') and clunky preposition stacking ('resolved ... via Instruments Time Profiler by deferring').",
+        "winner": 1
+      },
+      {
+        "id": "UA06",
+        "reason": "Grounded and concise without hype; Candidate 1 pads with empty qualifiers and inflated diction ('comprehensive', 'utilizing', 'legacy', 'safely eliminating').",
+        "winner": 2
+      },
+      {
+        "id": "UA07",
+        "reason": "Preserves the root-cause diagnosis ('排查出') in a clear problem-fix-impact flow; Candidate 2 drops diagnosis, adds redundant modifiers ('大幅', '全面'), and contains a character error ('显着' for '显著').",
+        "winner": 1
+      },
+      {
+        "id": "UA08",
+        "reason": "More concise, scannable, and concrete ('补齐' vs vague '完善'), avoiding wordy wrappers ('利用...通过...将...') and stylized diction ('压降至').",
+        "winner": 2
+      },
+      {
+        "id": "UA09",
+        "reason": "Factual and credible firmware writing; Candidate 2 over-embellishes with melodramatic qualifiers and unverified claims ('独立编写', '严苛的', '精细', '彻底解决了...顽疾').",
+        "winner": 1
+      },
+      {
+        "id": "UA10",
+        "reason": "Action-oriented and crisp ('整理', '关闭', '加入') with idiomatic '索引更新链路'; Candidate 1 pads with buzzwords and filler ('痛点', '成功将', '有效规避了...风险').",
+        "winner": 2
+      },
+      {
+        "id": "UA11",
+        "reason": "Lets the 28m-to-52s speedup speak for itself and stays factual about the 3-week trial; Candidate 2 bloats with hype ('独立开发高性能', '精准聚合', '大幅缩短', '顺利落地') and overclaims '有效拦截'.",
+        "winner": 1
+      },
+      {
+        "id": "UA12",
+        "reason": "Tighter and more honest, especially '连续两月未再上升'; Candidate 1 pads with redundant phrasing ('系统梳理', '精简合并') and awkward spin ('实现...保持零上升').",
+        "winner": 2
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "UA01",
+        "reason": "Candidate 2 is concise, direct, and uses concrete verbs ('Rewrote', 'Added', 'caught'), whereas Candidate 1 pads with self-praise and filler ('high-performance', 'rigorous', and repeating 'successfully').",
+        "winner": 2
+      },
+      {
+        "id": "UA02",
+        "reason": "Candidate 1 leads directly with 'Migrated' and states the technical facts cleanly; Candidate 2 bloats the same work with fluff ('Executed the seamless migration', 'utilizing', 'robust').",
+        "winner": 1
+      },
+      {
+        "id": "UA03",
+        "reason": "Candidate 2 opens with the concrete technical change ('Replaced Webpack with Vite and esbuild') rather than vague preamble ('Modernized frontend asset bundling') and pairs 'Audited' accurately with Profiler flamegraphs.",
+        "winner": 2
+      },
+      {
+        "id": "UA04",
+        "reason": "Candidate 1 uses stronger ownership ('Built' vs 'Deployed') and reads naturally, while Candidate 2 suffers from clunky, redundant phrasing ('Evaluated... shadow evaluations', 'accordingly maintained FP16 enablement for that specific route').",
+        "winner": 1
+      },
+      {
+        "id": "UA05",
+        "reason": "Candidate 2 flows cleanly from investigation to fix to impact without filler; Candidate 1 has awkward 'Diagnosed and resolved... via... by...' syntax and redundant 'successfully' and 'reliably' padding.",
+        "winner": 2
+      },
+      {
+        "id": "UA06",
+        "reason": "Candidate 1 states the proposal and CI hardening crisply; Candidate 2 adds hollow modifiers ('Authored a comprehensive', 'utilizing', 'legacy', 'safely') without adding technical substance.",
+        "winner": 1
+      },
+      {
+        "id": "UA07",
+        "reason": "Candidate 2 clearly shows root-cause diagnosis ('排查出') in natural problem-fix-result order and stays concise, whereas Candidate 1 drops the diagnosis step, adds filler ('全面', '大幅'), and contains a non-standard character ('显着' instead of '显著').",
+        "winner": 2
+      },
+      {
+        "id": "UA08",
+        "reason": "Candidate 1 is tighter and more direct ('补齐', concrete actions and metrics), while Candidate 2 pads with bureaucratic phrasing ('利用...执行轨迹...瓶颈', '完善...机制') and subtly inflates '失败工单' to '客诉工单'.",
+        "winner": 1
+      },
+      {
+        "id": "UA09",
+        "reason": "Candidate 2 uses grounded, credible engineering language ('未再出现串口死锁', '抓取'), whereas Candidate 1 over-dramatizes with hype and exaggeration ('严苛的', '精细调整', '彻底解决...顽疾', '零死锁故障').",
+        "winner": 2
+      },
+      {
+        "id": "UA10",
+        "reason": "Candidate 1 is clearer and more concrete ('关闭低置信度规则', '索引更新链路'); Candidate 2 relies on buzzwords and nominalized filler ('痛点', '成功将...提升', '有效规避了...空窗期风险').",
+        "winner": 1
+      },
+      {
+        "id": "UA11",
+        "reason": "Candidate 2 lets the 28m-to-52s speedup and concrete rollout stand on their own, whereas Candidate 1 piles on self-congratulatory modifiers ('独立开发高性能', '精准聚合', '大幅缩短', '顺利落地') and slightly overclaims ('有效拦截') on a 3-week trial.",
+        "winner": 2
+      },
+      {
+        "id": "UA12",
+        "reason": "Candidate 1 stays concise and honest ('连续两月未再上升'), while Candidate 2 adds redundant padding ('系统梳理', '精简合并', '的根因') and awkwardly dresses up a flat metric as '实现...保持零上升'.",
+        "winner": 1
+      }
+    ]
+  },
+  "rigorous_plain": {
+    "forward_votes": [
+      {
+        "id": "UR01",
+        "reason": "Avoids the stacked noun phrase 'Go Raft log compaction path', uses cleaner phrasing ('instead of', 'before' vs. 'rather than', 'prior to'), and emphasizes the impact with an active verb ('; caught').",
+        "winner": 1
+      },
+      {
+        "id": "UR02",
+        "reason": "Correctly separates the three migration steps with commas ('dual-write, shadow reads, and checksum reconciliation') instead of garbling 'dual-write shadow reads', includes the proper article ('a <30s write pause'), and uses the stronger verb 'eliminating'.",
+        "winner": 1
+      },
+      {
+        "id": "UR03",
+        "reason": "Uses action verbs calibrated to the impact ('cutting' for a >90% speedup rather than 'trimming', 'Eliminated' and 'sustaining' rather than 'Audited') and avoids the ambiguous attachment of 'virtualized row rendering' in Candidate 1.",
+        "winner": 2
+      },
+      {
+        "id": "UR04",
+        "reason": "Uses natural phrasing ('internal 7B/13B models', 'within a 250ms TTFT budget') and active engineering ownership ('Gated rollout', 'retained FP16'), whereas Candidate 2 has the redundant 'roughly ~2.1%' and an awkward inanimate subject.",
+        "winner": 1
+      },
+      {
+        "id": "UR05",
+        "reason": "Uses sharper, technically accurate phrasing ('Diagnosed' over 'Investigated', 'offloading ... from the main thread' instead of the mixed collocation 'deferring ... off the main thread') and cleaner resume register ('Implemented ... enabling').",
+        "winner": 2
+      },
+      {
+        "id": "UR06",
+        "reason": "Uses stronger ownership and security lifecycle verbs ('Authored', 'retiring') and natural modifier order ('short-lived OIDC AWS tokens' rather than 'OIDC short-lived AWS tokens').",
+        "winner": 1
+      },
+      {
+        "id": "UR07",
+        "reason": "More polished and complete written-resume prose: properly closes the root-cause clause ('定位……的问题'), links actions cleanly with '并', and explicitly connects causal impact ('使……下降', '将……降至').",
+        "winner": 2
+      },
+      {
+        "id": "UR08",
+        "reason": "Explicitly identifies the root cause ('阻塞'), uses tighter formal engineering verbs ('迁至', '增加', '降至' vs. colloquial '拆到', '加', '降到'), and completes the second bullet cleanly with '机制' and causal '使'.",
+        "winner": 1
+      },
+      {
+        "id": "UR09",
+        "reason": "Uses stronger engineering ownership and formal register ('实现' over '编写', '协同硬件工程师使用' over '配合硬件同事用') and clarifies means-to-end causality with '通过'.",
+        "winner": 2
+      },
+      {
+        "id": "UR10",
+        "reason": "More rigorous and concise resume register ('建立离线对照评估', '链路引入', '使……提升') compared with Candidate 2's colloquial phrasing ('整理……做离线对照', '链路里加入').",
+        "winner": 1
+      },
+      {
+        "id": "UR11",
+        "reason": "Candidate 1's '误删生产 RDS 实例的风险提案' is syntactically garbled/ambiguous, whereas Candidate 2 clearly states '针对误删生产 RDS 实例风险的防护提案' and uses sharper written phrasing ('相较', '将……缩短至', '为……补齐').",
+        "winner": 2
+      },
+      {
+        "id": "UR12",
+        "reason": "More technically accurate and precise: clearly frames '根因', distinguishes switching to a headless Service paired with client-side round-robin ('改用 headless Service 配合客户端轮询'), and uses sharper metric phrasing ('副本间……收敛至').",
+        "winner": 1
+      }
+    ],
+    "reverse_votes": [
+      {
+        "id": "UR01",
+        "reason": "Cleaner phrasing avoids the five-noun stack ('Raft log compaction path in Go' vs. 'Go Raft log compaction path'), uses tighter wording ('instead of', 'before'), and highlights the impact with an active verb ('; caught').",
+        "winner": 2
+      },
+      {
+        "id": "UR02",
+        "reason": "Correctly separates 'dual-write, shadow reads, and checksum reconciliation' with commas, fixes the missing article ('with a <30s write pause'), avoids repeating 'with', and uses the stronger impact verb 'eliminating'.",
+        "winner": 2
+      },
+      {
+        "id": "UR03",
+        "reason": "'Cutting' fits a 90% cold-start reduction far better than 'trimming', and 'Eliminated ... bottlenecks' avoids Candidate 2's weaker lead verb ('Audited') and garden-path ambiguity around 'using Profiler flamegraphs and virtualized row rendering'.",
+        "winner": 1
+      },
+      {
+        "id": "UR04",
+        "reason": "Avoids the redundant 'roughly ~2.1%' and awkward inanimate subject in Candidate 1, framing the rollout decision actively ('Gated rollout ...; retained FP16 ... after observing') and using the more idiomatic 'within a 250ms TTFT budget'.",
+        "winner": 2
+      },
+      {
+        "id": "UR05",
+        "reason": "'Diagnosed' and 'offloading 6 analytics SDKs from the main thread' are stronger and more technically accurate than 'Investigated' and the mixed phrasing 'deferring ... off the main thread', and 'reduce' fits a 340ms cold-launch gain better than 'trim'.",
+        "winner": 1
+      },
+      {
+        "id": "UR06",
+        "reason": "'Authored' is stronger than 'Drafted' for a design proposal, and 'short-lived OIDC AWS tokens' fixes the awkward modifier order ('OIDC short-lived AWS tokens') while cleanly contrasting with 'long-lived IAM keys'.",
+        "winner": 2
+      },
+      {
+        "id": "UR07",
+        "reason": "Uses complete, formal engineering phrasing ('定位...的问题', '并补齐', '使...下降', '将...降至...') instead of Candidate 2's incomplete object after '排查出', comma-spliced structure, and colloquial '降到'.",
+        "winner": 1
+      },
+      {
+        "id": "UR08",
+        "reason": "More polished written register ('利用', '迁至', '增加', '将...降至...'), explicitly identifies the bottleneck ('阻塞') and mechanism ('机制'), and adds a clear causal link ('使...') in the second bullet.",
+        "winner": 2
+      },
+      {
+        "id": "UR09",
+        "reason": "Stronger ownership and professional register ('实现' vs. '编写', '协同硬件工程师使用' vs. '配合硬件同事用') and clearer causal linkage ('通过...，解决...') in the second bullet.",
+        "winner": 1
+      },
+      {
+        "id": "UR10",
+        "reason": "Tighter, more formal written resume phrasing ('建立离线对照评估', '使...提升', '链路引入', '全量重建期间的线上检索空窗') compared to Candidate 1's more colloquial '做离线对照' and '链路里加入'.",
+        "winner": 2
+      },
+      {
+        "id": "UR11",
+        "reason": "Cleaner syntax ('相较旧版 Python 脚本将执行时间...') and far clearer, more accurate wording ('为...补齐', '针对误删生产 RDS 实例风险的防护提案') vs. Candidate 2's colloquial '给...补上' and ambiguous '误删生产 RDS 实例的风险提案'.",
+        "winner": 1
+      },
+      {
+        "id": "UR12",
+        "reason": "More precise technical and written expression in the first bullet: explicitly names '根因', accurately separates '改用 headless Service 配合客户端轮询', and uses sharper phrasing ('副本间 CPU 差异从 4 倍收敛至 15% 以内').",
+        "winner": 2
+      }
+    ]
+  }
+}

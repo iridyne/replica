@@ -1,6 +1,6 @@
 # Replica Target & Roadmap
 
-> 从一次个人写作实战沉淀出来的开源个人声音复刻与去 AI 味新范式标准。
+> 从一次个人写作实战里整理出来的开源个人声音复刻与去 AI 味工具。
 
 ---
 
@@ -52,7 +52,7 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 
 ---
 
-## 四、分阶段演进路线图（M0 至 M4）
+## 四、分阶段演进路线图（M0 至 M5）
 
 ### M0：方法论确立与单机原型验证（已完成）
 
@@ -63,10 +63,10 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 ### M1：面向新用户的 10 分钟开箱体系与四层个人副本（`v0.2.0` 已落地核心组件，待跨作者盲测校准）
 
 - 已实现 `replica quickstart` 与 `replica init --bundle`（[`src/replica/compiler.py`](src/replica/compiler.py)）：除生成 `voice-card.md` 与 `replica.toml` 外，可幂等搭建 `.replica/` 四层包（`identity.md`、`privacy.toml`、`memory/{projects.md,people.md,prefs.toml}`），并消除正例挑选中的父子片段重合与同源扎堆。
-- 已落地 Layer-2 场景与受众编译器 `replica pack`（[`src/replica/packer.py`](src/replica/packer.py)）：支持 `sms`、`email`、`speech`、`calendar` 四场景最小切片，自动剥离 `<!-- visibility: private -->` 与私密块，并内置零依赖 RFC-5545 `.ics` 解析与冲突/缓冲空档计算。
+- 已落地 Layer-2 场景与受众编译器 `replica pack`（[`src/replica/packer.py`](src/replica/packer.py)）：支持 `sms`、`email`、`outreach`、`resume`、`speech` 场景最小切片，自动剥离 `<!-- visibility: private -->` 与私密块（早期的日历 `.ics` 场景已移除）。
 - 已落地 Layer-3 发送前隐私与分语域门禁（[`src/replica/linter.py`](src/replica/linter.py)）：新增 `sms`（拦截 `您好/盼复/顺颂商祺` 客套头）与 `speech`（拦截超长气口从句）预设，并支持加载 `privacy.toml` 对外发敏感词/正则执行脱敏硬拦截（不可被 `disabled_rules` 关闭）。
 - 已落地 Layer-4 零摩擦改稿学习器 `replica learn`（[`src/replica/learner.py`](src/replica/learner.py)）：直接扫描成对 `draft/final` 目录、本地 `git log` 变更或 `observe` JSONL 台账，提取高频删改词与停顿节奏偏移，输出待人审的 `replica.toml` 补丁。
-- 已更新一句话触发式 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成四场景演示套件（`examples/demo_replica/`、`examples/demo_calendar.ics`、`examples/demo_pairs/`），后续进入 M2–M4 多作者盲测与误报率统计基准建设。
+- 已更新一句话触发式 [`skills/replica/SKILL.md`](skills/replica/SKILL.md) 与合成场景演示套件（`examples/demo_replica/`、`examples/demo_pairs/`），后续进入 M2–M4 多作者盲测与误报率统计基准建设。
 
 ### M2：跨语域校准基准与误报治理（真实语料评测闭环已落地）
 
@@ -89,6 +89,13 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 - 补齐 Codex / Cursor 原生 Hook 适配与可选 MCP 门禁，并将 `verify-edit` 从数字/URL/代码标识扩展至专有名词、版本约束与限定词强度守恒。
 - 面向在单语域积累 50 篇以上高质量 `original -> final` 改稿对的用户，提供标准 JSONL 偏好数据导出器（Stage 3 条件微调接口），核心包体持续零依赖。
 
+### M5：从「像不像我」到「好不好」与 Layer 0 可读性底座（`v0.5.0`，实证边界已确立）
+
+- 已落地 `replica normative {score, diff, benchmark, export-blind-sheet}`（[`src/replica/normative.py`](src/replica/normative.py)）、第三阶段边界归纳引擎 `replica induce {export-ballot, compile, evaluate, apply}`（[`src/replica/induce.py`](src/replica/induce.py)）以及 **Layer 0（`80% ASD-STE100` + 中文反语病/反机翻造词 + 语料入库防自污染门禁）**。
+- 第二阶段与两轮样本外重测（[`docs/research/normative-goodness-phase2.md`](docs/research/normative-goodness-phase2.md)、[`docs/research/normative-goodness-oos-prereg.md`](docs/research/normative-goodness-oos-prereg.md)）：成对盲评 100%，单条无参照打分跌至 42.5%–85%；v0.5 初版单条打分在两轮样本外重测上仅 24% / 29%（未过 80% 门槛），暴露了“缩分母反被扣分”“误伤正常中文冒号句”“删掉‘假说’反获高分”三个缺陷。
+- 修复上述 3 个缺陷并新增对照原文审计 `replica normative diff` 后，在全新领域 `U01–U12`（24 对零重叠样本，[`docs/research/normative-revision-audit-v2-prereg.md`](docs/research/normative-revision-audit-v2-prereg.md)）冻结重测：**误拦率降至 `0 / 11 = 0.0%`（红灯精确率 `6 / 6 = 100%`），检出率 `6 / 13 = 46.2%`（未过 75% 召回门槛）**——划定了确定性规则的真实分工（只做零误伤护栏，不冒充语义裁判）。
+- 第三阶段作者真人 `10+10` 盲测（[`docs/research/normative-phase3-human-eval.md`](docs/research/normative-phase3-human-eval.md)）：封存集实测 **`6 / 10 = 60.0%`（`κ = 0.2857`，未过 80% 门槛）**，意外揭示了两个关键实证结论：① 作者真实品味与「AI 假想资深工程师人设」在 `10` 题中有 `8` 题相反；② **语法通顺与反机翻（Layer 0）优先级高于单字禁词表**（哪怕删光套话，出现 `针对…缺宾语`、`提案已试运行` 主谓错位或 `差异评论/API 契约/确认卡点` 直译生造词也会被一票否决）。据此已在 `v0.5.0` 补齐 `Layer 0` 双语规则（55 份人类基准保持 `0.0%` 误报）与语料入库防污染门禁。
+
 ---
 
 ## 五、红队审视：5 大核心短板、信息论量化与严格自用验收账本（System Under Test）
@@ -102,7 +109,7 @@ Replica 并没有停留在清单汇总，而是在交叉对比后确立了五个
 | **G2** | **端到端生成盲测实证缺口**（评测科学：Authenticity Gap $r=0.244$） | “正则 100% 召回只能说明你的 Linter 没写错，能不能拿出端到端盲测数据证明 Replica 真的比裸模型和 `Humanizer-zh` 更像作者且不丢事实？” | 已建成 **`replica arena` 三臂封存盲测引擎**（客观事实/隐私/封存节奏距离 + 匿名打乱选票 + 精确二项符号检验）与 4 题合成样例 | 使用真实 BYOK 模型在 **≥20 题真实封存任务、≥3 位不同作者** 上跑完盲测，将原始匿名对、胜率表、Token 成本与反例全部公开落盘 |
 | **G3** | **Agent 侧机械强制覆盖面**（控制论：开环 Prompt 漂移） | “Prompt 让 Agent 调 `check`，短对话它跳过不调怎么办？非 Claude Code 运行时怎么办？” | 已交付 **Claude Code 原生 `PostToolUse` Hook**（`hooks/hooks.json`，外发稿件自动门禁，隐私词 `exit 2` 硬阻断，写代码零干扰） | 扩展支持 **Stop Hook 外发终检**、**Codex / Cursor 钩子适配**及可配置的 `.replica/replica.toml` `hook_globs` 白名单 |
 | **G4** | **真实反馈飞轮与数据清洗**（控制论：零摩擦闭环） | “现实里没人会每天手动建 `draft.md`/`final.md`，你的自我进化飞轮怎么防止一周后变僵尸？” | 已交付 **`replica learn --from-sessions`**，直接解析本机 Claude Code / Codex JSONL 会话日志，自动抽取纠偏判例与禁用词补丁 | 补齐“助手初稿 → 用户多轮修改 → 最终发出的真实版本（如 `.eml` / git commit）”自动配对，以及判例去重过期与回归防漂移测试 |
-| **G5** | **高风险实战严格自用验收（Strict Dogfooding Gate）** | “你自己在写求职自荐信、简历、关键商务沟通这种高淘汰率文本时，Replica 真的学到了你的选词品味和判断精髓，还是还要你自己大改？” | 已落地 **`replica score`**（量化个人对数几率惊异度 `bits/100c`、硬锚点/废话信噪比 `SFR` 与无锚自吹炸弹），并完成 **Dogfood Tests A / B / C 全链路实测**：① 语音/口吻/去 AI 味/输入介质权重/输出场景隔离已通过真实高风险外联邮件验收；② Test C 同时反向暴露出超越“风格层”的下一层边界——**内容层 STAR 因果闭环（不能止步于“查出了问题”而无后续动作与结果）与去平庸化区分度**，已沉淀进真实 `critiques.jsonl` 判例体系 | **长期硬交付门禁**：在持续追踪真实高风险外发「零手改直接可发率（First-Pass Accept Rate）」的同时，将 Test C 抽出的 **Substance 层（STAR 因果闭合度 + 去平庸化机制区分度）** 纳入 `information.py` / Cold Critic 下一代可量化校验 |
+| **G5** | **高风险实战严格自用验收（Strict Dogfooding Gate）** | “你自己在写求职自荐信、简历、关键商务沟通这种高淘汰率文本时，Replica 真的学到了你的选词品味和判断精髓，还是还要你自己大改？” | 已落地 **`replica score`**（量化个人对数几率惊异度 `bits/100c`、硬锚点/废话信噪比 `SFR` 与无锚自吹炸弹），并完成 **Dogfood Tests A / B / C 全链路实测**：① 语音/口吻/去 AI 味/输入介质权重/输出场景隔离已通过真实高风险外联邮件验收；② Test C 同时反向暴露出超越“风格层”的下一层边界——**内容层 STAR 因果闭环（不能止步于“查出了问题”而无后续动作与结果）与去平庸化区分度**，已写进真实 `critiques.jsonl` 判例 | **长期硬交付门禁**：在持续追踪真实高风险外发「零手改直接可发率（First-Pass Accept Rate）」的同时，将 Test C 抽出的 **Substance 层（STAR 因果闭合度 + 去平庸化机制区分度）** 纳入 `information.py` / Cold Critic 下一代可量化校验 |
 
 ### 二次逆向红队审计发现的 5 个现存技术漏洞（`v0.4.2` 透明登记，防自欺）
 

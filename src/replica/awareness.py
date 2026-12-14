@@ -180,9 +180,15 @@ def diagnose_bundle_readiness(
     critiques = load_critiques(bundle_dir)
     crit_cats = {"voice": 0, "structure": 0, "substance": 0}
     crit_scenes: dict[str, int] = {}
+    layer0_critiques = 0
     for c in critiques:
         cat = str(c.get("category", "voice"))
-        crit_cats[cat] = crit_cats.get(cat, 0) + 1
+        if cat in ("taste", "layer0_grammar", "layer0_calque"):
+            layer0_critiques += 1
+            mapped = "voice" if cat in ("taste", "layer0_calque") else "structure"
+            crit_cats[mapped] = crit_cats.get(mapped, 0) + 1
+        else:
+            crit_cats[cat] = crit_cats.get(cat, 0) + 1
         sc = str(c.get("scene", "all"))
         crit_scenes[sc] = crit_scenes.get(sc, 0) + 1
 
@@ -372,6 +378,9 @@ def diagnose_bundle_readiness(
             "exemplars": card_inv,
             "critiques_total": len(critiques),
             "critiques_by_category": crit_cats,
+            "layer0_taste_critiques": layer0_critiques,
+            "normative_principles_active": (bundle_dir / "normative_principles.json").is_file(),
+            "corpus_hygiene": (holdout_raw or {}).get("corpus_hygiene"),
             "observer_final_pairs": obs_pairs,
             "identity_customized": id_customized,
             "privacy_gate_active": priv_active,

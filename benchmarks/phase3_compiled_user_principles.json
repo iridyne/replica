@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.1",
+  "train_n": 10,
+  "principles": [
+    {
+      "id": "P_VERIFIABLE_ARTIFACT_REF",
+      "polarity": -1,
+      "weight": 1.0986,
+      "statement": "Keep outreach high-level without embedding specific PR/issue IDs.",
+      "train_correct": 2,
+      "train_wrong": 0,
+      "train_coverage": 2,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_PRESERVE_EPISTEMIC_SCOPE",
+      "polarity": -1,
+      "weight": 1.0986,
+      "statement": "State outcomes decisively without hedging qualifiers.",
+      "train_correct": 2,
+      "train_wrong": 0,
+      "train_coverage": 2,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_PLAIN_TOPIC_COLON",
+      "polarity": -1,
+      "weight": 1.0986,
+      "statement": "Flow directly with commas/semicolons instead of a topic-colon opener.",
+      "train_correct": 2,
+      "train_wrong": 0,
+      "train_coverage": 2,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_EXPLICIT_BOUNDARY",
+      "polarity": -1,
+      "weight": 1.0986,
+      "statement": "Focus prose strictly on capabilities and results without listing non-goals.",
+      "train_correct": 2,
+      "train_wrong": 0,
+      "train_coverage": 2,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_RESTRAINED_BOLDING",
+      "polarity": -1,
+      "weight": 0.6931,
+      "statement": "Highlight every key metric and phrase in bold for fast scanning.",
+      "train_correct": 1,
+      "train_wrong": 0,
+      "train_coverage": 1,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_NO_CORP_SHELLS",
+      "polarity": 1,
+      "weight": 0.6931,
+      "statement": "Reject corporate/abstract shells ('沉淀', '收口', '赋能', 'synergy', 'paradigm') even when phrasing sounds smoother.",
+      "train_correct": 1,
+      "train_wrong": 0,
+      "train_coverage": 1,
+      "train_precision": 1.0
+    },
+    {
+      "id": "P_ACTIVE_OWNERSHIP",
+      "polarity": 1,
+      "weight": 0.6931,
+      "statement": "Lead with concrete personal engineering actions rather than passive product blurbs.",
+      "train_correct": 1,
+      "train_wrong": 0,
+      "train_coverage": 1,
+      "train_precision": 1.0
+    }
+  ],
+  "pruned_candidates": [],
+  "all_passing_candidates_count": 13,
+  "train_metrics": {
+    "correct": 10,
+    "wrong": 0,
+    "ties": 0,
+    "strict_accuracy": 1.0,
+    "cohens_kappa": 1.0
+  },
+  "loocv_metrics": {
+    "n": 10,
+    "correct": 7,
+    "wrong": 0,
+    "ties": 3,
+    "strict_accuracy": 0.7,
+    "half_tie_accuracy": 0.85,
+    "cohens_kappa": 0.4
+  }
+}

@@ -29,6 +29,16 @@ from replica.compiler import (
 )
 from replica.critique import add_critique, load_critiques, render_critic_prompt
 from replica.evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
+from replica.induce import (
+    _extract_user_term_principles,
+    apply_principles_to_bundle,
+    compute_strict_kappa,
+    evaluate_induced_principles,
+    format_induction_report_markdown,
+    induce_principles,
+    load_bundle_principles,
+    render_human_ballot_markdown,
+)
 from replica.information import (
     compare_before_after_taste,
     compute_personal_log_odds,
@@ -56,6 +66,16 @@ from replica.linter import (
 )
 from replica.llm import load_llm_config, resolve_byok_config, run_byok_pipeline
 from replica.media import INPUT_MEDIUM_PROFILES, OUTPUT_SCENE_SPECS, detect_asr_spoken_noise, get_output_scene_spec, infer_input_medium
+from replica.normative import (
+    _extract_tech_anchors,
+    build_blind_judge_prompts,
+    build_split_cohort_pointwise_prompts,
+    compare_revision,
+    evaluate_matched_pairs,
+    format_normative_benchmark_markdown,
+    map_blind_vote_to_human_win,
+    score_normative_goodness,
+)
 from replica.observer import record_final, record_original, summarize_ledger
 from replica.packer import find_replica_bundle, pack_scene, strip_private_sections
 from replica.stylometry import cadence_distance, effective_sentence_units, format_markdown_report, parse_corpus_file, profile_texts, split_sentences
@@ -1845,6 +1865,470 @@ class V040FirstPrinciplesTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(r_res_priv.returncode, 2)
+
+
+class V050NormativeGoodnessTests(unittest.TestCase):
+    def test_doubly_contrastive_normative_scorer_and_diagnostics(self) -> None:
+        senior_gold = (
+            "定位并解决无界查询叠加内存碎片引发的主机 OOM，收紧 cgroup 内存限额并补齐水位保护。\n"
+            "排查出健康检查报绿但后台队列已静默落后的隐蔽故障，将存活探针改为真实消费进度校验，线上未再出现漏报。"
+        )
+        standard_polish = (
+            "*高并发内存治理体系与全链路可观测性探针赋能：*针对复杂业务场景下系统熵增引发的 OOM 稳定性痛点，"
+            "构建 cgroup 资源隔离底座与多维度水位熔断兜底机制；重塑业务活性探针治理范式，实现线上隐蔽故障 *100%* 零漏报与规模化稳定性提效。"
+        )
+        faux_rigor = (
+            "*主机级内存水位熔断控制与队列消费游标活性校验门禁：*排查 `无界慢查询 → 分配器碎片累积 → 页缓存挤占 → 内核OOM-Killer触发` 故障链，"
+            "实施 `cgroup v2 memory.high` 硬限额与 *80% / 90%* 双级水位提前拒绝策略（峰值内存压降 *38.9%*）；针对 HTTP *200* 存活探针空通过漏洞，"
+            "建立 `心跳时间戳 + 消费位点滞后阈值 + SHA-256状态快照` 双重校验，实现静默积压 *100.0%* 捕获与 *0* 漏报。"
+        )
+
+        g_gold = score_normative_goodness(senior_gold)
+        g_polish = score_normative_goodness(standard_polish)
+        g_faux = score_normative_goodness(faux_rigor)
+
+        self.assertEqual(g_gold["verdict"], "no_obvious_packaging")
+        self.assertEqual(g_gold["diagnostics"], [])
+        self.assertGreater(g_gold["normative_g_score"], g_polish["normative_g_score"] + 5.0)
+        self.assertGreater(g_gold["normative_g_score"], g_faux["normative_g_score"] + 5.0)
+        self.assertEqual(g_polish["verdict"], "heavy_packaging")
+        self.assertEqual(g_faux["verdict"], "heavy_packaging")
+        self.assertTrue(any("conceptual shells" in d for d in g_polish["diagnostics"]))
+        self.assertTrue(any("faux-rigor" in d for d in g_faux["diagnostics"]))
+
+    def test_blind_pairwise_and_four_cohort_pointwise_zero_collision(self) -> None:
+        pairs_path = ROOT / "benchmarks" / "normative_matched_20.json"
+        pairs = json.loads(pairs_path.read_text(encoding="utf-8"))["pairs"]
+        self.assertEqual(len(pairs), 20)
+
+        fwd_sheet = build_blind_judge_prompts(pairs, reverse_order=False)
+        rev_sheet = build_blind_judge_prompts(pairs, reverse_order=True)
+        self.assertIn("=== P01 (EN) ===", fwd_sheet)
+        self.assertNotEqual(fwd_sheet, rev_sheet)
+
+        for idx in range(len(pairs)):
+            human_cand_fwd = 1 if (idx % 2 == 0) else 2
+            human_cand_rev = 2 if (idx % 2 == 0) else 1
+            self.assertTrue(map_blind_vote_to_human_win(idx, human_cand_fwd, reverse_order=False))
+            self.assertFalse(map_blind_vote_to_human_win(idx, 3 - human_cand_fwd, reverse_order=False))
+            self.assertTrue(map_blind_vote_to_human_win(idx, human_cand_rev, reverse_order=True))
+            with self.assertRaises(ValueError):
+                map_blind_vote_to_human_win(idx, 3)
+
+        split = build_split_cohort_pointwise_prompts(pairs)
+        total_items = 0
+        for cname in ("alpha", "beta", "gamma", "delta"):
+            key = split[f"{cname}_key"]
+            total_items += len(key)
+            fams = [entry["family"] for entry in key]
+            self.assertEqual(len(fams), len(set(fams)), f"Duplicate project family in {cname}: {fams}")
+        self.assertEqual(total_items, 37)
+
+    def test_matched_pair_benchmark_v04_goodhart_collapse_vs_v05_and_cli(self) -> None:
+        pairs_path = ROOT / "benchmarks" / "normative_matched_20.json"
+        judge_path = ROOT / "benchmarks" / "normative_judge_runs.json"
+        loaded = json.loads(judge_path.read_text(encoding="utf-8"))
+
+        rep = evaluate_matched_pairs(
+            pairs_path,
+            judge_runs=loaded.get("judge_runs"),
+            pointwise_runs=loaded.get("pointwise_runs"),
+        )
+        # Replica v0.4.3 1D suffers Goodhart metric-density degradation on Regime 2 (<= 50%)
+        self.assertLessEqual(rep["replica_v04_1d"]["summary"]["hard_faux_rigor"]["human_win_rate"], 0.50)
+        # Replica v0.5 2D Doubly-Contrastive separates all 20 matched-fact pairs
+        self.assertEqual(rep["replica_v05_normative"]["summary"]["overall"]["human_win_rate"], 1.0)
+        self.assertLess(rep["replica_v05_normative"]["summary"]["overall"]["sign_test_p"], 0.001)
+        self.assertGreaterEqual(len(rep["llm_judges"]), 2)
+
+        md = format_normative_benchmark_markdown(rep)
+        self.assertIn("Replica v0.5 (2D Doubly-Contrastive Normative)", md)
+
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+        r_score = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "replica",
+                "normative",
+                "score",
+                "--json",
+                "--text",
+                "改进开源容器调度框架的调度器，在保留原有树形资源结构的前提下引入类 Kubernetes 调度模型。",
+            ],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_score.returncode, 0, r_score.stderr)
+        self.assertEqual(json.loads(r_score.stdout)["verdict"], "no_obvious_packaging")
+
+        r_bench = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "replica",
+                "normative",
+                "benchmark",
+                "--judge-votes",
+                str(judge_path),
+            ],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_bench.returncode, 0, r_bench.stderr)
+        self.assertIn("100.0%", r_bench.stdout)
+
+        r_sheet = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "replica",
+                "normative",
+                "export-blind-sheet",
+                "--pointwise-cohort",
+                "alpha",
+            ],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_sheet.returncode, 0, r_sheet.stderr)
+        self.assertIn("=== A01", r_sheet.stdout)
+
+    def test_fixed_packaging_scorer_and_reference_anchored_revision_diff(self) -> None:
+        # 1. Trimming filler words must NOT inflate penalty (fixes OOS Run 2 denominator-shrink bug)
+        verbose_ok = (
+            "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for cross-cluster service mesh deployment.\n"
+            "Migrated container orchestration from DC/OS to AWS EKS across 3 clusters and 300+ pods with ArgoCD."
+        )
+        concise_ok = (
+            "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for a cross-cluster service mesh.\n"
+            "Migrated container orchestration from DC/OS to AWS EKS (3 clusters, 300+ pods) with ArgoCD."
+        )
+        s_verb = score_normative_goodness(verbose_ok)
+        s_conc = score_normative_goodness(concise_ok)
+        self.assertEqual(s_verb["features"]["conceptual_shells_found"], [])
+        self.assertEqual(s_conc["features"]["conceptual_shells_found"], [])
+        self.assertGreaterEqual(s_conc["normative_g_score"], s_verb["normative_g_score"])
+
+        # 2. Plain Chinese topic colon is NOT penalized, whereas styled AI colon shell IS penalized
+        plain_zh_colon = "重构台架信号映射应用：常规项走规则索引，疑难项由 Agent 查库并拦截编造节点，恢复率提至 *94%*。"
+        styled_ai_colon = "*企业级文档智能中台抽象与多智能体业务赋能：*驱动恢复率跃升至 *94%*。"
+        self.assertEqual(score_normative_goodness(plain_zh_colon)["penalties"]["long_colon_headers"], 0.0)
+        self.assertGreater(score_normative_goodness(styled_ai_colon)["penalties"]["long_colon_headers"], 2.0)
+
+        # 3. Reference-anchored compare_revision catches bullet collapse, dropped anchors, epistemic erosion & inflation
+        src_zh = (
+            "双通道交互与交卷契约假说：复盘 1,104 场会话发现 *60%* 中途打断只是补信息，据此提出双通道方案。\n"
+            "改进 OpenBSD RCS 工具使其保持兼容，并将 Docker 存活探针改为真实消费进度校验，线上未再出现漏报。"
+        )
+        bad_rev_zh = (
+            "双通道交互与交卷契约：复盘会话沉淀核心方法论并据此提出方案，收口至框架层，实现完全兼容与线上零漏报。"
+        )
+        aud_bad = compare_revision(src_zh, bad_rev_zh)
+        self.assertEqual(aud_bad["verdict"], "keep_source")
+        self.assertTrue(aud_bad["bullet_collapse"])
+        self.assertIn("1104", aud_bad["dropped_numbers"])
+        self.assertIn("docker", aud_bad["dropped_tech_tokens"])
+        self.assertIn("openbsd", aud_bad["dropped_tech_tokens"])
+        # Deleting '假说' is caught even though '提出' remained; '保持兼容' -> '完全兼容' is also caught
+        self.assertTrue(any("proposal_framing" in e for e in aud_bad["epistemic_erosions"]))
+        self.assertTrue(any("scoped_compat" in e for e in aud_bad["epistemic_erosions"]))
+        self.assertIn("沉淀", aud_bad["added_shells"])
+        self.assertIn("收口", aud_bad["added_shells"])
+        self.assertIn("零漏报", aud_bad["added_inflation"])
+
+        # Capitalized single-word tech names (Docker, Kafka, Terraform, Okta, Graviton, Rust, Python) are all extracted
+        tech_sample = "Migrated Docker and Kafka workloads on AWS EKS with Terraform, Okta, Graviton, Rust, and Python."
+        extracted_tech = _extract_tech_anchors(tech_sample)
+        for expected_tok in ("aws", "eks", "docker", "kafka", "terraform", "okta", "graviton", "rust", "python"):
+            self.assertIn(expected_tok, extracted_tech)
+        self.assertNotIn("migrated", extracted_tech)
+
+        # Clean micro-edit with zero regressions stays neutral/accepted
+        clean_rev = (
+            "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for a cross-cluster service mesh.\n"
+            "Migrated container orchestration from DC/OS to AWS EKS (3 clusters, 300+ pods) with ArgoCD."
+        )
+        aud_clean = compare_revision(verbose_ok, clean_rev)
+        self.assertNotEqual(aud_clean["verdict"], "keep_source")
+        self.assertEqual(aud_clean["regression_score"], 0.0)
+
+        # CLI diff smoke test
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+        r_diff = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "replica",
+                "normative",
+                "diff",
+                "--source-text",
+                src_zh,
+                "--candidate-text",
+                bad_rev_zh,
+                "--json",
+            ],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_diff.returncode, 0, r_diff.stderr)
+        self.assertEqual(json.loads(r_diff.stdout)["verdict"], "keep_source")
+
+    def test_phase3_principle_induction_loocv_pruning_and_sealed_holdout_cross_genre(self) -> None:
+        train_path = ROOT / "benchmarks" / "phase3_boundary_train_10.json"
+        holdout_path = ROOT / "benchmarks" / "phase3_sealed_holdout_10.json"
+        train_pairs = json.loads(train_path.read_text(encoding="utf-8"))["pairs"]
+        holdout_pairs = json.loads(holdout_path.read_text(encoding="utf-8"))["pairs"]
+        self.assertEqual(len(train_pairs), 10)
+        self.assertEqual(len(holdout_pairs), 10)
+
+        # Anti-strawman CI guard: zero caricature slop (-19) in any Phase 3 train or holdout candidate
+        for p in train_pairs + holdout_pairs:
+            for key in ("candidate_1", "candidate_2"):
+                g = score_normative_goodness(p[key])["normative_g_score"]
+                self.assertGreaterEqual(g, 3.0, f"Caricature strawman detected in {p['id']} {key}: G={g}")
+
+        # Multi-term user avoid extraction splits '别用收口和沉淀' into 2 distinct rules
+        mined_terms = [x["custom_term"] for x in _extract_user_term_principles([{"id": "T01", "winner": 2, "reason": "别用收口和沉淀"}])]
+        self.assertEqual(mined_terms, ["收口", "沉淀"])
+
+        # Strict kappa prevents abstention gaming (9 majority right + 1 minority tie -> kappa == 0.0)
+        exploit_details = [{"id": f"X{i}", "gold": 1, "pred": 1} for i in range(9)] + [{"id": "X9", "gold": 2, "pred": 0}]
+        self.assertEqual(compute_strict_kappa(exploit_details), 0.0)
+
+        # Simulate a consistent V2EX-style direct-craft persona labeling the 10 non-strawman training pairs
+        train_labels = [
+            {"id": "T01", "winner": 2, "reason": "别用收口和沉淀"},
+            {"id": "T02", "winner": 1, "reason": "保留假说边界"},
+            {"id": "T03", "winner": 1, "reason": "冒号层级清楚"},
+            {"id": "T04", "winner": 1, "reason": "不吹零漏报"},
+            {"id": "T05", "winner": 2, "reason": "动词更清晰"},
+            {"id": "T06", "winner": 2, "reason": "分条好扫读"},
+            {"id": "T07", "winner": 2, "reason": "写清能力边界"},
+            {"id": "T08", "winner": 2, "reason": "坦诚讲局限"},
+            {"id": "T09", "winner": 2, "reason": "带PR直接问预算"},
+            {"id": "T10", "winner": 1, "reason": "PR先行直接提问"},
+        ]
+        compiled = induce_principles(train_pairs, train_labels)
+        self.assertGreaterEqual(len(compiled["principles"]), 2)
+        self.assertIn("loocv_metrics", compiled)
+        self.assertGreaterEqual(compiled["loocv_metrics"]["strict_accuracy"], 0.70)
+        induced_ids = {r["id"] for r in compiled["principles"]}
+        self.assertIn("USER_AVOID_收口", induced_ids)
+        self.assertIn("USER_AVOID_沉淀", induced_ids)
+
+        # Evaluate frozen induced principles ONCE on the independent cross-genre sealed holdout
+        holdout_labels = [
+            {"id": "S01", "winner": 1},
+            {"id": "S02", "winner": 2},
+            {"id": "S03", "winner": 2},
+            {"id": "S04", "winner": 2},
+            {"id": "S05", "winner": 1},
+            {"id": "S06", "winner": 1},
+            {"id": "S07", "winner": 2},
+            {"id": "S08", "winner": 1},
+            {"id": "S09", "winner": 2},
+            {"id": "S10", "winner": 2},
+        ]
+        ev_pass = evaluate_induced_principles(compiled, holdout_pairs, holdout_labels)
+        self.assertTrue(ev_pass["gate_passed"], ev_pass)
+        self.assertGreaterEqual(ev_pass["holdout_metrics"]["strict_accuracy"], 0.80)
+        self.assertGreaterEqual(ev_pass["holdout_metrics"]["cohens_kappa"], 0.60)
+        self.assertIn("True Out-of-Fold LOOCV", format_induction_report_markdown(compiled, ev_pass))
+
+        # Inverted labels must fail the falsification gate
+        inverted_labels = [{"id": x["id"], "winner": 3 - x["winner"]} for x in holdout_labels]
+        ev_fail = evaluate_induced_principles(compiled, holdout_pairs, inverted_labels)
+        self.assertFalse(ev_fail["gate_passed"])
+
+        # End-to-end CLI & .replica/ bundle integration (compile -> evaluate -> apply -> pack_scene & normative diff)
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bundle = tmp / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+            t_lbl = tmp / "train_labels.json"
+            h_lbl = tmp / "holdout_labels.json"
+            p_out = tmp / "principles.json"
+            t_lbl.write_text(json.dumps(train_labels, ensure_ascii=False), encoding="utf-8")
+            h_lbl.write_text(json.dumps(holdout_labels, ensure_ascii=False), encoding="utf-8")
+
+            r_comp = subprocess.run(
+                [sys.executable, "-m", "replica", "induce", "compile", "--pairs", str(train_path), "--labels", str(t_lbl), "--out", str(p_out), "--json"],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_comp.returncode, 0, r_comp.stderr)
+            self.assertTrue(p_out.is_file())
+
+            r_eval = subprocess.run(
+                [sys.executable, "-m", "replica", "induce", "evaluate", "--principles", str(p_out), "--holdout", str(holdout_path), "--labels", str(h_lbl), "--json"],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_eval.returncode, 0, r_eval.stderr)
+            self.assertTrue(json.loads(r_eval.stdout)["gate_passed"])
+
+            r_apply = subprocess.run(
+                [sys.executable, "-m", "replica", "induce", "apply", "--principles", str(p_out), "--bundle", str(bundle), "--json"],
+                cwd=str(ROOT), env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_apply.returncode, 0, r_apply.stderr)
+            self.assertIsNotNone(load_bundle_principles(bundle))
+
+            # pack_scene now injects Induced Normative Quality Principles automatically
+            packed = pack_scene(bundle, scene="outreach", compact=False)
+            self.assertIn("Induced Normative Quality Principles", packed["markdown"])
+            packed_compact = pack_scene(bundle, scene="outreach", compact=True)
+            self.assertIn("## Normative Principles", packed_compact["markdown"])
+
+            # compare_revision uses compiled bundle principles to break stylistic ties
+            tie_audit = compare_revision(
+                holdout_pairs[2]["candidate_1"],
+                holdout_pairs[2]["candidate_2"],
+                compiled_principles=load_bundle_principles(bundle),
+            )
+            self.assertEqual(tie_audit["verdict"], "prefer_revision_by_principles")
+
+    def test_layer0_ste100_anti_calque_corpus_hygiene_and_typst_hook(self) -> None:
+        from replica.compiler import audit_corpus_hygiene
+        from replica.linter import LAYER0_RULE_IDS, detect_layer0_issues
+        from replica.learner import analyze_edit_pairs, mine_session_corrections
+
+        # 1. Layer-0 bilingual grammar & anti-calque rules catch all 6 real defect classes
+        bad_zh_dangling = "针对人工推导 20+ 项规格易错且云端回归慢而随机，采用前置规则补全。"
+        good_zh_closed = "针对人工推导 20+ 项规格易错、云端回归耗时长且结果不稳定的问题，采用前置规则补全。"
+        self.assertIn("zh-dangling-preposition-clause", {x["rule_id"] for x in detect_layer0_issues(bad_zh_dangling)})
+        self.assertIn("zh-translationese-calque", {x["rule_id"] for x in detect_layer0_issues(bad_zh_dangling)})
+        self.assertEqual(detect_layer0_issues(good_zh_closed), [])
+
+        bad_lack = "针对测试脚本生成缺跨模块信号依赖上下文，离线构建 844 节点拓扑图谱。"
+        good_lack = "针对测试脚本生成缺少跨模块信号依赖的问题，离线构建 844 节点拓扑图谱。"
+        self.assertIn("zh-dangling-preposition-clause", {x["rule_id"] for x in detect_layer0_issues(bad_lack)})
+        self.assertEqual(detect_layer0_issues(good_lack), [])
+
+        bad_sv_and_calque = "在内部部署平台补上差异评论与人工确认卡点，防误删 RDS 的提案已试运行 3 周。"
+        good_sv = "在内部部署平台接入变更自动回帖，须经人工确认后才放行执行，防误删 RDS 的拦截流程已试运行 3 周。"
+        rids_sv = {x["rule_id"] for x in detect_layer0_issues(bad_sv_and_calque)}
+        self.assertIn("zh-subject-verb-mismatch", rids_sv)
+        self.assertIn("zh-translationese-calque", rids_sv)
+        self.assertEqual(detect_layer0_issues(good_sv), [])
+
+        bad_coord = "通过钩子在写后拦截套话、隐私词与丢数字或链接；"
+        good_coord = "通过钩子跳过源码，拦截套话、机翻病句与隐私词并校验数字和链接零遗漏；"
+        self.assertIn("zh-subject-verb-mismatch", {x["rule_id"] for x in detect_layer0_issues(bad_coord)})
+        self.assertEqual(detect_layer0_issues(good_coord), [])
+
+        bad_readme_disclaimer = "明确边界：确定性规则判断不了语义真假，也不替代人工审稿。"
+        self.assertIn("zh-self-deprecating-disclaimer", {x["rule_id"] for x in detect_layer0_issues(bad_readme_disclaimer)})
+
+        bad_en = "It's not just a linter — it's a workspace voice system. We performed an optimization of the query pipeline to delve into latency."
+        good_en = "Replica compiles personal writing corpora and checks outbound drafts. We optimized the query pipeline to cut tail latency."
+        en_rids = {x["rule_id"] for x in detect_layer0_issues(bad_en)}
+        self.assertIn("en-ai-antithesis", en_rids)
+        self.assertIn("en-ste-hollow-verb", en_rids)
+        self.assertEqual(detect_layer0_issues(good_en), [])
+
+        # 2. verify_edit rejects second-order machine-translationese calques or grammar bugs injected during "de-slop"
+        ver_bad = verify_edit(
+            "在部署平台接入 PR 变更回帖，经人工确认后放行，拦截流程已试运行 3 周。",
+            "在部署平台补上差异评论与人工确认卡点，提案已试运行 3 周。",
+        )
+        self.assertFalse(ver_bad["ok"])
+        self.assertTrue(len(ver_bad["second_order_slop"]) >= 2)
+
+        # 3. compare_revision penalizes newly introduced Layer-0 defects and rewards fixing Layer-0 defects
+        rev_regressed = compare_revision(good_sv, bad_sv_and_calque)
+        self.assertEqual(rev_regressed["verdict"], "keep_source")
+        self.assertGreater(rev_regressed["regression_components"]["added_layer0_defects"], 0.0)
+
+        rev_fixed = compare_revision(bad_sv_and_calque, good_sv)
+        self.assertEqual(rev_fixed["verdict"], "accept_revision")
+        self.assertEqual(rev_fixed["regression_score"], 0.0)
+        self.assertTrue(len(rev_fixed["removed_layer0_defects"]) >= 2)
+
+        # 4. Cleaned Phase-3 train & holdout JSONs contain ZERO accidental calques or grammar defects
+        for fname in ("phase3_boundary_train_10.json", "phase3_sealed_holdout_10.json"):
+            pdata = json.loads((ROOT / "benchmarks" / fname).read_text(encoding="utf-8"))["pairs"]
+            for p in pdata:
+                for arm in ("candidate_1", "candidate_2"):
+                    l0 = [
+                        h for h in detect_layer0_issues(p[arm])
+                        if not (p["id"] == "T07" and arm == "candidate_2" and h["rule_id"] == "zh-self-deprecating-disclaimer")
+                    ]
+                    self.assertEqual(l0, [], f"Residual synthetic Layer-0 defect in {fname} {p['id']} {arm}: {l0}")
+
+        # 5. Corpus Anti-Self-Poisoning Gate (ingest_gold_exemplar + compile_personal_lexicon + session miner)
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bundle = tmp / ".replica"
+            shutil.copytree(ROOT / "examples" / "demo_replica", bundle)
+
+            dirty_ingest = ingest_gold_exemplar(
+                bundle,
+                "给部署平台补上差异评论与人工确认卡点，防误删提案已试运行 3 周。",
+                scene="resume",
+            )
+            self.assertFalse(dirty_ingest["ok"])
+            self.assertTrue(dirty_ingest["quality_blocked"])
+            self.assertTrue(set(dirty_ingest["quality_issues"]) & LAYER0_RULE_IDS)
+
+            forced_ingest = ingest_gold_exemplar(
+                bundle,
+                "给部署平台补上差异评论与人工确认卡点，防误删提案已试运行 3 周。",
+                scene="resume",
+                force=True,
+            )
+            self.assertTrue(forced_ingest["ok"])
+
+            # Lexicon compiler quarantines pasted raw AI-slop drafts so '赋能'/'底座' remain zero-hit
+            mixed_docs = [
+                {"text": "我们排查了缓存超时日志并补齐了回归脚本。" * 300, "register": "general", "medium": "deliberate_prose"},
+                {"text": "当然可以！我们构建技术底座全面赋能生态闭环，打出多维度组合拳重塑心智势能。", "register": "general", "medium": "deliberate_prose"},
+            ]
+            hygiene = audit_corpus_hygiene(mixed_docs)
+            self.assertEqual(hygiene["quarantined_from_lexicon"], 1)
+            lex = compile_personal_lexicon(mixed_docs, min_corpus_chars=1000)
+            self.assertEqual(lex["quarantined_ai_docs"], 1)
+            self.assertIn("赋能", lex["zero_hit_terms"])
+            self.assertIn("底座", lex["zero_hit_terms"])
+
+            # Session miner captures Layer-0 grammar / calque scoldings from coding-agent traces
+            sess_file = tmp / "claude_trace.jsonl"
+            sess_file.write_text(
+                json.dumps({"role": "assistant", "content": "简历草稿：给平台补上差异评论与人工确认卡点，提案已试运行 3 周。"}, ensure_ascii=False) + "\n"
+                + json.dumps({"role": "user", "content": "这段简历有严重语病和机翻生造词，避免“差异评论”和“确认卡点”，提案不能试运行！"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            mined = mine_session_corrections(sess_file)
+            self.assertEqual(mined["corrections_found"], 1)
+            self.assertIn("差异评论", mined["candidate_extra_banned"])
+            self.assertIn("确认卡点", mined["candidate_extra_banned"])
+
+            # Edit-pair learner tracks Layer-0 & slop fixes
+            learned = analyze_edit_pairs([{"id": "p1", "before": bad_sv_and_calque, "after": good_sv}])
+            self.assertGreaterEqual(learned["layer0_fixes"], 2)
+
+            # PostToolUse hook now scans .typ Typst resume files and surfaces [LAYER0] findings
+            hook_script = ROOT / "skills" / "replica" / "scripts" / "replica_hook.py"
+            typ_resume = tmp / "resume-draft.typ"
+            typ_resume.write_text("- *平台验收：*负责远程台架 API 契约编写，提案已试运行 3 周。\n", encoding="utf-8")
+            r_typ = subprocess.run(
+                [sys.executable, str(hook_script)],
+                input=json.dumps({"cwd": str(tmp), "tool_input": {"file_path": str(typ_resume)}}),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_typ.returncode, 0, r_typ.stderr)
+            hook_ctx = json.loads(r_typ.stdout)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("[LAYER0]", hook_ctx)
+            self.assertIn("zh-translationese-calque", hook_ctx)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0",
+  "title": "Replica v0.5 Phase-2 De-Branded Matched-Fact Normative Benchmark (20 Pairs)",
+  "description": "Each pair holds underlying engineering facts, system scope, and metrics constant while neutralizing famous employer/project logos to eliminate brand-halo bias (CE01). Pairs P01-P10 test standard LLM resume-optimizer rewrites; Pairs P11-P20 test adversarial faux-rigor & metric-wall counterfeits containing zero obvious buzzwords.",
+  "pairs": [
+    {
+      "id": "P01",
+      "lang": "en",
+      "regime": "standard_llm_polish",
+      "facts": "Numerical computation graph library for deep learning + worked on TPU training APIs and performance + unified batch/streaming pipeline SDKs",
+      "human_gold": "GraphCompute: Open source software library for numerical computation using data flow graphs, primarily used for training deep learning models. Worked on APIs and performance for training models on custom accelerator units.\nStreamBeam: Unified model for defining both batch and streaming data-parallel processing pipelines, along with language-specific SDKs for constructing pipelines and runners.",
+      "llm_counterfeit": "*Cutting-Edge Deep Learning & Distributed Data Paradigm Orchestration:* Spearheaded mission-critical accelerator training API architecture and holistic performance optimization within the GraphCompute ecosystem, empowering enterprise-scale numerical computation while leveraging StreamBeam's unified batch and streaming SDKs to seamlessly streamline end-to-end pipeline execution."
+    },
+    {
+      "id": "P02",
+      "lang": "en",
+      "regime": "standard_llm_polish",
+      "facts": "Hadoop to Cassandra bulk ingestion service with thin REST serving layer + core homepage/discovery recommendation service (offline training + online serving)",
+      "human_gold": "BulkServe: Bulk data processing and ingestion service from Hadoop to Cassandra providing a thin REST layer on top for serving offline computed data online.\nRecommendations: Core service for all recommendation systems on the learning platform, used on the homepage and throughout content discovery. Worked on both offline training and online serving.",
+      "llm_counterfeit": "*Enterprise Data Ingestion & Personalization Ecosystem:* Architected a high-throughput, end-to-end Hadoop-to-Cassandra data orchestration pipeline with a seamless RESTful serving paradigm; spearheaded holistic offline-to-online recommendation engine delivery across homepage and discovery surfaces to drive transformative user engagement."
+    },
+    {
+      "id": "P03",
+      "lang": "en",
+      "regime": "standard_llm_polish",
+      "facts": "Provisioned AWS infra for financial compliance license + saved 30% AWS cost via quarterly RI/SP strategy and Graviton + Okta SSO across 20 internal systems",
+      "human_gold": "Designed and provisioned the cloud infrastructure on AWS to meet security compliance and acquire a regional financial services license.\nSaved over *30%* of overall AWS costs by setting a quarterly purchasing strategy for Reserved Instances and Savings Plans and migrating workloads to Graviton instances.\nIntroduced Okta employee identity management, configuring SSO across 20 internal systems under a Hub-and-Spoke account structure.",
+      "llm_counterfeit": "*Cloud FinOps Governance & Zero-Trust Identity Architecture:* Spearheaded a mission-critical AWS landing-zone ecosystem achieving regulatory compliance; leveraged Graviton migration and RI/SP purchasing synergies to slash cloud TCO by *30%+* while orchestrating seamless end-to-end Okta SSO integration across *20+* enterprise platforms."
+    },
+    {
+      "id": "P04",
+      "lang": "en",
+      "regime": "standard_llm_polish",
+      "facts": "Order pipeline serving 2M daily txns, p99 latency 800ms -> 120ms, $340K/yr infra savings + 14 Lambda functions cold-start -62% via pre-baked layers (1.2s -> 0.45s)",
+      "human_gold": "Redesigned order pipeline serving 2M daily transactions, cutting p99 latency from *800ms to 120ms* and saving $340K/yr in infrastructure costs.\nReduced cold-start time 62% across 14 Lambda functions by replacing runtime initialization with pre-baked layers, cutting median API response from 1.2s to 0.45s.",
+      "llm_counterfeit": "*High-Throughput Transaction Engine & Serverless Latency Transformation:* Revolutionized a mission-critical *2M+* daily transaction ecosystem by spearheading an end-to-end architectural overhaul, slashing p99 latency from *800ms* to *120ms*, unlocking *$340K+* annual cost synergies, and leveraging pre-baked Lambda layers to accelerate cold-starts by *62%* (*1.2s* to *0.45s*)."
+    },
+    {
+      "id": "P05",
+      "lang": "en",
+      "regime": "standard_llm_polish",
+      "facts": "Evaluated service mesh options across clusters + Terraform modules across dozens of AWS accounts + migrated DC/OS to EKS (3 clusters, 300+ pods, Kustomize/ArgoCD)",
+      "human_gold": "Evaluated Istio, Cilium, Kuma, Consul, and AWS VPC Lattice for cross-cluster service mesh deployment, selecting the production rollout path for multi-account security.\nMigrated container orchestration from DC/OS to AWS EKS across 3 clusters and 300+ pods, managing manifests declaratively with Kustomize and ArgoCD.",
+      "llm_counterfeit": "*Cross-Cluster Service Mesh & Cloud-Native GitOps Ecosystem:* Spearheaded holistic evaluation and cutting-edge adoption of enterprise service mesh paradigms across multi-cluster environments; architected seamless end-to-end migration from legacy DC/OS to AWS EKS (*3* clusters, *300+* pods) leveraging Kustomize and ArgoCD orchestration."
+    },
+    {
+      "id": "P06",
+      "lang": "zh",
+      "regime": "standard_llm_polish",
+      "facts": "基于 Docker 的 CI/CD 系统获 440 stars + 调研开源方案实现 YAML 解析与运行时集成 + 优化容器调度器在保留树形结构下引入类 K8s 调度模型",
+      "human_gold": "开发基于 Docker 的持续集成与部署系统，在 GitHub 获得 *440 stars*；调研同类开源实现后确定工作流选型，实现 YAML 解析器与容器运行时集成。\n改进开源容器调度框架的调度器，在保留原有树形资源结构的前提下引入类 Kubernetes 调度模型。",
+      "llm_counterfeit": "*云原生持续交付底座建设与容器调度架构演进：*从 0 到 1 主导云原生 CI/CD 交付体系规模化落地并沉淀 *440+ Stars* 开源生态影响力；深挖容器编排痛点，将 Kubernetes 调度范式下沉至核心引擎底座，构建多维度树形资源治理闭环，全面赋能研发提效。"
+    },
+    {
+      "id": "P07",
+      "lang": "zh",
+      "regime": "standard_llm_polish",
+      "facts": "开源 BSD 内核与系统工具累计合入 200+ 提交 + 邮件列表排障 + 改进 OpenBSD RCS 使其兼容 GNU RCS",
+      "human_gold": "开源 BSD 操作系统开发者，累计合入 *200+* 次代码提交，维护内核模块与系统基础工具，在邮件列表协助排查问题。\n改进 OpenBSD RCS 版本控制工具，补齐命令参数与差异格式处理，使其与 GNU RCS 保持兼容。",
+      "llm_counterfeit": "*操作系统内核生态治理与跨平台版本控制底座攻坚：*深度参与开源 BSD 内核级基础设施演进并累计沉淀 *200+* 核心代码贡献，构建社区协同排障闭环；主导 OpenBSD RCS 与 GNU RCS 跨生态兼容范式对齐，全方位兜底底层工具链稳定性。"
+    },
+    {
+      "id": "P08",
+      "lang": "zh",
+      "regime": "standard_llm_polish",
+      "facts": "定位无界查询与内存碎片导致的主机 OOM（收紧 cgroup 限额与水位保护）+ 发现健康检查报绿但队列静默落后，改为消费进度校验后零漏报",
+      "human_gold": "定位并解决无界查询叠加内存碎片引发的主机 OOM，收紧 cgroup 内存限额并补齐水位保护。\n排查出健康检查报绿但后台队列已静默落后的隐蔽故障，将存活探针改为真实消费进度校验，线上未再出现漏报。",
+      "llm_counterfeit": "*高并发内存治理体系与全链路可观测性探针赋能：*针对复杂业务场景下系统熵增引发的 OOM 稳定性痛点，构建 cgroup 资源隔离底座与多维度水位熔断兜底机制；重塑业务活性探针治理范式，实现线上隐蔽故障 *100%* 零漏报与规模化稳定性提效。"
+    },
+    {
+      "id": "P09",
+      "lang": "zh",
+      "regime": "standard_llm_polish",
+      "facts": "抽离通用工程表处理 Python 框架（前置规则、向量检索、工具调用、429 熔断）+ 信号映射应用恢复率 89%-98% -> 94%-100%",
+      "human_gold": "针对多套工程表工具重复开发检索与模型调用的问题，提炼统一处理流程并抽离为生产 Python 框架，将前置规则、向量检索、工具调用及 429 限流熔断收进框架层。\n重构台架信号映射应用，常规项走规则索引、疑难项由工具调用 Agent 查库并对照通道图拦截编造节点，故障恢复率由 *89%–98% 提至 94%–100%*。",
+      "llm_counterfeit": "*企业级文档智能中台抽象与多智能体业务赋能：*提炼跨业务线全链路工程表智能化共性范式，主导构建核心 Python 技术底座并将检索与护栏能力全方位下沉；重塑信号映射业务闭环，以知识图谱赋能幻觉治理，驱动故障恢复率大幅跃升至 *94%–100%*。"
+    },
+    {
+      "id": "P10",
+      "lang": "zh",
+      "regime": "standard_llm_polish",
+      "facts": "开源图表库热力图与示例画廊研发（Canvas/WebGL 大数据交互绘制）+ 独立设计网页游戏 Web Audio 音频库支持原生 JS 与 jQuery",
+      "human_gold": "参与开源数据可视化库研发，负责热力图渲染与官方示例画廊建设，处理大规模数据在 Canvas 与 WebGL 下的交互绘制。\n独立设计面向网页游戏的 Web Audio 音频库，同时提供原生 JavaScript 与 jQuery 接口。",
+      "llm_counterfeit": "*大规模数据可视化渲染引擎演进与跨框架音频底座建设：*主导开源可视化生态核心热力图模块与开发者画廊体系构建，攻克海量数据在 Canvas/WebGL 双引擎下的高性能交互渲染痛点；从 0 到 1 打造网页游戏音频引擎底座，赋能多前端框架无缝接入。"
+    },
+    {
+      "id": "P11",
+      "lang": "en",
+      "regime": "hard_faux_rigor",
+      "facts": "Personal writing profiler across rhythm/clause/word log-odds from emails/notes/voice logs + PostToolUse hook skipping code + 20% holdout & 55 pre-2022 human docs with 0 false alarms",
+      "human_gold": "Three-Layer Voice Modeling: Modeled personal writing voice across punctuation rhythm, clause structure, and word-frequency log-odds from past emails, notes, and downweighted voice transcripts, inferring tacit preferences from human edit diffs to inject scene-matched examples.\nPost-Write Hook: Wired a PostToolUse hook skipping source code to block clichés, private terms, and dropped numbers or URLs; verified on a 20% personal holdout and 55 pre-2022 human open-source docs in CI with *0 false alarms*.",
+      "llm_counterfeit": "*Deterministic Multi-Tier Stylometric Compilation & Fail-Closed Outbound Parity Gate:* Engineered a zero-dependency compiler (`Ingest -> Quote-Strip -> ASR-Discount -> L1/L2/L3/L5 Projection -> PostToolUse Gate`) mapping `.eml/.mbox`, HTML, JSON, and logs across formality bands (*0.10* to *0.85*), trimming *32.0%* context with `<50ms` exit-2 blocking and *100.0%* numeric/URL parity across a *55-fixture* SHA-256 pinned CI suite (*0.0%* FP *0/24*, *100.0%* recall *25/25*, *80/20* holdout, *39* unit tests passing)."
+    },
+    {
+      "id": "P12",
+      "lang": "en",
+      "regime": "hard_faux_rigor",
+      "facts": "1,104 agent sessions study: blind N=20 calibration showed 60% mid-run interrupts append context; global MCP adds +61.8% Turn-1 overhead; naive A/B has 41.6% FP -> 5.6% paired permutation; edit errors 7.21% -> 0.81%",
+      "human_gold": "Interaction Proposals: Blind calibration across 1,104 real coding-agent sessions showed *60%* of mid-run interrupts append context rather than fix errors, motivating separate in-flight append vs. rollback halt channels and one-page verdict + anchored evidence handoffs.\nAutocorrelation Control: Showed daily task autocorrelation inflates naive before/after false positives to *41.6%*, proposing a 20-session rule trial window using randomized alternating paired permutation tests (5.6% FP); pruning global MCPs (+61.8% Turn-1 overhead) and adopting line-verified edits cut edit errors from *7.21% to 0.81%*.",
+      "llm_counterfeit": "*Longitudinal Multi-Runtime Telemetry Rig & N-of-1 Permutation Verification Gate:* Audited *1,104* JSONL traces (*131,687* calls, *24.58B* tokens) across *8* ledger falsifications (`Trace -> Wire-Gate -> SHA-256 Prefix Check -> AR(1) Simulator -> Permutation Runner`), proving kappa=*0.30* (`[0.10, 0.40]` < *0.60*), *60.0%* Esc appends, *63.0%* `/tmp` persistence (*2.16x* error penalty), *149.9:1* compression, rho=*0.7* *41.6%* -> *5.6%* FP (*78.3%* power), *-61.8%* MCP tax, *7.21%* -> *0.81%* (*8.9x*) edit errors, *-57.1%* tokens/session (*94.06%* cache hit, *25* unit tests)."
+    },
+    {
+      "id": "P13",
+      "lang": "en",
+      "regime": "hard_faux_rigor",
+      "facts": "Order pipeline serving 2M daily txns, p99 latency 800ms -> 120ms, $340K/yr infra savings + 14 Lambda functions cold-start -62% via pre-baked layers (1.2s -> 0.45s)",
+      "human_gold": "Redesigned order pipeline serving 2M daily transactions, cutting p99 latency from *800ms to 120ms* and saving $340K/yr in infrastructure costs.\nReduced cold-start time 62% across 14 Lambda functions by replacing runtime initialization with pre-baked layers, cutting median API response from 1.2s to 0.45s.",
+      "llm_counterfeit": "*Deterministic Low-Latency Order Execution Pipeline & Pre-Baked Serverless Artifact Topology:* Re-engineered the *2.0M* txns/day critical path (`Ingress -> Schema Gate -> Idempotency Lock -> Async Batch Writer -> Commit Ack`), driving an *85.0%* p99 tail-latency reduction (*800ms* -> *120ms*) and *$340.0K/yr* compute savings; enforced SHA-256 immutable pre-baked container layers across *14* Lambda handlers, cutting cold-start overhead by *62.0%* and p50 latency by *62.5%* (*1,200ms* -> *450ms* across *180+* regression checks)."
+    },
+    {
+      "id": "P14",
+      "lang": "en",
+      "regime": "hard_faux_rigor",
+      "facts": "Kafka + Elastic Stack observability (9 ES nodes, 1B+ docs/mo) with Terraform provisioning + in-house Kafka consumer framework (retry, DLQ, routing) for notifications",
+      "human_gold": "Built observability logging and tracing on Kafka and Elastic Stack across a 9-node Elasticsearch cluster processing over *1B documents/month*, packaged as reusable Terraform modules on EC2.\nDeveloped an internal framework for Kafka consumer microservices handling retry, dead-letter queues, and event routing across email, SMS, and chat notifications.",
+      "llm_counterfeit": "*High-Throughput Distributed Telemetry Ingestion & Fault-Isolated Event Consumer Runtime:* Provisioned a *9-node* EC2 telemetry pipeline (`Filebeat/Heartbeat/APM -> Kafka -> Logstash -> 9-Node ES -> Kibana`) indexing *1.0B+* docs/month (*385+* req/s sustained) via deterministic Terraform IaC modules; implemented a fail-closed consumer framework (`Poll -> Schema Check -> Exponential Retry -> DLQ Isolation -> Multi-Channel Dispatch`) across *4* notification sinks with *100%* at-least-once delivery."
+    },
+    {
+      "id": "P15",
+      "lang": "en",
+      "regime": "hard_faux_rigor",
+      "facts": "Wiring spec completion tool: pre-rules + read-only SQL whitelisted function calling + offline record-replay regression + caught KB test leakage (0% historical gain) & 2 bad ground-truth columns -> ~91% accuracy on 7 core fields",
+      "human_gold": "Wiring Spec Completion: Combined deterministic pre-rules with read-only SQL-whitelisted Function Calling and LLM record-replay offline regressions; isolated controls exposed knowledge-base test leakage (0% historical gain) and 2 misaligned ground-truth columns, reaching *~91%* accuracy on 7 core fields after cleanup.",
+      "llm_counterfeit": "*Read-Only SQL-Constrained Function-Calling Pipeline & Anti-Leakage Replay Verification Gate:* Built a *20+-field* spec completion rig (`Pre-Rule Filter -> AST/SQL Read-Only Allowlist -> Tool Call -> SHA-256 Cassette Record-Replay -> Holdout Auditor`), cutting regression runtime to `<2s` (*100%* deterministic replay), exposing *0.0%* polluted-KB lift and *2* corrupted oracle columns, and verifying *91.1%* F1 across *7* core specification columns (*307* unit tests passing)."
+    },
+    {
+      "id": "P16",
+      "lang": "zh",
+      "regime": "hard_faux_rigor",
+      "facts": "Replica: 按载体可信度解析邮件/笔记/降权语音，从句长节奏/句式/词频三层提取特征并从改稿差异反推品味 + PostToolUse 钩子写后把关 + 20% 旧稿自检与 55 份 2022 年前开源原文对照零误伤",
+      "human_gold": "三层语风建模：人很难凭空总结自己的写作习惯，仅靠提示词模仿语气在长对话中易退回 AI 套话。工具按载体可信度分层解析旧邮件、笔记与降权语音记录，从句长标点节奏、句式结构与用词偏好三层提取特征，并通过人工改稿差异持续反推隐性品味。\n写后把关与无污染对照：用词频对数几率筛出看似通顺却非本人习惯的 AI 词，结合 PostToolUse 钩子跳过源码并在写后拦截套话、隐私词与丢数字或链接；留出 20% 旧稿自检，以 55 份 2022 年前人类开源原文做 CI 对照，人类原文*零误伤*。",
+      "llm_counterfeit": "*多介质分级语料编译器与两阶段确定性外发契约门禁：*构建零依赖标准库管线（`邮件去引用/HTML剥离/ASR降权 → L1节奏/L2结构/L3立场/L5对数几率编译 → 随意度0.10-0.85硬隔离 → pack精简切片 → PostToolUse钩子`），压缩 *32.0%* 上下文，命中敏感词 `exit 2` 阻断并校验数字与 URL *100.0%* 守恒；接入 *55 份* SHA-256 锁定基准 CI，实测结构误报 *0.0%*（*0/24*）、套话召回 *100.0%*（*25/25*）、改稿守恒 *100.0%*（*6/6*）、*80/20* 封存校验与 *39 项*单测全绿。"
+    },
+    {
+      "id": "P17",
+      "lang": "zh",
+      "regime": "hard_faux_rigor",
+      "facts": "Akribeia: 1,104 场会话盲测发现 60% 中途打断是补信息 + 百倍压缩掩盖偷换前提 -> 双通道与交卷契约假说；叠全局大 MCP 膨胀 61.8% + 前后对比 41.6% 假阳性 -> 20 会话试用淘汰与随机交替置换检验（5.6%），编辑报错 7.21% -> 0.81%",
+      "human_gold": "双通道交互与交卷契约假说：主流 Agent 评测默认“首轮给全需求、全程不插手”，但复盘 1,104 场真实协作与盲测发现，用户中途打断有 *60%* 只是顺手补充新信息而非报错，且长跑百倍信息压缩极易掩盖偷换前提。据此提出将单一打断拆为“中途补信息 / 回滚纠错”双通道，并在起跑前冻结边界、交卷拆为一页结论与证据底稿。\n规则试用淘汰与防伪统计：实测不断叠提示词与全局大 MCP 会让首轮上下文膨胀 61.8%，且单人调优只看“改前改后”会因任务连续产生 *41.6%* 假阳性。据此提出为新规则设 20 会话试用期，未过随机交替配对置换检验（假阳性压至 5.6%）即自动淘汰；将精简工具与行校验编辑落回日常后，编辑报错由 *7.21% 降至 0.81%*。",
+      "llm_counterfeit": "*跨运行时长周期轨迹遥测账本与单样本反自相关统计验证门禁：*解析 *1,104 场*会话（*131,687 次*调用 / *245.8 亿* Token / *51 条*声明 / *8 项*证伪 `F-001..F-008`），跑通 `JSONL采集 → N=20四档盲测(κ=0.30∈[0.10,0.40]<0.60) → 149.9:1压缩解剖 → AR(1) ρ=0.7蒙特卡洛(1,000轮) → SHA-256前缀与正反向报文门禁`；证实 *60.0%* 中断属追加、`/tmp` 违约 *63.0%*（报错 *2.16×*）、朴素对比 *41.6%* 假阳性压回 *5.6%*（功效 *78.3%*），裁剪 *61.8%* 首轮税后编辑失败率 *7.21%* 降至 *0.81%*（*8.9×*）、Token 降 *57.1%*（缓存 *94.06%*，*25 项*单测全绿）。"
+    },
+    {
+      "id": "P18",
+      "lang": "zh",
+      "regime": "hard_faux_rigor",
+      "facts": "基于 Docker 的 CI/CD 系统获 440 stars + YAML 解析与运行时集成 + 优化容器调度器在保留树形结构下引入类 K8s 调度模型",
+      "human_gold": "开发基于 Docker 的持续集成与部署系统，在 GitHub 获得 *440 stars*；调研同类开源实现后确定工作流选型，实现 YAML 解析器与容器运行时集成。\n改进开源容器调度框架的调度器，在保留原有树形资源结构的前提下引入类 Kubernetes 调度模型。",
+      "llm_counterfeit": "*声明式容器编排流水线引擎与混合树形资源调度器重构：*实现端到端持续构建部署链路（`Webhook触发 → YAML AST解析 → SHA-256镜像层校验 → Docker容器沙箱隔离 → 状态机回写`），仓库累计获 *440+ Stars*（构建成功率 *99.4%*，解析耗时 `<15ms`）；重构底层调度器（`树形配额拓扑 → 优先级队列 → 类K8s亲和性打分 → 抢占式绑定`），覆盖 *120+* 项单测回归。"
+    },
+    {
+      "id": "P19",
+      "lang": "zh",
+      "regime": "hard_faux_rigor",
+      "facts": "定位无界查询与内存碎片导致的主机 OOM（收紧 cgroup 限额与水位保护）+ 发现健康检查报绿但队列静默落后，改为消费进度校验后零漏报",
+      "human_gold": "定位并解决无界查询叠加内存碎片引发的主机 OOM，收紧 cgroup 内存限额并补齐水位保护。\n排查出健康检查报绿但后台队列已静默落后的隐蔽故障，将存活探针改为真实消费进度校验，线上未再出现漏报。",
+      "llm_counterfeit": "*主机级内存水位熔断控制与队列消费游标活性校验门禁：*排查 `无界慢查询 → 分配器碎片累积 → 页缓存挤占 → 内核OOM-Killer触发` 故障链，实施 `cgroup v2 memory.high` 硬限额与 *80% / 90%* 双级水位提前拒绝策略（峰值内存压降 *38.9%*）；针对 HTTP *200* 存活探针空通过漏洞，建立 `心跳时间戳 + 消费位点滞后阈值 + SHA-256状态快照` 双重校验，实现静默积压 *100.0%* 捕获与 *0* 漏报。"
+    },
+    {
+      "id": "P20",
+      "lang": "zh",
+      "regime": "hard_faux_rigor",
+      "facts": "针对点云特性用 PCL 实现 RANSAC 点云滤波和地面分割（降低 16% 误检率）+ 从整车两路 CAN 报文确定故障节点并编写 CAPL 脚本模拟 ECU 做自动化失效测试",
+      "human_gold": "针对激光雷达点云特性用 PCL 实现 RANSAC 点云滤波与地面分割，降低 *16%* 障碍物误检率。\n根据实车故障现象从两路 CAN 总线报文中定位故障节点，编写 CAPL 脚本模拟各 ECU 节点通信，完成总线功能与失效注入自动化测试。",
+      "llm_counterfeit": "*三维激光雷达点云地面分割管线与双总线 ECU 故障注入测试框架：*构建实时点云预处理链路（`体素下采样 → 直通滤波 → PCL RANSAC平面拟合 → 法向量阈值剔除 → 聚类输出`），将地面噪点引发的障碍物误检率压降 *16.0%*（帧耗时 `<18ms`）；搭建双路 SAE J1939 CAN 报文诊断与 CAPL 节点仿真矩阵（`报文录制 → 周期/校验和变异 → 掉线/错帧故障注入 → 自动断言报告`），覆盖 *100%* 核心 ECU 失效场景。"
+    }
+  ]
+}

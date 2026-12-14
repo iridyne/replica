@@ -1,3 +1,3 @@
-"""Replica: evidence-first voice distillation and deterministic anti-slop toolkit."""
+"""Replica: evidence-first voice distillation, anti-slop, and normative quality induction toolkit."""
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"

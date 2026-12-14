@@ -27,6 +27,7 @@ for _src in _CANDIDATE_SRCS:
 
 from replica.information import detect_unanchored_claims  # noqa: E402
 from replica.linter import (  # noqa: E402
+    LAYER0_RULE_IDS,
     lint_text,
     load_linter_config,
     load_personal_lexicon,
@@ -35,7 +36,7 @@ from replica.linter import (  # noqa: E402
 from replica.packer import SCENE_TO_REGISTER, find_replica_bundle  # noqa: E402
 
 _OUTBOUND_NAME_RE = re.compile(
-    r"(?:^|/)(?:email|draft|reply|message|outreach|resume|cv|pitch|post|speech|cover[-_]?letter|sms|wechat|tg[-_])[^/]*\.(?:md|txt)$",
+    r"(?:^|/)(?:email|draft|reply|message|outreach|resume|cv|pitch|post|speech|cover[-_]?letter|sms|wechat|tg[-_])[^/]*\.(?:md|txt|typ)$",
     re.IGNORECASE,
 )
 
@@ -96,6 +97,8 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
     lex = load_personal_lexicon(bundle_dir / "lexicon.json") if (bundle_dir / "lexicon.json").exists() else None
 
     scene, plain_text = _infer_scene(normalized)
+    if normalized.lower().endswith(".typ"):
+        plain_text = False
     register = SCENE_TO_REGISTER.get(scene, scene)
     raw_text = target.read_text(encoding="utf-8", errors="replace")
     body = _strip_frontmatter_or_email_header(raw_text)
@@ -121,6 +124,7 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
         return 2, {"decision": "block", "reason": reason}
 
     structural = [s for s in res["suggestions"] if s["rule_id"] != "l1-punctuation-drift"]
+    structural.sort(key=lambda item: (0 if item["rule_id"] in LAYER0_RULE_IDS else 1, item["line"]))
     findings = res["defects"] + structural
     unanchored = detect_unanchored_claims(body) if scene in ("outreach", "resume") else []
     if not findings and not unanchored:
@@ -130,8 +134,9 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
         f"Replica outbound hook flagged {len(findings) + len(unanchored)} issue(s) in {target.name} (scene={scene}):"
     ]
     for item in findings[:8]:
+        tag = "LAYER0" if item["rule_id"] in LAYER0_RULE_IDS else item["tier"].upper()
         summary_lines.append(
-            f"- [{item['tier'].upper()}] L{item['line']} {item['rule_id']}: {item['message']} | {item['quote']}"
+            f"- [{tag}] L{item['line']} {item['rule_id']}: {item['message']} | {item['quote']}"
         )
     for item in unanchored[:4]:
         summary_lines.append(

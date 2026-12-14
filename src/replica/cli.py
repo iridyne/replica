@@ -20,6 +20,14 @@ from .critique import (
     render_critic_prompt,
 )
 from .evaluator import evaluate_benchmark, evaluate_corpus_dir, format_eval_report
+from .induce import (
+    apply_principles_to_bundle,
+    evaluate_induced_principles,
+    format_induction_report_markdown,
+    induce_principles,
+    load_bundle_principles,
+    render_human_ballot_markdown,
+)
 from .information import (
     compare_before_after_taste,
     format_taste_score_markdown,
@@ -43,6 +51,15 @@ from .linter import (
     verify_edit,
 )
 from .llm import VALID_PROVIDERS, run_byok_pipeline
+from .normative import (
+    build_blind_judge_prompts,
+    build_split_cohort_pointwise_prompts,
+    compare_revision,
+    evaluate_matched_pairs,
+    format_normative_benchmark_markdown,
+    format_revision_audit_markdown,
+    score_normative_goodness,
+)
 from .observer import VALID_BUCKETS, record_final, record_original, summarize_ledger
 from .packer import SCENE_TO_REGISTER, VALID_SCENES, find_replica_bundle, pack_scene
 from .stylometry import format_markdown_report, parse_corpus_file, profile_texts
@@ -53,6 +70,16 @@ def _resolve_examples_dir() -> Path:
         if candidate.is_dir():
             return candidate
     raise FileNotFoundError("Could not locate 'examples/' fixture directory.")
+
+
+def _resolve_normative_pairs() -> Path:
+    for candidate in (
+        Path.cwd() / "benchmarks" / "normative_matched_20.json",
+        Path(__file__).resolve().parents[2] / "benchmarks" / "normative_matched_20.json",
+    ):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("Could not locate 'benchmarks/normative_matched_20.json'.")
 
 
 def _resolve_benchmarks_manifest() -> Path:
@@ -203,6 +230,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--scene", choices=tuple(VALID_SCENES) + ("general", "notes"), default="outreach")
     p_ingest.add_argument("--label", default="", help="Short source/context tag (e.g. 'v2ex-outreach-gold').")
     p_ingest.add_argument("--tier", type=int, choices=(1, 2, 3), default=None, help="Optional trust tier override (1, 2, or 3).")
+    p_ingest.add_argument("--force", action="store_true", help="Bypass Layer-0 / anti-slop quality gate when promoting an intentional specimen.")
     p_ingest.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
     p_ingest.add_argument("--json", action="store_true", dest="as_json")
 
@@ -435,6 +463,84 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cprompt.add_argument("--plain-text", action="store_true")
     p_cprompt.add_argument("--markdown", action="store_true")
 
+    p_norm = sub.add_parser(
+        "normative",
+        help="v0.5 packaging detector (flags obvious LLM packaging; does NOT judge overall quality) & matched-fact benchmark.",
+    )
+    norm_sub = p_norm.add_subparsers(dest="norm_cmd", required=True)
+
+    p_nscore = norm_sub.add_parser("score", help="Flag obvious packaging (shells, faux-rigor, metric walls) with diagnostics.")
+    p_nscore.add_argument("path", nargs="?", default=None, help="File path or '-' for stdin.")
+    p_nscore.add_argument("--text", default=None)
+    p_nscore.add_argument("--stdin", action="store_true")
+    p_nscore.add_argument("--bundle", type=Path, default=None)
+    p_nscore.add_argument("--json", action="store_true", dest="as_json")
+
+    p_nbench = norm_sub.add_parser(
+        "benchmark",
+        help="Evaluate Replica v0.4 (1D) vs Replica v0.5 (2D Normative) and optional blind LLM judges on matched-fact pairs.",
+    )
+    p_nbench.add_argument("--pairs", type=Path, default=None, help="Path to matched-fact pairs JSON.")
+    p_nbench.add_argument("--bundle", type=Path, default=None)
+    p_nbench.add_argument("--judge-votes", type=Path, default=None, help="Optional JSON file of position-swapped LLM judge runs.")
+    p_nbench.add_argument("--json", action="store_true", dest="as_json")
+
+    p_nsheet = norm_sub.add_parser("export-blind-sheet", help="Export anonymized blind A/B or reference-free pointwise sheet.")
+    p_nsheet.add_argument("--pairs", type=Path, default=None)
+    p_nsheet.add_argument("--reverse-order", action="store_true", help="Mirror-swap Candidate 1 and Candidate 2.")
+    p_nsheet.add_argument(
+        "--pointwise-cohort",
+        choices=("alpha", "beta", "gamma", "delta"),
+        default=None,
+        help="Export disjoint reference-free pointwise sheet (alpha, beta, gamma, or delta) with zero project co-occurrence.",
+    )
+
+    p_ndiff = norm_sub.add_parser(
+        "diff",
+        help="Reference-anchored revision audit: check bullet collapse, dropped anchors, epistemic erosion, and added inflation.",
+    )
+    p_ndiff.add_argument("--source", type=Path, default=None, help="Source/original text file.")
+    p_ndiff.add_argument("--candidate", type=Path, default=None, help="Revised/candidate text file.")
+    p_ndiff.add_argument("--source-text", default=None, help="Inline source text.")
+    p_ndiff.add_argument("--candidate-text", default=None, help="Inline candidate text.")
+    p_ndiff.add_argument("--bundle", type=Path, default=None)
+    p_ndiff.add_argument("--json", action="store_true", dest="as_json")
+
+    p_ind = sub.add_parser(
+        "induce",
+        help="Phase 3 active boundary principle induction & sealed holdout falsification gate.",
+    )
+    ind_sub = p_ind.add_subparsers(dest="ind_cmd", required=True)
+
+    p_iballot = ind_sub.add_parser("export-ballot", help="Render a <2 min zero-hint human A/B ballot from pairs JSON.")
+    p_iballot.add_argument("pairs", type=Path, help="Path to pairs JSON (with 'pairs' list or top-level list).")
+    p_iballot.add_argument("--title", default="Replica v0.5 Phase 3 — 10-Pair Human Boundary Ballot (< 2 min)")
+    p_iballot.add_argument("--out", type=Path, default=None, help="Optional Markdown file path to write.")
+
+    p_icomp = ind_sub.add_parser("compile", help="Induce and train-LOOCV-prune executable principles from human A/B labels.")
+    p_icomp.add_argument("--pairs", type=Path, required=True, help="Training pairs JSON.")
+    p_icomp.add_argument("--labels", type=Path, required=True, help="Human labels JSON ([{id, winner, reason?}, ...]).")
+    p_icomp.add_argument("--max-principles", type=int, default=8)
+    p_icomp.add_argument("--min-precision", type=float, default=0.65)
+    p_icomp.add_argument("--out", type=Path, default=None, help="Optional JSON path to save compiled principles.")
+    p_icomp.add_argument("--json", action="store_true", dest="as_json")
+
+    p_ieval = ind_sub.add_parser("evaluate", help="Evaluate frozen induced principles ONCE on a sealed holdout set.")
+    p_ieval.add_argument("--principles", type=Path, required=True, help="Compiled principles JSON from 'replica induce compile'.")
+    p_ieval.add_argument("--holdout", type=Path, required=True, help="Sealed holdout pairs JSON.")
+    p_ieval.add_argument("--labels", type=Path, required=True, help="Holdout labels JSON.")
+    p_ieval.add_argument("--min-accuracy", type=float, default=0.80)
+    p_ieval.add_argument("--min-kappa", type=float, default=0.60)
+    p_ieval.add_argument("--json", action="store_true", dest="as_json")
+
+    p_iapply = ind_sub.add_parser(
+        "apply",
+        help="Install verified compiled principles into .replica/normative_principles.json for pack & diff.",
+    )
+    p_iapply.add_argument("--principles", type=Path, required=True, help="Compiled principles JSON.")
+    p_iapply.add_argument("--bundle", type=Path, default=None, help="Target .replica/ bundle (auto-discovered if omitted).")
+    p_iapply.add_argument("--json", action="store_true", dest="as_json")
+
     return parser
 
 
@@ -599,10 +705,11 @@ def main(argv: list[str] | None = None) -> int:
             scene=args.scene,
             label=args.label,
             tier=args.tier,
+            force=args.force,
         )
         if args.as_json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
-        elif res["privacy_blocked"]:
+        elif res["privacy_blocked"] or res.get("quality_blocked"):
             print(f"ERROR: {res['message']}", file=sys.stderr)
         elif res["duplicate"]:
             print(f"Already present as {res['exemplar_id']} in {res['voice_card_path']}")
@@ -1043,6 +1150,177 @@ def main(argv: list[str] | None = None) -> int:
                     lexicon_active=bool(lex and lex["active"]),
                 )
             )
+            return 0
+
+    if args.command == "normative":
+        if args.norm_cmd == "export-blind-sheet":
+            pairs_path = args.pairs or _resolve_normative_pairs()
+            raw = json.loads(pairs_path.read_text(encoding="utf-8"))
+            pairs = raw["pairs"] if isinstance(raw, dict) else raw
+            if args.pointwise_cohort is not None:
+                split = build_split_cohort_pointwise_prompts(pairs)
+                print(split[f"{args.pointwise_cohort}_prompt"])
+            else:
+                print(build_blind_judge_prompts(pairs, reverse_order=args.reverse_order))
+            return 0
+
+        bundle_dir = args.bundle
+        if bundle_dir is None:
+            try:
+                bundle_dir = find_replica_bundle()
+            except FileNotFoundError:
+                bundle_dir = None
+        term_counts = None
+        corpus_chars = 0
+        if bundle_dir is not None and (bundle_dir / "lexicon.json").is_file():
+            lex_data = json.loads((bundle_dir / "lexicon.json").read_text(encoding="utf-8"))
+            term_counts = lex_data.get("term_counts")
+            corpus_chars = int(lex_data.get("corpus_chars", 0))
+
+        if args.norm_cmd == "score":
+            if args.text is not None:
+                draft = args.text
+            elif args.stdin or args.path == "-":
+                draft = sys.stdin.read()
+            elif args.path is not None:
+                draft = Path(args.path).read_text(encoding="utf-8")
+            elif not sys.stdin.isatty():
+                draft = sys.stdin.read()
+            else:
+                parser.error("Provide --text, --stdin, or a file path to 'replica normative score'.")
+            res = score_normative_goodness(
+                draft,
+                personal_term_counts=term_counts,
+                personal_corpus_chars=corpus_chars,
+            )
+            if args.as_json:
+                print(json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                print(f"# Replica v0.5 Normative Quality Scorecard")
+                print(f"- **Normative Goodness Score `G(x)`**: `{res['normative_g_score']}` (`{res['verdict']}`)")
+                f = res["features"]
+                print(
+                    f"- **Structural Profile**: items=`{f['item_count']}`, avg_units=`{f['avg_item_units']}`, "
+                    f"bold/item=`{f['bold_per_item']}`, metrics/100u=`{f['metric_density_per_100u']}`, "
+                    f"shells/100u=`{f['conceptual_shell_rate_per_100u']}`, faux_rigor/100u=`{f['faux_rigor_rate_per_100u']}`"
+                )
+                if res["diagnostics"]:
+                    print("- **Actionable Diagnostics**:")
+                    for d in res["diagnostics"]:
+                        print(f"  - {d}")
+                else:
+                    print("- **Actionable Diagnostics**: None (no obvious packaging detected; this does not judge overall quality).")
+            return 0
+
+        if args.norm_cmd == "diff":
+            src_txt = (
+                args.source_text
+                if args.source_text is not None
+                else (args.source.read_text(encoding="utf-8") if args.source is not None else None)
+            )
+            cand_txt = (
+                args.candidate_text
+                if args.candidate_text is not None
+                else (args.candidate.read_text(encoding="utf-8") if args.candidate is not None else None)
+            )
+            if src_txt is None or cand_txt is None:
+                parser.error("Provide both --source/--source-text and --candidate/--candidate-text to 'replica normative diff'.")
+            audit = compare_revision(
+                src_txt,
+                cand_txt,
+                personal_term_counts=term_counts,
+                personal_corpus_chars=corpus_chars,
+                compiled_principles=load_bundle_principles(bundle_dir),
+            )
+            if args.as_json:
+                print(json.dumps(audit, ensure_ascii=False, indent=2))
+            else:
+                print(format_revision_audit_markdown(audit))
+            return 0
+
+        if args.norm_cmd == "benchmark":
+            pairs_path = args.pairs or _resolve_normative_pairs()
+            jruns = None
+            pwruns = None
+            if args.judge_votes is not None:
+                loaded_j = json.loads(args.judge_votes.read_text(encoding="utf-8"))
+                if isinstance(loaded_j, dict):
+                    jruns = loaded_j.get("judge_runs")
+                    pwruns = loaded_j.get("pointwise_runs")
+                else:
+                    jruns = loaded_j
+            rep = evaluate_matched_pairs(
+                pairs_path,
+                personal_term_counts=term_counts,
+                personal_corpus_chars=corpus_chars,
+                judge_runs=jruns,
+                pointwise_runs=pwruns,
+            )
+            if args.as_json:
+                print(json.dumps(rep, ensure_ascii=False, indent=2))
+            else:
+                print(format_normative_benchmark_markdown(rep))
+            return 0
+
+    if args.command == "induce":
+        def _load_list(p: Path, key: str) -> list[dict]:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return list(raw[key])
+            return list(raw)
+
+        if args.ind_cmd == "export-ballot":
+            pairs = _load_list(args.pairs, "pairs")
+            md = render_human_ballot_markdown(pairs, title=args.title)
+            if args.out is not None:
+                args.out.write_text(md, encoding="utf-8")
+                print(f"Wrote ballot ({len(pairs)} pairs) to {args.out}")
+            else:
+                print(md)
+            return 0
+
+        if args.ind_cmd == "compile":
+            pairs = _load_list(args.pairs, "pairs")
+            labels = _load_list(args.labels, "labels")
+            compiled = induce_principles(
+                pairs,
+                labels,
+                max_principles=args.max_principles,
+                min_precision=args.min_precision,
+            )
+            if args.out is not None:
+                args.out.write_text(json.dumps(compiled, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            if args.as_json:
+                print(json.dumps(compiled, ensure_ascii=False, indent=2))
+            else:
+                print(format_induction_report_markdown(compiled))
+            return 0
+
+        if args.ind_cmd == "evaluate":
+            compiled = json.loads(args.principles.read_text(encoding="utf-8"))
+            holdout = _load_list(args.holdout, "pairs")
+            labels = _load_list(args.labels, "labels")
+            ev = evaluate_induced_principles(
+                compiled,
+                holdout,
+                labels,
+                min_accuracy=args.min_accuracy,
+                min_kappa=args.min_kappa,
+            )
+            if args.as_json:
+                print(json.dumps(ev, ensure_ascii=False, indent=2))
+            else:
+                print(format_induction_report_markdown(compiled, ev))
+            return 0 if ev["gate_passed"] else 1
+
+        if args.ind_cmd == "apply":
+            bundle_dir = args.bundle or find_replica_bundle()
+            compiled = json.loads(args.principles.read_text(encoding="utf-8"))
+            saved = apply_principles_to_bundle(compiled, bundle_dir)
+            if args.as_json:
+                print(json.dumps({"ok": True, "path": str(saved), "count": len(compiled.get("principles", []))}, ensure_ascii=False, indent=2))
+            else:
+                print(f"Installed {len(compiled.get('principles', []))} normative principles into {saved}")
             return 0
 
     return 2

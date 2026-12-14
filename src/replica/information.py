@@ -44,6 +44,15 @@ _AI_PRIOR_WEIGHTS: dict[str, float] = {
     "更优解": 4.0,
     "管用": 3.5,
     "红线": 3.5,
+    "差异评论": 5.5,
+    "API 契约": 5.0,
+    "接口契约": 5.0,
+    "交卷契约": 6.0,
+    "证据底稿": 5.5,
+    "一页结论": 5.0,
+    "人工确认卡点": 5.5,
+    "确认卡点": 5.0,
+    "慢而随机": 5.0,
     "delve": 5.0,
     "seamlessly": 5.0,
     "comprehensive": 4.0,
@@ -52,6 +61,9 @@ _AI_PRIOR_WEIGHTS: dict[str, float] = {
     "tapestry": 6.0,
     "robust": 3.0,
     "streamline": 4.0,
+    "pivotal": 4.5,
+    "testament": 5.0,
+    "fast-paced": 5.0,
 }
 
 # Zero-entropy filler / unverifiable hype modifiers (carry near-zero factual bits)
