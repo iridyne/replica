@@ -17,7 +17,7 @@
 
 ---
 
-## 10-Second Diff: Why Generic Humanizers Still Fail High-Stakes Writing
+## When to edit and when to keep the original
 
 In cold outreach, resumes, and technical proposals, **two foreign AI buzzwords or one unanchored self-coined phrase** can sink credibility in ten seconds:
 
@@ -25,11 +25,14 @@ In cold outreach, resumes, and technical proposals, **two foreign AI buzzwords o
   <img src="docs/assets/diff-anatomy-en.svg" alt="Replica Git Diff & Mathematical Attribution Anatomy" width="100%"/>
 </p>
 
-| Approach | Live `replica score` Math | Why It Fails / Why It Lands |
+| Text | Finding | Decision |
 |---|---|---|
-| **Raw LLM** | Taste **`0.0/100`** · SFR `0.20x` · Foreign Surprisal **`20.41 bits/100c`** · Unanchored `1` | Packed with zero-entropy hype and foreign AI mannerisms absent from the author's real corpus (`0` verifiable facts). |
-| **Generic Anti-Slop Prompt** | Taste **`50.0/100`** · SFR `1.00x` · Foreign Surprisal `0.00` · **Unanchored `1`** | Surface clichés are gone, yet **still fatal**: self-coined labels (`Three Guards` / `self-evolving system`) with zero clickable PR/metric/repo give the reader no external anchor to calibrate seniority. |
-| **Replica High-Taste Output** | Taste **`100.0/100`** · SFR **`9.00x`** (`8` verifiable anchors / `0` fluff) · Foreign Surprisal **`0.00`** · Unanchored **`0`** | Plain peer tone, zero coined jargon, every single claim anchored to verifiable engineering proof. |
+| **Original** | A contrast is flagged | Keep “not disk space but permissions” when it rules out a real cause. |
+| **Revision** | A measurement is missing | Restore “6 minutes” rather than replacing it with “faster”. |
+
+`check --review --before original.md revised.md` prints a diff, blocks failed edit checks and known grammar/calque defects, and leaves contextual style decisions to the current agent. `check --strict` still fails on any warning. Standalone drafting no longer retries for ordinary style suggestions. Scores do not establish authorship or approval. [Author preference test: 6/10](docs/research/normative-phase3-human-eval.md).
+
+For existing drafts, `replica rewrite article.md --scene general --minimal --json --out revised.md` asks the configured model for exact local edits, not a replacement document. `replica check article.md --edits plan.json --json` applies a plan offline: `{"edits":[{"line":1,"old":"exact unique span","new":"replacement","reason":"why"}]}`. Inspect `applied`, `retained` and `text`. Ambiguous plans fail; a risky change keeps the whole original line. These guards cannot establish semantic equivalence.
 
 ---
 
@@ -59,13 +62,15 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, `.eml`/
 |---|---|
 | `Build my .replica voice library from ./my-notes using replica` | `quickstart` compiles L1 cadence, L2 opening/paragraph/closing structure, L3 epistemic calibration & closed-class connector deltas, `lexicon.json`, and an automatic **20% sealed holdout (`holdout.json`)** |
 | `Run replica distill to extract my L3 decision & stance delta` | Renders a Delta-Only cognitive distillation prompt (rejecting anything a bare LLM already does) without peeking at the sealed holdout |
-| `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` strips private blocks → agent drafts → `check --stdin --strict --json` + native Hook gates slop, privacy, and metrics |
+| `Reply to Alex's text in my voice: free after 15:00, no formal greetings` | `pack --scene sms` strips private blocks → agent drafts → `check --stdin --review --json` separates required fixes from suggestions |
 | `Mine my local Claude Code / Codex sessions for style corrections` | `learn --from-sessions` scans local JSONL traces and converts your real in-chat rejections into `critiques.jsonl` and `replica.toml` patches |
 | `Score my outreach draft vs the previous version with replica score` | `score --before-text` quantifies exact Before → After deltas in Personal Log-Odds Surprisal (bits/100c), Signal-to-Fluff Ratio (SFR), and unanchored claims |
 | `Run replica status to inspect readiness and blind spots` | `status` runs an inspectable 5-dimension diagnostic rubric (0–100%), Train→Holdout generalization self-test, per-scene readiness matrix (`READY`/`PARTIAL`/`COLD_START`), and lowest-friction next actions |
 | `This final hand-edited email sounds like me—save it to .replica` | `ingest --scene outreach --stdin` runs fail-closed privacy + Layer-0/anti-slop quality checks, promotes it as a deduplicated gold exemplar, and updates `lexicon.json` |
 | `Audit my revised resume bullets against the previous version` | `normative diff` runs a zero-false-alarm reference-anchored check catching dropped numbers/tech tokens, eroded `proposal/假说` qualifiers, collapsed bullets, or newly injected calques/grammar defects |
 | `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on holdout tasks, scores objective fact retention, privacy safety, and cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
+
+For offline blind comparison, give each task the same `outputs` map of arm names to actual drafts, including `replica`. No model is called. Vote with `{"A1":{"pick":"B","send":["A","B"]}}`; `send` lists all drafts accepted unchanged. An empty list rejects all; missing means unrated. For grouped paired counts run `PYTHONPATH=src python3 benchmarks/paired_rules.py benchmarks/normative_matched_20.json`.
 
 ---
 

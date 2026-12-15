@@ -46,3 +46,10 @@ PYTHONPATH=src python3 -m replica eval --json
 # Measure false-positive rate over any local personal corpus directory
 PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --config .replica/replica.toml --plain-text
 ```
+
+---
+
+## 4. Additional Offline Studies
+
+- `benchmarks/paired_rules.py`: Document-level paired rule falsification grouped by `(author, scene, model)` (no raw text emitted).
+- `benchmarks/writing_utility/`: 30-task × 3-model × 3-condition Chinese writing & minimal-edit study (`writing_tasks.json`, `writing_study.py`, `edit_utility.py`, `compare_lieflat.py`, `writing_runs/`, `edit_runs/`). Local third-party comparison caches (`comparison_runs/`, `author_trial/`) stay gitignored. See [`docs/research/writing-utility.md`](../docs/research/writing-utility.md).

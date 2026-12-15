@@ -17,19 +17,35 @@
 
 ---
 
-## 10 秒看懂差别：为什么普通去 AI 味仍会在高风险实战里翻车？
+## 哪些地方应该改，哪些应该保留？
 
-求职自荐信、简历和关键技术沟通里，冒出两个本人从不用的 AI 词藻，或者塞进一句对方 10 秒内定不了级的自造黑话，整封信就会直接失效：
+原稿写着「故障不是磁盘满了，而是权限不足」。删掉前半句会丢掉已排除的原因。Replica 会标出这处对比，让写作助手结合上下文判断。假如改稿把「耗时 6 分钟」改成「耗时下降」，程序会报告丢失的数字和单位。
 
-<p align="center">
-  <img src="docs/assets/diff-anatomy.svg" alt="Replica Git Diff 数学归因与实测对比图" width="100%"/>
-</p>
+```bash
+PYTHONPATH=src python3 -m replica check --review --text '故障不是磁盘满了，而是权限不足。'
+PYTHONPATH=src python3 -m replica check --review --before original.md revised.md
+```
 
-| 方案 | `replica score` 实测数学指标 | 为什么会翻车 / 为什么能打动人 |
-|---|---|---|
-| **裸大模型直出** | Taste **`0.0/100`** · SFR `0.20x` · 外来词惊异度 **`20.41 bits/100字`** · 无锚自吹 `1` | 满篇零信息废话和本人语料 0 命中的 AI 行话（`收口`/`赋能`/`顺颂商祺`），收件人 3 秒直接关闭。 |
-| **普通去 AI 味 Prompt** | Taste **`50.0/100`** · SFR `1.00x` · 外来词惊异度 `0.00` · **无锚自吹 `1`** | 表面套话洗掉了，但**依然致命**：`三道守卫` 和 `自进化系统` 没有外部链接/PR/实测数据可核验，面试官无法定级，按风控一律当玩具处理。 |
-| **Replica 高品味校准** | Taste **`100.0/100`** · SFR **`9.00x`**（`8` 处可验证硬锚点 / `0` 废话）· 外来词惊异度 **`0.00`** · 无锚自吹 **`0`** | 平实同行口吻，零自造黑话，每条主张均绑定可外部核验的代码、PR 或实测指标。 |
+`--review` 会拦截隐私、明确缺陷、已知中文语病和机翻造词。提供原稿时，它还会检查数字、链接、代码和新增的套式表达，并列出改动。程序只定位语义候选，当前会话负责判断。句长和标点只供观察，比喻默认保留。独立 `draft` 和 `rewrite` 默认不为普通风格建议重试。需要任何建议都返回失败时，单独使用 `check --strict`。
+
+信息密度、个人用词和规则命中各有用途。它们不能判断作者身份，也不能预测你是否愿意直接发送。[一次作者盲测](docs/research/normative-phase3-human-eval.md)中，Replica 只预测对了 10 次选择中的 6 次。
+
+### 只改必要的地方
+
+已有成稿时，可以让写作助手只提局部修改。下面的计划会删除开场白，保留事实限定：
+
+```json
+{"edits":[{"line":1,"old":"先说明一下，","new":"","reason":"后文已说明测试范围"}]}
+```
+
+```bash
+# 把上面的 JSON 保存为 plan.json。只在本机应用，不覆盖原稿。
+PYTHONPATH=src python3 -m replica check --text '先说明一下，线上还没测。' --edits plan.json --json
+# 已配置模型时，让模型提议修改。该命令会将原稿发给所选模型。
+PYTHONPATH=src python3 -m replica rewrite article.md --scene general --minimal --json --out revised.md
+```
+
+行号从 1 开始。原文片段必须在该行唯一，且各项不能重叠。`applied` 列出已采用的修改和理由；`retained` 列出有风险、保留原样的行。`text` 是候选全文。数字变动、命中受保护的格式、部分限定或责任归属发生变化时，整行不改。局部检查不能发现所有语义变化，定稿仍需核对事实。[270 篇实验、失误和复算方法](docs/research/writing-utility.md)。
 
 ---
 
@@ -63,7 +79,7 @@ npx skills add https://github.com/iridyne/replica
 |---|---|
 | `用 replica 扫描 ./my-notes 帮我建好 .replica 风格库` | `quickstart` 编译 L1 节奏、L2 段落与开篇收尾结构、L3 立场校准与闭类连接词、零命中词表（`lexicon.json`）并自动切出 **20% 封存测试集（`holdout.json`）** |
 | `跑一下 replica distill 提炼我的 L3 表达与决策差量` | 基于训练集输出 Delta-Only 提炼提示词（过滤掉“裸模型本来就会说”的废话），不偷看封存集 |
-| `用我的口吻给 Alex 回条微信：下午 15:00 后有空，不要客套话` | `pack --scene sms` 剥离隐私块切片 → Agent 起草 → `check --stdin --strict --json` + 原生 Hook 门禁拦截后再发给你 |
+| `用我的口吻给 Alex 回条微信：下午 15:00 后有空，不要客套话` | `pack --scene sms` 筛选正例 → 起草 → `check --stdin --review --json` 检查并复核候选 |
 | `从我本机的 Claude Code / Codex 会话里自动学习我打回过哪些 AI 表达` | `learn --from-sessions` 直接解析本机 JSONL 会话日志，零手工摩擦把你的真实纠偏抽成 `critiques.jsonl` 与规则补丁 |
 | `用 replica score 给这封求职信和上一版改稿做信息论打分` | `score --before-text` 量化改稿前后的个人词表对数几率惊异度（bits/100字）、硬锚点/废话信噪比（SFR）与无锚空泛主张 |
 | `用 replica status 检查你对我的风格到底学了多少、哪里还是盲区` | `status` 执行可审计 5 维诊断清单（0–100%）+ 封存集 Train→Holdout 泛化自检 + 分场景就绪矩阵与最低摩擦下一步建议 |
@@ -129,6 +145,14 @@ PYTHONPATH=src python3 -m replica eval --corpus ./my-notes --register email --co
 ```
 
 ---
+
+## 如何验证改稿是否有用
+
+**比较规则。** 用 `PYTHONPATH=src python3 benchmarks/paired_rules.py benchmarks/normative_matched_20.json` 检查已有的 20 对受控样本。自有语料请提供 JSON 数组，每行包含 `id, author, scene, model, human, generated`。用匿名作者编号，同一原稿跨模型共用 ID。先核对事实、任务和篇幅，再分作者、场景、模型比较仅原稿命中、仅生成稿命中、两边命中和均未命中的篇数。不要把合成样本当作真实作者调查。
+
+**比较成稿。** 在 [任务文件](examples/arena_tasks.json) 每题加入 `outputs`，用相同的一组名称映射到真实成稿，必须包含 `replica`。可对比裸模型、仅给作者例文、独立运行 Lieflat 后的结果、原版 Replica 与复核版。不要把通用提示词当作 Lieflat。使用相同事实和模型，分开保存各模型的任务文件。`PYTHONPATH=src python3 -m replica arena tasks.json --out-dir votes` 会离线打乱选项，不再调用模型。只把 `blind_ballot.md` 给评审。
+
+评审用 `{"A1":{"pick":"B","send":["A","B"]}}` 分别记录首选和所有无需修改就能发送的版本。`send: []` 表示全部要改，省略表示未评。运行 `PYTHONPATH=src python3 -m replica arena --score-votes votes.json --key votes/blind_key.json`。直接发送率只统计填写了 `send` 的题。
 
 ## 进阶模式：无编码 Agent 时的独立 BYOK 命令行（OpenAI / DeepSeek / Anthropic / Ollama）
 

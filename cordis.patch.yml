@@ -1,0 +1,3 @@
+- insert:
+    - id: replica-writing
+      name: dsh-replica-writing

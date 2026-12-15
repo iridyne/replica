@@ -1,0 +1,55 @@
+{
+  "name": "dsh-replica-writing",
+  "version": "0.5.1",
+  "description": "Chinese writing review, minimal local edits with fact/scope protection, and personal voice library for DeepSeek Harness.",
+  "type": "module",
+  "main": "./dsh-plugin.js",
+  "exports": {
+    ".": "./dsh-plugin.js",
+    "./package.json": "./package.json"
+  },
+  "license": "MIT",
+  "icon": "docs/assets/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iridyne/replica.git"
+  },
+  "homepage": "https://github.com/iridyne/replica",
+  "bugs": {
+    "url": "https://github.com/iridyne/replica/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "writing",
+    "chinese-writing",
+    "anti-ai-slop",
+    "skill"
+  ],
+  "engines": {
+    "node": ">=22.0.0",
+    "dsh": ">=0.3.0-alpha.1 <0.4.0"
+  },
+  "files": [
+    "dsh-plugin.js",
+    "cordis.patch.yml",
+    "skills/replica/**/*",
+    "src/replica/*.py",
+    "docs/assets/icon.png",
+    "LICENSE",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-skill": ">=0.3.0-alpha.1 <0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-skill": {
+      "optional": true
+    }
+  }
+}

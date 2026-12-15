@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import sys
 import tempfile
 from pathlib import Path
 
 from .arena import format_arena_markdown, run_arena, score_blind_votes
+from .revision import apply_edits
 from .awareness import diagnose_bundle_readiness, format_status_markdown
 from .compiler import compile_voice_kit, ingest_gold_exemplar, render_distill_prompt
 from .critique import (
@@ -44,12 +46,15 @@ from .learner import (
 )
 from .linter import (
     REGISTER_L1_LIMITS,
+    check_privacy,
     lint_text,
     load_linter_config,
     load_personal_lexicon,
     load_privacy_config,
+    review_findings,
     verify_edit,
 )
+from .indicators import attach_indicators, format_indicators
 from .llm import VALID_PROVIDERS, run_byok_pipeline
 from .normative import (
     build_blind_judge_prompts,
@@ -295,6 +300,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rewrite.add_argument("--text", default=None, help="Inline source text to rewrite.")
     p_rewrite.add_argument("--stdin", action="store_true", help="Read source text from stdin.")
     p_rewrite.add_argument("--instruction", default="", help="Optional extra guidance (e.g., shorter, more casual).")
+    p_rewrite.add_argument('--minimal', action='store_true', help='Request exact edits with reasons; preserve untouched lines and report unsafe proposals.')
     _add_byok_args(p_rewrite)
 
     p_check = sub.add_parser("check", help="Atomic agent gate: run lint + auto-discovered privacy + optional verify-edit via stdin/text/file.")
@@ -312,7 +318,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--before-text", default=None, help="Optional inline reference text for verify-edit fact parity.")
     p_check.add_argument("--plain-text", action="store_true", help="Enforce zero Markdown tokens (default on for sms/email/outreach/resume).")
     p_check.add_argument("--markdown", action="store_true", help="Allow Markdown tokens even when --scene is sms/email/outreach/resume.")
-    p_check.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects/fact errors.")
+    policy = p_check.add_mutually_exclusive_group()
+    policy.add_argument("--strict", action="store_true", help="Exit 1 on Track B suggestions as well as defects/fact errors.")
+    policy.add_argument("--review", action="store_true", help="Block defects, grammar/calques and failed edit checks; report style for contextual review.")
+    p_check.add_argument('--edits', type=Path, help='Apply a local JSON edit plan to the input before review. Never writes the source.')
+    p_check.add_argument('--judgments', type=Path, help='Import semantic labels for this exact revision (requires --review).')
     p_check.add_argument("--json", action="store_true", dest="as_json")
 
     p_prof = sub.add_parser("profile", help="Compute L1 stylometric profile for a corpus or document.")
@@ -384,7 +394,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_arena = sub.add_parser(
         "arena",
-        help="Run a 3-arm sealed blind evaluation (Bare LLM vs Generic Humanizer vs Replica) or score blind ballots.",
+        help="Compare three generated drafts or import matched outputs offline; score blind ballots.",
     )
     p_arena.add_argument("tasks", nargs="?", type=Path, default=None, help="Path to arena tasks JSON (defaults to examples/arena_tasks.json).")
     p_arena.add_argument("--bundle", type=Path, default=None, help="Optional .replica/ bundle (auto-discovered if omitted).")
@@ -601,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command in ("draft", "rewrite"):
         if args.bundle is not None:
-            bundle_dir: Path | None = args.bundle
+            bundle_dir = Path(args.bundle)
             if not bundle_dir.is_dir():
                 raise FileNotFoundError(f"Bundle directory not found: {bundle_dir}")
         else:
@@ -627,7 +637,10 @@ def main(argv: list[str] | None = None) -> int:
             elif args.stdin or args.path == "-":
                 source_text = sys.stdin.read()
             elif args.path is not None:
-                source_text = Path(args.path).read_text(encoding="utf-8")
+                if args.out and (args.out.resolve() == Path(args.path).resolve() or (args.out.exists() and args.out.samefile(args.path))):
+                    parser.error('Choose a separate output file to preserve the original.')
+                with Path(args.path).open(encoding='utf-8', newline='') as src:
+                    source_text = src.read()
             elif not sys.stdin.isatty():
                 source_text = sys.stdin.read()
             else:
@@ -648,6 +661,7 @@ def main(argv: list[str] | None = None) -> int:
             before_text=before_txt,
             plain_text=plain_text,
             strict=not args.no_strict,
+            minimal=args.command == 'rewrite' and args.minimal,
             max_retries=max(0, args.max_retries),
             dry_run=args.dry_run,
             provider=args.provider,
@@ -658,9 +672,10 @@ def main(argv: list[str] | None = None) -> int:
             max_tokens=args.max_tokens,
             timeout=args.timeout,
         )
-        if args.out is not None and not res["dry_run"] and res["text"]:
+        if args.out is not None and res['ok'] and not res["dry_run"] and res["text"]:
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(res["text"] + "\n", encoding="utf-8")
+            text = res['text'] if args.command == 'rewrite' and args.minimal else res['text'] + '\n'
+            args.out.write_text(text, encoding='utf-8', newline='')
 
         if args.as_json:
             print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -678,6 +693,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 print(res["text"])
+                for retained in res.get('retained', []):
+                    print(f"Kept L{retained['line']}: {retained['reason']}", file=sys.stderr)
                 if not res["ok"]:
                     gate = res["gate"]
                     print(
@@ -741,19 +758,35 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "check":
+        revision = None
+        if args.edits:
+            if args.before is not None or args.before_text is not None or args.strict:
+                parser.error('--edits already compares against the input in review mode')
+            args.review = True
+        if args.judgments and not args.review:
+            parser.error('--judgments requires --review')
         if args.text is not None:
             text = args.text
         elif args.stdin or args.path == "-":
             text = sys.stdin.read()
         elif args.path is not None:
-            text = Path(args.path).read_text(encoding="utf-8")
+            with Path(args.path).open(encoding='utf-8', newline='') as src:
+                text = src.read()
         elif not sys.stdin.isatty():
             text = sys.stdin.read()
         else:
             parser.error("Provide --text, --stdin, or a file path (or '-' for stdin) to 'replica check'.")
 
+        if args.edits:
+            args.before_text = text
+            try:
+                revision = apply_edits(text, json.loads(args.edits.read_text(encoding='utf-8')))
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+            text = revision['text']
+
         if args.bundle is not None:
-            bundle_dir: Path | None = args.bundle
+            bundle_dir = Path(args.bundle)
             if not bundle_dir.is_dir():
                 raise FileNotFoundError(f"Bundle directory not found: {bundle_dir}")
         else:
@@ -776,7 +809,7 @@ def main(argv: list[str] | None = None) -> int:
             if lex_p.exists():
                 lex = load_personal_lexicon(lex_p)
 
-        register = SCENE_TO_REGISTER.get(args.scene, args.scene)
+        register = SCENE_TO_REGISTER.get(args.scene) or args.scene
         l1_limits = cfg["l1_limits"] if (cfg and cfg["register"] == register) else None
         plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email", "outreach", "resume"))
 
@@ -797,6 +830,17 @@ def main(argv: list[str] | None = None) -> int:
             before_txt = args.before_text
         elif args.before is not None:
             before_txt = args.before.read_text(encoding="utf-8")
+        if args.review:
+            res["defects"], res["suggestions"] = review_findings(res)
+            leaks = [d for d in res["defects"] if d["rule_id"] == "privacy-leak"]
+            if before_txt and priv:
+                leaks.extend(check_privacy(before_txt, blocked_terms=priv["blocked_terms"], blocked_patterns=priv["blocked_patterns"]))
+                if revision:
+                    leaks.extend(check_privacy(json.dumps(revision['applied'], ensure_ascii=False), blocked_terms=priv['blocked_terms'], blocked_patterns=priv['blocked_patterns']))
+            if leaks:
+                print(json.dumps({"ok": False, "must_fix": leaks, "suggestions": [], "privacy_blocked": True})
+                      if args.as_json else "CHECK_STATUS=FAILED privacy-leak (draft or reference withheld)")
+                return 1
         fact_gate = verify_edit(before_txt, text) if before_txt is not None else None
 
         taste = score_information_taste(
@@ -825,11 +869,31 @@ def main(argv: list[str] | None = None) -> int:
                 "unanchored_claims": taste["unanchored_claims"],
             },
         }
+        if args.review:
+            if revision:
+                payload.update(revision)
+            try:
+                judgments = json.loads(args.judgments.read_text(encoding='utf-8')) if args.judgments else None
+                attach_indicators(payload, text, res['profile'], cfg, before_txt, judgments)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+            if before_txt is not None:
+                payload["changes"] = list(difflib.unified_diff(
+                    before_txt.splitlines(), text.splitlines(), "before", "after", n=0, lineterm="",
+                ))
         if args.as_json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
             for item in res["defects"] + res["suggestions"]:
-                print(f"[{item['tier'].upper()}] L{item['line']} {item['rule_id']}: {item['message']} | {item['quote']}")
+                tag = item.get("action", item["tier"]).upper()
+                print(f"[{tag}] L{item['line']} {item['rule_id']}: {item['message']} | {item['quote']}")
+            if args.review:
+                if revision:
+                    for item in revision['retained']:
+                        print(f"Kept L{item['line']}: {item['reason']}")
+                print(format_indicators(payload['indicators']))
+                for line in payload.get("changes", []):
+                    print(line)
             if fact_gate and not fact_gate["ok"]:
                 print(
                     f"[FACT] dropped={fact_gate['dropped']} | fabricated={fact_gate['fabricated']} | "
@@ -1127,7 +1191,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg = load_linter_config(toml_p) if toml_p.exists() else None
             priv = load_privacy_config(priv_p) if priv_p.exists() else None
             lex = load_personal_lexicon(lex_p) if lex_p.exists() else None
-            register = SCENE_TO_REGISTER.get(args.scene, args.scene)
+            register = SCENE_TO_REGISTER.get(args.scene) or args.scene
             plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email", "outreach", "resume"))
             lint_res = lint_text(
                 draft,
@@ -1140,6 +1204,9 @@ def main(argv: list[str] | None = None) -> int:
                 privacy_patterns=priv["blocked_patterns"] if priv else None,
                 personal_zero_hit_terms=lex["zero_hit_terms"] if lex else None,
             )
+            if any(d["rule_id"] == "privacy-leak" for d in lint_res["defects"]):
+                print("Privacy gate blocked critic prompt; draft withheld.", file=sys.stderr)
+                return 1
             critiques = load_critiques(bundle_dir, scene=args.scene, limit=15)
             print(
                 render_critic_prompt(

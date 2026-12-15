@@ -408,7 +408,7 @@ def pack_scene(
             "## 7. Post-Draft Verification Command",
             "",
             "```bash",
-            f"python3 -m replica check <draft.txt> --bundle {bundle_dir} --scene {scene} --strict",
+            f"python3 -m replica check <draft.txt> --bundle {bundle_dir} --scene {scene} --review",
             "```",
             "",
         ]

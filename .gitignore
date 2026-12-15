@@ -4,6 +4,8 @@ private/
 .replica/
 *.html
 *.jsonl
+benchmarks/writing_utility/comparison_runs/
+benchmarks/writing_utility/author_trial/
 
 # Python & tooling caches
 __pycache__/

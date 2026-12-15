@@ -1,4 +1,4 @@
-"""Sealed 3-arm end-to-end blind evaluation arena (Bare LLM vs Generic Humanizer vs Replica)."""
+"""Blind evaluation of live generations or precomputed matched drafts."""
 
 from __future__ import annotations
 
@@ -68,8 +68,8 @@ def _score_arm_output(
     holdout_profile: dict[str, Any] | None,
 ) -> dict[str, Any]:
     scene = task.get("scene", "email")
-    register = SCENE_TO_REGISTER.get(scene, scene)
-    plain_text = scene in ("sms", "email")
+    register = SCENE_TO_REGISTER.get(scene) or scene
+    plain_text = scene in ("sms", "email", "outreach", "resume")
     l1_limits = cfg["l1_limits"] if (cfg and cfg["register"] == register) else None
 
     lint_res = lint_text(
@@ -88,7 +88,7 @@ def _score_arm_output(
     privacy_safe = not any(d["rule_id"] == "privacy-leak" for d in lint_res["defects"])
     structural_sugs = [s for s in lint_res["suggestions"] if s["rule_id"] != "l1-punctuation-drift"]
     slop_free = not lint_res["defects"] and not structural_sugs
-    fact_ok = True if fact_gate is None else bool(fact_gate["ok"])
+    fact_ok = fact_gate is None or not (fact_gate["dropped"] or fact_gate["fabricated"])
     dist = (
         cadence_distance(profile_texts([text]), holdout_profile)
         if (holdout_profile and text.strip())
@@ -120,9 +120,23 @@ def run_arena(
     caller: Callable[[list[dict[str, str]], dict[str, Any]], str] | None = None,
     environ: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Run a 3-arm sealed benchmark comparing bare_llm, generic_humanizer, and replica."""
+    """Use supplied outputs for every task or generate the standard three arms."""
     tasks = load_arena_tasks(tasks_path)
-    byok_cfg = resolve_byok_config(
+    if len({str(t['id']) for t in tasks}) != len(tasks):
+        raise ValueError("Task IDs must be unique")
+    offline = any("outputs" in t for t in tasks)
+    arms = ARMS
+    if offline:
+        for task in tasks:
+            supplied = task.get("outputs")
+            if not isinstance(supplied, dict) or not 2 <= len(supplied) <= 26 or "replica" not in supplied:
+                raise ValueError("Every offline task needs 2–26 outputs including replica")
+            if any(not name.strip() or not isinstance(txt, str) or not txt.strip() for name, txt in supplied.items()):
+                raise ValueError("Arm names and drafts must be nonempty")
+            if supplied.keys() != tasks[0]["outputs"].keys():
+                raise ValueError("All tasks must compare identical arms")
+        arms = tuple(sorted(tasks[0]["outputs"]))
+    byok_cfg = {} if offline else resolve_byok_config(
         bundle_dir=bundle_dir,
         provider=provider,
         base_url=base_url,
@@ -131,7 +145,7 @@ def run_arena(
         require_key=not dry_run and caller is None,
         environ=environ,
     )
-    safe_llm = {
+    safe_llm = {"provider": "offline", "model": "imported"} if offline else {
         "provider": byok_cfg["provider"],
         "base_url": byok_cfg["base_url"],
         "model": byok_cfg["model"],
@@ -144,7 +158,7 @@ def run_arena(
             "dry_run": True,
             "seed": seed,
             "task_count": len(tasks),
-            "arms": list(ARMS),
+            "arms": list(arms),
             "llm": safe_llm,
             "tasks_preview": [
                 {"id": t["id"], "scene": t.get("scene", "email"), "instruction": t["instruction"][:80]}
@@ -162,10 +176,10 @@ def run_arena(
     per_task: list[dict[str, Any]] = []
     blind_key: dict[str, dict[str, str]] = {}
     ballot_lines = [
-        f"# Replica Sealed Blind Evaluation Ballot (seed={seed})",
+        "# Replica Sealed Blind Evaluation Ballot",
         "",
-        "For each task below, pick the single most natural, accurate, and voice-faithful option (`A`, `B`, or `C`).",
-        "Record your picks in a JSON file like `{\"T1\": \"B\", \"T2\": \"A\"}` and run `replica arena score`.",
+        "Pick the best option per task. Separately mark ALL drafts you would send unchanged ([] if none).",
+        'Example: `{"T1": {"pick": "B", "send": ["A", "B"]}}`. Score with `replica arena --score-votes votes.json --key blind_key.json`.',
         "",
     ]
 
@@ -178,11 +192,12 @@ def run_arena(
             "attempts": 0,
             "distances": [],
         }
-        for arm in ARMS
+        for arm in arms
     }
 
-    for task in tasks:
-        tid = str(task["id"])
+    def generate(task):
+        if offline:
+            return task["outputs"], dict.fromkeys(arms, 0)
         scene = task.get("scene", "email")
         instruction = str(task["instruction"])
         ref_facts = task.get("reference_facts") or ""
@@ -224,9 +239,16 @@ def run_arena(
         )
         outputs["replica"] = rep_res["text"]
         attempts_map["replica"] = rep_res["attempts"]
+        return outputs, attempts_map
+
+    for task in tasks:
+        tid = str(task["id"])
+        scene = task.get("scene", "email")
+        instruction = task["instruction"]
+        outputs, attempts_map = generate(task)
 
         scores: dict[str, Any] = {}
-        for arm in ARMS:
+        for arm in arms:
             sc = _score_arm_output(
                 outputs[arm],
                 task=task,
@@ -235,6 +257,8 @@ def run_arena(
                 lex=lex,
                 holdout_profile=holdout_prof,
             )
+            if not sc["privacy_safe"] or not outputs[arm].strip():
+                sc["privacy_safe"] = sc["slop_free"] = sc["fact_ok"] = False
             sc["attempts"] = attempts_map[arm]
             scores[arm] = sc
             tot = arm_totals[arm]
@@ -247,16 +271,16 @@ def run_arena(
                 tot["distances"].append(sc["cadence_distance"])
 
         # Deterministic blind shuffle per task
-        shuffled = list(ARMS)
+        shuffled = list(arms)
         rng.shuffle(shuffled)
-        labels = ("A", "B", "C")
+        labels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[:len(arms)]
         mapping = {lbl: arm for lbl, arm in zip(labels, shuffled)}
         blind_key[tid] = mapping
 
         ballot_lines.extend([f"## {tid} (`{scene}`)", f"**Task**: {instruction}", ""])
         for lbl in labels:
             arm = mapping[lbl]
-            display_txt = outputs[arm] or "[BLOCKED BY PRIVACY GATE]"
+            display_txt = outputs[arm] if scores[arm]["privacy_safe"] else "[BLOCKED BY PRIVACY GATE]"
             ballot_lines.extend([f"### Option {lbl}", "", display_txt, ""])
         ballot_lines.append("---")
         ballot_lines.append("")
@@ -307,16 +331,27 @@ def run_arena(
     }
 
 
-def score_blind_votes(votes: dict[str, str], key_payload: dict[str, Any]) -> dict[str, Any]:
-    """Decode blind A/B/C human votes and compute win rates + exact paired sign-test p-values."""
+def score_blind_votes(votes: dict[str, Any], key_payload: dict[str, Any]) -> dict[str, Any]:
+    """Keep forced preference separate from absolute, multi-select acceptance."""
     key_map = key_payload.get("key", key_payload)
-    wins = {arm: 0 for arm in ARMS}
+    if not key_map or not isinstance(key_map, dict) or not isinstance(votes, dict):
+        raise ValueError('Expected a nonempty ballot key and a votes object')
+    wins = dict.fromkeys(next(iter(key_map.values())).values(), 0)
+    accepted = dict.fromkeys(wins, 0)
+    rated = 0
     decoded: dict[str, str] = {}
     for tid, choice in votes.items():
-        lbl = str(choice).strip().upper()
         task_map = key_map.get(tid)
+        lbl = str(choice.get("pick", "") if isinstance(choice, dict) else choice).strip().upper()
         if not task_map or lbl not in task_map:
-            continue
+            raise ValueError(f"Invalid task or pick: {tid}")
+        if isinstance(choice, dict) and "send" in choice:
+            send = choice["send"]
+            if not isinstance(send, list) or any(not isinstance(s, str) or s not in task_map for s in send):
+                raise ValueError(f"Invalid send labels: {tid}")
+            rated += 1
+            for s in set(send):
+                accepted[task_map[s]] += 1
         winner = task_map[lbl]
         wins[winner] = wins.get(winner, 0) + 1
         decoded[tid] = winner
@@ -324,11 +359,13 @@ def score_blind_votes(votes: dict[str, str], key_payload: dict[str, Any]) -> dic
     total = sum(wins.values())
     win_rates = {arm: round(cnt / total, 4) if total else 0.0 for arm, cnt in wins.items()}
     sign_tests = {
-        "replica_vs_bare_llm_p": _exact_two_sided_sign_p(wins["replica"], wins["bare_llm"]),
-        "replica_vs_generic_humanizer_p": _exact_two_sided_sign_p(wins["replica"], wins["generic_humanizer"]),
+        f"replica_vs_{arm}_p": _exact_two_sided_sign_p(wins["replica"], count)
+        for arm, count in wins.items() if arm != "replica"
     }
     return {
         "total_votes": total,
+        "send_rated_tasks": rated,
+        "send_unchanged_rate": {arm: round(n / rated, 4) if rated else None for arm, n in accepted.items()},
         "wins": wins,
         "win_rates": win_rates,
         "sign_tests": sign_tests,
@@ -350,13 +387,12 @@ def format_arena_markdown(result: dict[str, Any]) -> str:
         return "\n".join(lines)
 
     lines = [
-        f"# Replica 3-Arm Sealed Arena Report (`{result['task_count']}` tasks · seed={result['seed']})",
+        f"# Replica {len(result['summary'])}-Arm Sealed Arena Report (`{result['task_count']}` tasks · seed={result['seed']})",
         "",
         "| Arm | Fact Retention | Privacy Safe | Slop-Free | Holdout Cadence Dist (↓) | Avg Attempts |",
         "|---|---:|---:|---:|---:|---:|",
     ]
-    for arm in ARMS:
-        s = result["summary"][arm]
+    for arm, s in result["summary"].items():
         dist_s = f"{s['avg_cadence_distance']:.3f}" if s["avg_cadence_distance"] is not None else "n/a"
         lines.append(
             f"| `{arm}` | `{s['fact_retention_rate']*100:.1f}%` | `{s['privacy_safe_rate']*100:.1f}%` | "

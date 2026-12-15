@@ -20,7 +20,7 @@ After stripping obvious buzzwords (`赋能`, `闭环`, `底座`) and dramatic an
 | Source | Primary Mechanism | Key Takeaway Adopted in Replica |
 |---|---|---|
 | [`nofluff.0x01.me`](https://nofluff.0x01.me/) | 2 first-principles tests (**Deletion Test**, **Follow-up Test**) + 7 terse rules | Rejects decorative colloquial/metaphor swaps (Rule 3), unnecessary boundary disclaimers (Rule 1), patching unjustified text instead of deleting it (Rule 4), and short `标签：正文` prose (Rule 7). |
-| `larashero3-dotcom/lieflat-less-ai-tone` (via `writing-dna-skill`) | 5.2M-char empirical human-vs-LLM comparison + 11 whitelist rules | Disproves several false tells (sentence-length uniformity, normal long sentences, in-body `首先…其次`); highlights material/numeric density gap (`17.92` vs `6.34` per 1k chars) and 5 measurable translationese structures led by `>15`-char pre-modifiers. |
+| [Lieflat matched study](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/RESEARCH.md) | 629 texts, then 270 matched pairs (author-reported, corpus unavailable) | The first-round number-density gap disappeared with matched facts (δ = −0.06). Dash frequency varied in opposite directions by model. Compare matched drafts per model, not against a universal punctuation target. |
 | `KKKKhazix/human-writing` | Material-first + speaker-position check before drafting, 7-pass revision *after* first draft | Defers strict cleanup checklists until after drafting; explicitly bans "forum costume" fake colloquialisms and abstract noun stacking. |
 | `MrGeDiao/shuorenhua` | Minimal-edit fidelity + zero-dependency Python `hard_metrics.py` | Enforces character retention (`>=0.85`), protected numeric/code spans, and verb restoration without compressing distinct actions into generic nouns. |
 | `Raymondhou0917/speak-human-tw` | 38 tells + 8 humanization targets + 4 anti-performance guardrails | Allows asymmetric information density (dwell on what matters; skim the rest) while banning performed colloquialisms, performed uncertainty, and forced aphorisms. |
@@ -38,3 +38,5 @@ After stripping obvious buzzwords (`赋能`, `闭环`, `底座`) and dramatic an
    - `zh-topic-shell-opener`: sentence-initial `对于…来说/而言`, `就…而言`, `在…方面` shells;
    - `zh-colon-label-opener`: `短标签：正文` lines outside standard contact/email metadata headers;
    - Expanded `zh-unprompted-negation` (`与其说…不如说`, `看似…实则`, `表面…实际`).
+
+`check --review` treats these as candidates. A contrast can exclude a real alternative, a list can describe required ordering, and an unusual term can be the author's choice. [Lieflat's semantic analysis](https://github.com/larashero3-dotcom/lieflat-less-ai-tone/blob/fe77df00a27cf94428632ad449a4aecdcb83db41/references/semantic-criteria.md) motivates reviewing local context. Replica uses its own criteria and does not target their population averages. A paired frequency difference is not evidence that editing improves the text.

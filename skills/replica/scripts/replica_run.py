@@ -9,6 +9,11 @@ from pathlib import Path
 
 
 def _bootstrap_replica_src() -> None:
+    bundled = Path(__file__).resolve().parent / 'src'
+    if (bundled / 'replica' / 'cli.py').is_file():
+        sys.path.insert(0, str(bundled))
+        return
+
     try:
         import replica.cli  # noqa: F401
         return

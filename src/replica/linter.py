@@ -117,6 +117,40 @@ LAYER0_RULE_IDS = frozenset(
     }
 )
 
+# A style match alone is not evidence that changing the sentence helps.
+REPAIR_RULES = frozenset({
+    "zh-dangling-preposition-clause", "zh-subject-verb-mismatch", "zh-translationese-calque",
+})
+
+
+def review_findings(result: dict) -> tuple[list[dict], list[dict]]:
+    required = list(result["defects"])
+    advisory = []
+    colon_lines = {}
+    for item in result["suggestions"]:
+        rule = item["rule_id"]
+        if rule in REPAIR_RULES:
+            required.append({**item, "tier": "defect"})
+            continue
+        if rule in {"l1-punctuation-drift", "long-sentence-monotony"}:
+            action = "observe"
+        elif rule == "zh-anthropomorphic-metaphor":
+            action = "author"
+        else:
+            action = "review"
+        if rule in {'zh-meta-colon-cue', 'zh-narrator-signpost', 'zh-colon-label-opener'}:
+            # Only merge the same opening label, not another colon later in the sentence.
+            quote = item['quote'].strip()
+            if quote.count('：') + quote.count(':') == 1:
+                key = (item['line'], quote)
+                if key in colon_lines:
+                    advisory[colon_lines[key]].setdefault('related_rules', []).append(rule)
+                    continue
+                colon_lines[key] = len(advisory)
+        advisory.append({**item, "action": action})
+    return required, advisory
+
+
 REGISTER_L1_LIMITS = {
     "general": {"、": 3.5, "；": 1.0, "——": 0.5, "（）": 3.0},
     "notes": {"、": 3.5, "；": 0.5, "——": 0.5, "（）": 2.0},
@@ -170,6 +204,21 @@ _LIGHT_VERB_PADDING_RE = re.compile(
     r"(?:(?:进行了|进行一次|进行一场|作出|做出|给予|予以)了?[^，。！？\n]{0,6}(?:调整|优化|升级|分析|讨论|沟通|梳理|复盘|迭代|探索|规划|说明|处理|评估|决定)"
     r"|完成了?对[^，。！？\n]{1,16}的"
     r"|起到了?[^，。！？\n]{1,12}的作用)"
+)
+# Candidate only: a concrete limit on the evidence may be the point of the reply.
+_DEFENSIVE_LEAD_RE = re.compile(
+    r"(?:^|(?<=[。！？]))\s*(?:(?:(?:需要|有必要|我得|我想)?先|需要(?:特别|谨慎)?)(?:说明|声明|澄清|强调)(?:一下|一点|的是)?[，：,:。]"
+    r"|为(?:了)?(?:避)?免(?:(?:误解|误会|歧义)[，,]|[^，,。；！？]{1,32}[，,]\s*(?:需要|有必要|先|特此)(?:特别|先)?(?:说明|声明|澄清|强调))"
+    r"|(?:请注意[，,])?我(?:不能|无法|没法)(?:保证|承诺|替你|给出)[^。！？]{1,45}[，；：。]\s*\S"
+    r"|(?:请不要把|不能仅凭)[^。！？]{1,42}(?:当[成作]|也不能|也无法)[^。！？]{1,36}[；：，。]\s*\S)"
+)
+_EDITORIAL_CUES = (
+    ('zh-service-tail', re.compile(r'(?:如果|要是|如)(?:你|您)?(?:愿意|需要|有需要)[，,]?我(?:还|也|还可)?(?:可以|能)[^。！？]{2,80}[。！？]?$'),
+     'Is this extra offer part of the request? Keep actual commitments and agreed next steps.'),
+    ('zh-unearned-praise', re.compile(r'^(?:你|您|非常感谢|这个问题)[^。！？]{0,40}(?:特别|非常|非常值得|很有|相当)(?:值得肯定|认可|重要|有价值|细致|到位|好问题|有道理)'),
+     'Check whether praise adds information. Preserve genuine thanks and the author’s specific feedback.'),
+    ('zh-edit-narration', re.compile(r'(?:之所以(?:先|特意|单独)?(?:写|说明)|我(?:特意|把[^，。]{1,12}分开)(?:写|先说明)|这样写[，,])'),
+     'Does this explain the writing process instead of the subject? Keep necessary explanations of the method.'),
 )
 _ANTHROPOMORPHIC_METAPHOR_RE = re.compile(
     r"(?:像|如同|好比|犹如|相当于)[^，。！？\n]{0,6}一[位名个][^，。！？\n]{0,14}"
@@ -288,6 +337,7 @@ def load_linter_config(config_path: Path) -> dict:
 
     return {
         "register": register,
+        'profile': {k: v for k, v in data.get('profile', {}).items() if k in ('sentence_len_median', 'clause_len_median', 'burstiness_b') and isinstance(v, (float, int))},
         "l1_limits": l1_limits,
         "extra_banned": extra_banned,
         "disabled_rules": disabled_rules,
@@ -433,9 +483,17 @@ def lint_text(
             suggestions.append(
                 _finding("suggestion", "zh-noun-stack-slogan", lineno, raw_line, "Unpack compressed noun stack + slogan verb into 'how it fails -> how code stops it'.")
             )
+        for rule, pattern, question in _EDITORIAL_CUES:
+            if match := pattern.search(stripped_m):
+                suggestions.append(_finding('suggestion', rule, lineno, match.group(), question))
+        if _DEFENSIVE_LEAD_RE.search(stripped_m):
+            suggestions.append(_finding(
+                "suggestion", "zh-defensive-lead", lineno, raw_line,
+                "Check whether the opening merely repeats a limitation. Lead with the result if clearer; preserve scope, uncertainty and any real warning.",
+            ))
         if _ANTITHESIS_RE.search(stripped_m):
             suggestions.append(
-                _finding("suggestion", "zh-unprompted-negation", lineno, raw_line, "Drop dramatic '不是/没用…而是…' reversal unless contrasting an explicit prior claim.")
+                _finding("suggestion", "zh-unprompted-negation", lineno, raw_line, "Keep genuine corrections and exclusions. Remove only a rhetorical contrast with no information loss.")
             )
         if _NARRATOR_SIGNPOST_RE.search(stripped_m):
             suggestions.append(
@@ -455,7 +513,7 @@ def lint_text(
             )
         if _ANTHROPOMORPHIC_METAPHOR_RE.search(stripped_m):
             suggestions.append(
-                _finding("suggestion", "zh-anthropomorphic-metaphor", lineno, raw_line, "Replace anthropomorphic AI metaphor ('像一位导师/秘书/管家') with what the system actually does.")
+                _finding("suggestion", "zh-anthropomorphic-metaphor", lineno, raw_line, "Keep the metaphor unless the author requests a literal description.")
             )
         if _ERA_OR_RALLY_CLICHE_RE.search(stripped_m):
             suggestions.append(
@@ -533,7 +591,7 @@ def lint_text(
         m_colon = _COLON_LABEL_RE.match(stripped_m)
         if m_colon and m_colon.group(1) not in _ALLOWED_METADATA_LABELS:
             suggestions.append(
-                _finding("suggestion", "zh-colon-label-opener", lineno, raw_line, "Avoid '短标签：正文' list/poster style; weave the label into a complete sentence.")
+                _finding("suggestion", "zh-colon-label-opener", lineno, raw_line, "Keep fields, definitions and quotations. Fold an empty label into the sentence only if clearer.")
             )
         for seg in re.split(r"[。！？\n]+", m_line):
             seg_compact = re.sub(r"\s{2,}", " ", seg).strip()
@@ -613,13 +671,14 @@ def lint_text(
     # Document-level essay enumeration scaffold (首先…其次/再次…最后…)
     m_enum = _ESSAY_ENUM_SCAFFOLD_RE.search(full_masked)
     if m_enum:
+        start = full_masked.index("首先", m_enum.start(), m_enum.end())
         suggestions.append(
             _finding(
                 "suggestion",
                 "zh-essay-enum-scaffold",
-                _line_number_at(full_masked, m_enum.start()),
-                m_enum.group(0).replace("\n", " "),
-                "Break textbook '首先…其次…最后…' essay scaffolding into direct points or natural transitions.",
+                _line_number_at(full_masked, start),
+                full_masked[start:m_enum.end()].replace("\n", " "),
+                "Keep ordered steps. Only simplify a redundant rhetorical outline.",
             )
         )
 

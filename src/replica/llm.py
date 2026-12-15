@@ -12,12 +12,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .linter import (
+    check_privacy,
     lint_text,
     load_linter_config,
     load_personal_lexicon,
     load_privacy_config,
+    review_findings,
     verify_edit,
 )
+from .indicators import measure
+from .revision import GUIDANCE, apply_edits, numbered
 from .media import get_output_scene_spec
 from .packer import SCENE_TO_REGISTER, VALID_SCENES, pack_scene
 
@@ -355,6 +359,7 @@ def build_stage1_messages(
         f"2. {scene_rule}",
         "3. Preserve every concrete number, date, metric, identifier, and URL verbatim. Never invent facts.",
         f"4. {fmt_rule}",
+        "Use stable names for each concept. Preserve meaningful corrections, ordered steps and causal links. Keep useful repetition and the author's punctuation.",
         "5. Output ONLY the final ready-to-send text with no preamble, explanation, or surrounding quotes.",
     ]
     if pack_markdown.strip():
@@ -363,6 +368,7 @@ def build_stage1_messages(
     if mode == "rewrite":
         user_lines = [
             "Rewrite the source text below into the author's natural voice and rhythm while preserving 100% of its facts, numbers, dates, and URLs.",
+            "Make the smallest useful edits. Preserve qualifications, quotations, headings, and list order. Leave sound sentences unchanged.",
         ]
         if instruction.strip():
             user_lines.append(f"Additional guidance: {instruction.strip()}")
@@ -407,9 +413,13 @@ def _run_deterministic_gate(
     )
     fact_gate = verify_edit(before_text, candidate) if before_text is not None else None
     privacy_blocked = any(d["rule_id"] == "privacy-leak" for d in res["defects"])
+    required, advisory = review_findings(res) if strict else (res["defects"], res["suggestions"])
+    if privacy_blocked:
+        required = [d for d in required if d["rule_id"] == "privacy-leak"]
+        advisory = []
+        fact_gate = None
     ok = (
-        not res["defects"]
-        and not (strict and bool(res["suggestions"]))
+        not required
         and (fact_gate is None or bool(fact_gate["ok"]))
     )
     return {
@@ -417,8 +427,8 @@ def _run_deterministic_gate(
         "privacy_blocked": privacy_blocked,
         "register": register,
         "lexicon_active": bool(lex and lex["active"]),
-        "must_fix": res["defects"],
-        "suggestions": res["suggestions"],
+        "must_fix": required,
+        "suggestions": advisory,
         "fact_gate": fact_gate,
     }
 
@@ -433,8 +443,6 @@ def build_repair_message(draft: str, gate: dict[str, Any], *, plain_text: bool) 
     for item in gate["must_fix"]:
         quote = "[REDACTED]" if item["rule_id"] == "privacy-leak" else item["quote"]
         lines.append(f"- [MUST FIX] L{item['line']} {item['rule_id']}: {item['message']} | span={quote}")
-    for item in gate["suggestions"]:
-        lines.append(f"- [STYLE] L{item['line']} {item['rule_id']}: {item['message']} | span={item['quote']}")
 
     fact_gate = gate.get("fact_gate")
     if fact_gate and not fact_gate["ok"]:
@@ -443,7 +451,7 @@ def build_repair_message(draft: str, gate: dict[str, Any], *, plain_text: bool) 
         if fact_gate["fabricated"]:
             lines.append(f"- [FACT FABRICATED] Remove invented tokens not in source: {fact_gate['fabricated']}")
         if fact_gate["second_order_slop"]:
-            lines.append(f"- [SECOND-ORDER SLOP] Remove formulaic antithesis: {fact_gate['second_order_slop']}")
+            lines.append(f"- [NEW WORDING] Restore the original phrasing for: {fact_gate['second_order_slop']}")
 
     lines.append("")
     if plain_text:
@@ -470,6 +478,7 @@ def run_byok_pipeline(
     before_text: str | None = None,
     plain_text: bool | None = None,
     strict: bool = True,
+    minimal: bool = False,
     max_retries: int = 2,
     dry_run: bool = False,
     provider: str = "auto",
@@ -516,6 +525,15 @@ def run_byok_pipeline(
         if lex_p.exists():
             lex = load_personal_lexicon(lex_p)
 
+    if minimal and mode != 'rewrite':
+        raise ValueError('Minimal edits require rewrite mode')
+
+    def private(text: str) -> bool:
+        return bool(priv and check_privacy(text, blocked_terms=priv['blocked_terms'], blocked_patterns=priv['blocked_patterns']))
+
+    if priv and any(private(part) for part in (source_text or '', before_text or '', instruction, pack_markdown)):
+        raise ValueError('Privacy gate: input withheld before model call')
+
     byok_cfg = resolve_byok_config(
         bundle_dir=bundle_dir,
         provider=provider,
@@ -529,14 +547,21 @@ def run_byok_pipeline(
         environ=environ,
     )
 
-    messages = build_stage1_messages(
-        pack_markdown,
-        mode=mode,
-        scene=scene,
-        instruction=instruction,
-        source_text=source_text,
-        plain_text=use_plain,
-    )
+    if minimal:
+        analysis = measure(source_text or '', disabled=cfg['disabled_rules'] if cfg else ())
+        hints = '；'.join(row['name'] + ' ' + ','.join(map(str, row['lines'][:8]))
+                         for row in analysis['metrics'].values() if row['lines'])
+        messages = [
+            {'role': 'system', 'content': GUIDANCE + ('\n' + pack_markdown if pack_markdown else '')},
+            {'role': 'user', 'content': f'场景：{scene}。{instruction}\n候选行（不是必改项）：{hints or "无"}。'
+                                        '保留作者惯用称谓、抽查范围和实际承诺；不得为调节节奏改句长，保留原有比喻。'
+                                        f'\n原稿：\n{numbered(source_text or "")}'},
+        ]
+    else:
+        messages = build_stage1_messages(
+            pack_markdown, mode=mode, scene=scene, instruction=instruction,
+            source_text=source_text, plain_text=use_plain,
+        )
 
     safe_cfg = {
         "provider": byok_cfg["provider"],
@@ -567,10 +592,23 @@ def run_byok_pipeline(
     attempts = 0
     candidate = ""
     gate: dict[str, Any] = {}
+    revision = None
 
     for attempt in range(max_retries + 1):
         attempts = attempt + 1
         candidate = invoke(history, byok_cfg).strip()
+        if minimal:
+            try:
+                plan = json.loads(candidate.removeprefix('```json').removesuffix('```'))
+                if priv and private(json.dumps(plan, ensure_ascii=False)):
+                    raise ValueError('Private edit plan withheld')
+                revision = apply_edits(source_text or '', plan)
+            except ValueError as exc:
+                if attempt >= max_retries:
+                    raise ValueError(f'Invalid revision: {exc}') from exc
+                history = [*messages, {'role': 'user', 'content': f'{exc}. Return corrected JSON edits against the original.'}]
+                continue
+            candidate = revision['text']
         gate = _run_deterministic_gate(
             candidate,
             scene=scene,
@@ -583,6 +621,10 @@ def run_byok_pipeline(
         )
         if gate["ok"] or attempt >= max_retries:
             break
+        if minimal:
+            history = [*messages, {'role': 'user', 'content': 'Correct these issues using JSON edits against the original: ' +
+                        ', '.join(item['rule_id'] for item in gate['must_fix'])}]
+            continue
         history = list(messages)
         if not gate["privacy_blocked"]:
             history.append({"role": "assistant", "content": candidate})
@@ -604,4 +646,5 @@ def run_byok_pipeline(
         "privacy_blocked": bool(gate.get("privacy_blocked")),
         "text": "" if gate.get("privacy_blocked") else candidate,
         "gate": gate,
+        **({'applied': revision['applied'], 'retained': revision['retained']} if revision and not gate['privacy_blocked'] else {}),
     }

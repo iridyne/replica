@@ -57,7 +57,7 @@ PYTHONPATH=src python3 -m replica quickstart ./my-writing-corpus --out .replica 
 PYTHONPATH=src python3 -m replica pack .replica --scene email --to "Hiring Lead" --topic "Runtime"
 
 # 3. Gate the candidate draft atomically (privacy + structure + personal 0-hit lexicon + fact parity)
-printf '%s' "$DRAFT" | PYTHONPATH=src python3 -m replica check --bundle .replica --scene email --strict --stdin
+printf '%s' "$DRAFT" | PYTHONPATH=src python3 -m replica check --bundle .replica --scene email --review --stdin
 
 # 4. Whenever you spot a substance, structure, or voice flaw, record it as a permanent precedent
 PYTHONPATH=src python3 -m replica critique add --bundle .replica \

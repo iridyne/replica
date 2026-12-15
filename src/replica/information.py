@@ -352,6 +352,7 @@ def format_taste_score_markdown(score: dict[str, Any], label: str = "Draft") -> 
     lines = [
         f"# Replica Information & Taste Scorecard: {label}",
         "",
+        "These are heuristics, not authorship probabilities or author approval. Check factual support, style and personal vocabulary separately.",
         f"- **Taste & Signal Index**: `{score['taste_signal_index']} / 100` (`{score['non_ws_chars']}` non-ws chars)",
         f"- **Signal-to-Fluff Ratio (SFR)**: `{score['signal_to_fluff_ratio']}x` (verifiable anchors `{va['total']}` [{va['per_100_chars']}/100c] vs fluff `{fl['total']}` [{fl['per_100_chars']}/100c])",
         f"- **Personal Log-Odds Surprisal (`Δ_LO`)**: `{lo['foreign_surprisal_bits_per_100c']} bits/100c` (total `{lo['total_surprisal_bits']} bits`, personalized=`{lo['personalized']}`)",
@@ -361,7 +362,7 @@ def format_taste_score_markdown(score: dict[str, Any], label: str = "Draft") -> 
         lines.append(f"- **Holdout Cadence Distance (↓)**: `{score['holdout_cadence_distance']}`")
     if lo["top_foreign_terms"]:
         top_str = ", ".join(f"`{t['term']}` (+{t['surprisal_bits']}b)" for t in lo["top_foreign_terms"][:6])
-        lines.append(f"- **Top AI-Tilted Terms**: {top_str}")
+        lines.append(f"- **Terms to compare with author usage**: {top_str}")
     if score["unanchored_claims"]:
         lines.append("")
         lines.append("## Unanchored Claims Flagged")

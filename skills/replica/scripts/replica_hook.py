@@ -142,7 +142,7 @@ def evaluate_hook_payload(payload: dict) -> tuple[int, dict | None]:
         summary_lines.append(
             f"- [UNANCHORED] {item['reason']} | {item['sentence'][:90]}"
         )
-    summary_lines.append("Fix the flagged lines before presenting this draft to the user.")
+    summary_lines.append("Run check --review. Fix required items; keep justified style choices. Never add facts to silence a warning.")
     return 0, {
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
