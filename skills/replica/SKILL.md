@@ -1,19 +1,15 @@
 ---
 name: replica
-display_name: Replica 中文改稿与个人语气校对
-display_name_en: Replica Chinese Editing and Personal Voice
 description: 中文去 AI 味、润色邮件和周报、按本人语气起草、复查改稿是否丢数字或改承诺。Review or minimally edit Chinese drafts, preserve facts and match the author's voice.
-description_zh: 检查邮件、周报和技术稿中的套话，对照原文标出改动，保留数字、链接和必要限定。
-description_en: Review emails, updates and technical drafts for filler, changed figures, links and missing qualifications.
-examples_zh:
-  - 帮我精简这封邮件，保留尚未确认的交付日期，并列出改动理由。
-  - 核对这版周报有没有把计划写成已完成。
-examples_en:
-  - Tighten this email without turning a tentative date into a promise.
-version: "0.5.0"
-author: iridyne
 license: MIT
 compatibility: Python 3.12+ standard library, local script execution required.
+metadata:
+  version: "0.5.1"
+  author: iridyne
+  display_name: Replica 中文改稿与个人语气校对
+  display_name_en: Replica Chinese Editing and Personal Voice
+  description_zh: 检查邮件、周报和技术稿中的套话，对照原文标出改动，保留数字、链接和必要限定。
+  description_en: Review emails, updates and technical drafts for filler, changed figures, links and missing qualifications.
 ---
 
 # Replica: 6-Primitive Agent-Native Voice & Outbound Gate Protocol
