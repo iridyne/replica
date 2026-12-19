@@ -11,28 +11,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—gating AI clichés, machine-translated calques, unanchored boasts, and private terms before anything ships.**
-
-> Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/`, enforce a **Layer-0 (`80% ASD-STE100` + Chinese anti-calque/grammar) readability floor** and corpus anti-self-poisoning gate, and verify outbound drafts mechanically via a native Claude Code `PostToolUse` hook.
-
----
-
-## When to edit and when to keep the original
-
-In cold outreach, resumes, and technical proposals, **two foreign AI buzzwords or one unanchored self-coined phrase** can sink credibility in ten seconds:
+**Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—mechanically blocking AI clichés, dropped metrics, calques, and private terms before anything ships.**
 
 <p align="center">
-  <img src="docs/assets/diff-anatomy-en.svg" alt="Replica Git Diff & Mathematical Attribution Anatomy" width="100%"/>
+  <img src="docs/assets/demo-review.gif" alt="Replica real CLI demo: blocking dropped metrics, hollow verbs, and passing clean edits" width="100%"/>
 </p>
 
-| Text | Finding | Decision |
-|---|---|---|
-| **Original** | A contrast is flagged | Keep “not disk space but permissions” when it rules out a real cause. |
-| **Revision** | A measurement is missing | Restore “6 minutes” rather than replacing it with “faster”. |
-
-`check --review --before original.md revised.md` prints a diff, blocks failed edit checks and known grammar/calque defects, and leaves contextual style decisions to the current agent. `check --strict` still fails on any warning. Standalone drafting no longer retries for ordinary style suggestions. Scores do not establish authorship or approval. [Author preference test: 6/10](docs/research/normative-phase3-human-eval.md).
-
-For existing drafts, `replica rewrite article.md --scene general --minimal --json --out revised.md` asks the configured model for exact local edits, not a replacement document. `replica check article.md --edits plan.json --json` applies a plan offline: `{"edits":[{"line":1,"old":"exact unique span","new":"replacement","reason":"why"}]}`. Inspect `applied`, `retained` and `text`. Ambiguous plans fail; a risky change keeps the whole original line. These guards cannot establish semantic equivalence.
+> Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/`, enforce a **Layer-0 (`80% ASD-STE100` + Chinese anti-calque/grammar) floor**, and gate outbound drafts via a `<50ms` deterministic CLI and native Claude Code `PostToolUse` hook.
+> **CI benchmark**: `0/24` structural false alarms on pre-2022 human docs · `25/25` slop/leak recall · `6/6` edit fact-parity.
 
 ---
 
@@ -71,6 +57,25 @@ Drop your past prose into a folder (`.md`, `.txt`, Flomo/Notion `.html`, `.eml`/
 | `Run replica arena to blind-test Bare LLM vs Generic Humanizer vs Replica` | Runs 3 arms on holdout tasks, scores objective fact retention, privacy safety, and cadence distance, and writes a shuffled blind ballot with exact binomial sign-test p-values |
 
 For offline blind comparison, give each task the same `outputs` map of arm names to actual drafts, including `replica`. No model is called. Vote with `{"A1":{"pick":"B","send":["A","B"]}}`; `send` lists all drafts accepted unchanged. An empty list rejects all; missing means unrated. For grouped paired counts run `PYTHONPATH=src python3 benchmarks/paired_rules.py benchmarks/normative_matched_20.json`.
+
+---
+
+## When to edit and when to keep the original (Review Mode & Honest Limits)
+
+In cold outreach, resumes, and technical proposals, **two foreign AI buzzwords or one unanchored self-coined phrase** can sink credibility in ten seconds:
+
+<p align="center">
+  <img src="docs/assets/diff-anatomy-en.svg" alt="Replica Git Diff & Mathematical Attribution Anatomy" width="100%"/>
+</p>
+
+| Text | Finding | Decision |
+|---|---|---|
+| **Original** | A contrast is flagged | Keep “not disk space but permissions” when it rules out a real cause. |
+| **Revision** | A measurement is missing | Restore “6 minutes” rather than replacing it with “faster”. |
+
+`check --review --before original.md revised.md` prints a diff, blocks failed edit checks and known grammar/calque defects, and leaves contextual style decisions to the current agent. `check --strict` still fails on any warning. Standalone drafting no longer retries for ordinary style suggestions. Scores do not establish authorship or approval. [Author preference test: 6/10](docs/research/normative-phase3-human-eval.md).
+
+For existing drafts, `replica rewrite article.md --scene general --minimal --json --out revised.md` asks the configured model for exact local edits, not a replacement document. `replica check article.md --edits plan.json --json` applies a plan offline: `{"edits":[{"line":1,"old":"exact unique span","new":"replacement","reason":"why"}]}`. Inspect `applied`, `retained` and `text`. Ambiguous plans fail; a risky change keeps the whole original line. These guards cannot establish semantic equivalence.
 
 ---
 

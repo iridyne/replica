@@ -11,41 +11,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**把你的旧笔记和往来邮件编译成个人风格库，让 Claude Code / Codex / Cursor 按你的真实语气写稿，并在落盘外发前拦截 AI 套话、机翻病句、空洞自吹与隐私词。**
+**把你的旧笔记和往来邮件编译成个人风格库，让 Claude Code / Codex / Cursor 按你的真实语气写稿——落盘前机械拦截 AI 套话、机翻病句、丢数字与隐私词。**
 
-> 纯 Python 3.12+ 标准库零依赖，面向 Coding Agent 原生设计：本地 `.replica/` 几秒编译多语域风格切片，内置 `Layer 0`（`80% ASD-STE100` + 中文反语病/反直译造词）与语料入库防自污染门禁，配合确定性外发检查与 Claude Code 原生 `PostToolUse` Hook 闭环把关。
+<p align="center">
+  <img src="docs/assets/demo-review.gif" alt="Replica 真实终端演示：拦截丢数字、英文空洞动词与放行干净改稿" width="100%"/>
+</p>
 
----
-
-## 哪些地方应该改，哪些应该保留？
-
-原稿写着「故障不是磁盘满了，而是权限不足」。删掉前半句会丢掉已排除的原因。Replica 会标出这处对比，让写作助手结合上下文判断。假如改稿把「耗时 6 分钟」改成「耗时下降」，程序会报告丢失的数字和单位。
-
-```bash
-PYTHONPATH=src python3 -m replica check --review --text '故障不是磁盘满了，而是权限不足。'
-PYTHONPATH=src python3 -m replica check --review --before original.md revised.md
-```
-
-`--review` 会拦截隐私、明确缺陷、已知中文语病和机翻造词。提供原稿时，它还会检查数字、链接、代码和新增的套式表达，并列出改动。程序只定位语义候选，当前会话负责判断。句长和标点只供观察，比喻默认保留。独立 `draft` 和 `rewrite` 默认不为普通风格建议重试。需要任何建议都返回失败时，单独使用 `check --strict`。
-
-信息密度、个人用词和规则命中各有用途。它们不能判断作者身份，也不能预测你是否愿意直接发送。[一次作者盲测](docs/research/normative-phase3-human-eval.md)中，Replica 只预测对了 10 次选择中的 6 次。
-
-### 只改必要的地方
-
-已有成稿时，可以让写作助手只提局部修改。下面的计划会删除开场白，保留事实限定：
-
-```json
-{"edits":[{"line":1,"old":"先说明一下，","new":"","reason":"后文已说明测试范围"}]}
-```
-
-```bash
-# 把上面的 JSON 保存为 plan.json。只在本机应用，不覆盖原稿。
-PYTHONPATH=src python3 -m replica check --text '先说明一下，线上还没测。' --edits plan.json --json
-# 已配置模型时，让模型提议修改。该命令会将原稿发给所选模型。
-PYTHONPATH=src python3 -m replica rewrite article.md --scene general --minimal --json --out revised.md
-```
-
-行号从 1 开始。原文片段必须在该行唯一，且各项不能重叠。`applied` 列出已采用的修改和理由；`retained` 列出有风险、保留原样的行。`text` 是候选全文。数字变动、命中受保护的格式、部分限定或责任归属发生变化时，整行不改。局部检查不能发现所有语义变化，定稿仍需核对事实。[270 篇实验、失误和复算方法](docs/research/writing-utility.md)。
+> 纯 Python 3.12+ 标准库零依赖，面向 Coding Agent 原生设计：本地 `.replica/` 编译多语域风格切片，内置 `Layer 0`（`80% ASD-STE100` + 中文反语病/反直译造词）与语料入库防自污染门禁，配合 `<50ms` 确定性检查与 Claude Code 原生 `PostToolUse` Hook 自动把关。
+> **CI 基准**：`0/24` 2022 年前人类原文结构误报 · `25/25` AI 味/泄密召回 · `6/6` 改稿数字/链接守恒。
 
 ---
 
@@ -86,6 +59,38 @@ npx skills add https://github.com/iridyne/replica
 | `这封手改后的邮件才像我，学进 .replica` | `ingest --scene outreach --stdin` 先跑隐私与 `Layer 0`/反套话防污染校验，通过后原子升为金标准正例并增量更新 `lexicon.json` |
 | `用 replica normative diff 检查这版简历改稿有没有把原稿改丢指标或改出机翻腔` | `normative diff` 对照原稿做零误报回归审计，拦截合并挤占、漏数字/技术栈、删“假说”夸大及新引入的机翻生造词/语病 |
 | `用 replica arena 盲测裸模型、通用去 AI 味和 Replica 谁更好` | 同台跑 3 路对比，客观算数字留存率、隐私零泄露率、留出集节奏距离，生成随机打乱的匿名选票并算精确二项检验 $p$ 值 |
+
+---
+
+## 哪些地方应该改，哪些应该保留？（局部复核与诚实边界）
+
+原稿写着「故障不是磁盘满了，而是权限不足」。删掉前半句会丢掉已排除的原因。Replica 会标出这处对比，让写作助手结合上下文判断。假如改稿把「耗时 6 分钟」改成「耗时下降」，程序会报告丢失的数字和单位。
+
+```bash
+PYTHONPATH=src python3 -m replica check --review --text '故障不是磁盘满了，而是权限不足。'
+PYTHONPATH=src python3 -m replica check --review --before original.md revised.md
+```
+
+`--review` 会拦截隐私、明确缺陷、已知中文语病和机翻造词。提供原稿时，它还会检查数字、链接、代码和新增的套式表达，并列出改动。程序只定位语义候选，当前会话负责判断。句长和标点只供观察，比喻默认保留。独立 `draft` 和 `rewrite` 默认不为普通风格建议重试。需要任何建议都返回失败时，单独使用 `check --strict`。
+
+信息密度、个人用词和规则命中各有用途。它们不能判断作者身份，也不能预测你是否愿意直接发送。[一次作者盲测](docs/research/normative-phase3-human-eval.md)中，Replica 只预测对了 10 次选择中的 6 次。
+
+### 只改必要的地方
+
+已有成稿时，可以让写作助手只提局部修改。下面的计划会删除开场白，保留事实限定：
+
+```json
+{"edits":[{"line":1,"old":"先说明一下，","new":"","reason":"后文已说明测试范围"}]}
+```
+
+```bash
+# 把上面的 JSON 保存为 plan.json。只在本机应用，不覆盖原稿。
+PYTHONPATH=src python3 -m replica check --text '先说明一下，线上还没测。' --edits plan.json --json
+# 已配置模型时，让模型提议修改。该命令会将原稿发给所选模型。
+PYTHONPATH=src python3 -m replica rewrite article.md --scene general --minimal --json --out revised.md
+```
+
+行号从 1 开始。原文片段必须在该行唯一，且各项不能重叠。`applied` 列出已采用的修改和理由；`retained` 列出有风险、保留原样的行。`text` 是候选全文。数字变动、命中受保护的格式、部分限定或责任归属发生变化时，整行不改。局部检查不能发现所有语义变化，定稿仍需核对事实。[270 篇实验、失误和复算方法](docs/research/writing-utility.md)。
 
 ---
 
