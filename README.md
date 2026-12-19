@@ -14,7 +14,7 @@
 **把你的旧笔记和往来邮件编译成个人风格库，让 Claude Code / Codex / Cursor 按你的真实语气写稿——落盘前机械拦截 AI 套话、机翻病句、丢数字与隐私词。**
 
 <p align="center">
-  <img src="docs/assets/demo-review.gif" alt="Replica 真实终端演示：拦截丢数字、英文空洞动词与放行干净改稿" width="100%"/>
+  <img src="docs/assets/promo-zh.gif" alt="Replica 演示：拦截丢数字与 AI 套话，放行干净改稿" width="100%"/>
 </p>
 
 > 纯 Python 3.12+ 标准库零依赖，面向 Coding Agent 原生设计：本地 `.replica/` 编译多语域风格切片，内置 `Layer 0`（`80% ASD-STE100` + 中文反语病/反直译造词）与语料入库防自污染门禁，配合 `<50ms` 确定性检查与 Claude Code 原生 `PostToolUse` Hook 自动把关。

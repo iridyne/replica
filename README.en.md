@@ -14,7 +14,7 @@
 **Compile your past notes and emails into a local voice library so Claude Code, Codex, and Cursor write in your real voice—mechanically blocking AI clichés, dropped metrics, calques, and private terms before anything ships.**
 
 <p align="center">
-  <img src="docs/assets/demo-review.gif" alt="Replica real CLI demo: blocking dropped metrics, hollow verbs, and passing clean edits" width="100%"/>
+  <img src="docs/assets/promo-en.gif" alt="Replica demo: blocking dropped metrics and hollow verbs, passing clean edits" width="100%"/>
 </p>
 
 > Pure Python 3.12+ stdlib with zero runtime dependencies, built **Agent-first**: compile multi-register style slices locally under `.replica/`, enforce a **Layer-0 (`80% ASD-STE100` + Chinese anti-calque/grammar) floor**, and gate outbound drafts via a `<50ms` deterministic CLI and native Claude Code `PostToolUse` hook.
