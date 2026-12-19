@@ -2103,6 +2103,47 @@ class V050NormativeGoodnessTests(unittest.TestCase):
         self.assertGreater(res_bt["features"]["faux_rigor_hits"], 0)
         self.assertGreater(res_uq["features"]["conceptual_shell_hits"], 0)
 
+    def test_cli_check_skips_uncalibrated_l1_punctuation_caps(self) -> None:
+        dense_enum = (
+            "我们在系统交付阶段核对了接口规范、鉴权配置、回滚剧本、日志字段与状态恢复流程（均跑过离线验证）。\n"
+            "联调清单同步覆盖了超时重试（限三次）和只读白名单（阻断写入）。\n"
+            + ("这套验证脚本不依赖外部模型，每次提交前都会自动检查请求载荷与返回值结构。\n" * 16)
+        ).strip()
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+        with tempfile.TemporaryDirectory() as tmp:
+            # No bundle: CLI must not force hardcoded punctuation caps on uncalibrated prose.
+            r_nobundle = subprocess.run(
+                [sys.executable, "-m", "replica", "check", "--scene", "notes", "--strict", "--json", "--text", dense_enum],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_nobundle.returncode, 0, r_nobundle.stdout + r_nobundle.stderr)
+            out_nb = json.loads(r_nobundle.stdout)
+            self.assertFalse(any(f["rule_id"] == "l1-punctuation-drift" for f in out_nb["suggestions"]))
+
+            # Calibrated bundle for matching register: explicit l1_limits still apply.
+            bundle = Path(tmp) / ".replica"
+            bundle.mkdir()
+            (bundle / "replica.toml").write_text(
+                '[meta]\nregister = "notes"\n\n[l1_limits]\n"、" = 1.0\n"（）" = 1.0\n',
+                encoding="utf-8",
+            )
+            r_bundle = subprocess.run(
+                [
+                    sys.executable, "-m", "replica", "check",
+                    "--bundle", str(bundle), "--scene", "notes", "--strict", "--json", "--text", dense_enum,
+                ],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(r_bundle.returncode, 1, r_bundle.stdout + r_bundle.stderr)
+            out_b = json.loads(r_bundle.stdout)
+            self.assertTrue(any(f["rule_id"] == "l1-punctuation-drift" for f in out_b["suggestions"]))
+
     def test_phase3_principle_induction_loocv_pruning_and_sealed_holdout_cross_genre(self) -> None:
         train_path = ROOT / "benchmarks" / "phase3_boundary_train_10.json"
         holdout_path = ROOT / "benchmarks" / "phase3_sealed_holdout_10.json"

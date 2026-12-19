@@ -810,7 +810,17 @@ def main(argv: list[str] | None = None) -> int:
                 lex = load_personal_lexicon(lex_p)
 
         register = SCENE_TO_REGISTER.get(args.scene) or args.scene
-        l1_limits = cfg["l1_limits"] if (cfg and cfg["register"] == register) else None
+        l1_limits = (
+            cfg["l1_limits"]
+            if (cfg and cfg["register"] == register and cfg["l1_limits"])
+            else None
+        )
+        disabled_rules = list(cfg["disabled_rules"]) if cfg else []
+        # Never enforce hardcoded punctuation caps when there is no calibrated
+        # profile for this register — avoids forcing natural prose into awkward
+        # workarounds (e.g., swapping '、' for repeated '和/与').
+        if l1_limits is None and "l1-punctuation-drift" not in disabled_rules:
+            disabled_rules.append("l1-punctuation-drift")
         plain_text = False if args.markdown else bool(args.plain_text or args.scene in ("sms", "email", "outreach", "resume"))
 
         res = lint_text(
@@ -819,7 +829,7 @@ def main(argv: list[str] | None = None) -> int:
             register=register,
             l1_limits=l1_limits,
             extra_banned=cfg["extra_banned"] if cfg else None,
-            disabled_rules=cfg["disabled_rules"] if cfg else None,
+            disabled_rules=disabled_rules or None,
             privacy_terms=priv["blocked_terms"] if priv else None,
             privacy_patterns=priv["blocked_patterns"] if priv else None,
             personal_zero_hit_terms=lex["zero_hit_terms"] if lex else None,
