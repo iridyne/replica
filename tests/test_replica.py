@@ -2083,6 +2083,26 @@ class V050NormativeGoodnessTests(unittest.TestCase):
         self.assertEqual(r_diff.returncode, 0, r_diff.stderr)
         self.assertEqual(json.loads(r_diff.stdout)["verdict"], "keep_source")
 
+    def test_normative_exempts_quoted_examples_but_flags_backtick_faux_rigor(self) -> None:
+        cited_zh = (
+            "让 AI 改稿常把「7.21% → 0.81%」改成「大幅下降」，"
+            "或者写出「赋能、闭环、抓手」这类词。"
+        )
+        cited_en = 'Flagged boilerplate words like "synergy" and "end-to-end" plus “A -> B” chains.'
+        for sample in (cited_zh, cited_en):
+            res = score_normative_goodness(sample)
+            self.assertEqual(res["features"]["conceptual_shell_hits"], 0, sample)
+            self.assertEqual(res["features"]["faux_rigor_hits"], 0, sample)
+            self.assertEqual(res["verdict"], "no_obvious_packaging", sample)
+
+        # Backtick-wrapped faux-rigor and unquoted shells must still be caught.
+        backtick_faux = "排查 `无界慢查询 → 分配器碎片累积` 并附 `SHA-256状态快照` 证明。"
+        unquoted_shell = "全面赋能业务闭环并建设中台抓手。"
+        res_bt = score_normative_goodness(backtick_faux)
+        res_uq = score_normative_goodness(unquoted_shell)
+        self.assertGreater(res_bt["features"]["faux_rigor_hits"], 0)
+        self.assertGreater(res_uq["features"]["conceptual_shell_hits"], 0)
+
     def test_phase3_principle_induction_loocv_pruning_and_sealed_holdout_cross_genre(self) -> None:
         train_path = ROOT / "benchmarks" / "phase3_boundary_train_10.json"
         holdout_path = ROOT / "benchmarks" / "phase3_sealed_holdout_10.json"

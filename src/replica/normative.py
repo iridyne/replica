@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .information import compute_personal_log_odds, score_information_taste
-from .linter import detect_layer0_issues
+from .linter import detect_layer0_issues, mask_quoted_specimens
 
 CONCEPTUAL_SHELLS_ZH: tuple[str, ...] = (
     "赋能", "底座", "全链路", "闭环", "治理", "范式", "体系", "规模化", "抓手",
@@ -116,11 +116,14 @@ def extract_normative_features(
 
     colon_excess = statistics.mean(_colon_header_excess_units(it) for it in items)
 
-    low = text.lower()
+    # Mask quoted specimens (“...”, 「...」, 『...』, "...") so citing bad examples
+    # is not penalized, while keeping backtick code visible for faux-rigor checks.
+    quote_masked = mask_quoted_specimens(text)
+    low = quote_masked.lower()
     shell_terms_found: list[str] = []
     shell_hits = 0
     for w in CONCEPTUAL_SHELLS_ZH:
-        c = text.count(w)
+        c = quote_masked.count(w)
         if c:
             shell_hits += c
             shell_terms_found.append(w)
@@ -135,7 +138,7 @@ def extract_normative_features(
     faux_triggers: dict[str, int] = {}
     faux_hits = 0
     for name, pat in _FAUX_RIGOR_RES:
-        c = len(pat.findall(text))
+        c = len(pat.findall(quote_masked))
         if c:
             faux_hits += c
             faux_triggers[name] = c

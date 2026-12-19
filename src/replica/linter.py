@@ -295,6 +295,11 @@ def _blank_keep_newlines(match: re.Match[str]) -> str:
     return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
 
 
+def mask_quoted_specimens(text: str) -> str:
+    """Replace quoted specimen spans (“...”, 「...」, 『...』, \"...\") with spaces while preserving line numbers."""
+    return _QUOTED_SPECIMEN_RE.sub(_blank_keep_newlines, text)
+
+
 def mask_protected_spans(text: str, *, mask_quotes: bool = True) -> str:
     """Replace code, URLs, HTML tags, and optional quoted spans with spaces while preserving line numbers."""
     masked = _FENCED_CODE_RE.sub(_blank_keep_newlines, text)
@@ -302,7 +307,7 @@ def mask_protected_spans(text: str, *, mask_quotes: bool = True) -> str:
     masked = _URL_RE.sub(_blank_keep_newlines, masked)
     masked = _HTML_TAG_RE.sub(_blank_keep_newlines, masked)
     if mask_quotes:
-        masked = _QUOTED_SPECIMEN_RE.sub(_blank_keep_newlines, masked)
+        masked = mask_quoted_specimens(masked)
     return masked
 
 
