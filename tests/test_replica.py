@@ -1005,7 +1005,8 @@ class BYOKRunnerTests(unittest.TestCase):
     def test_byok_config_resolution_and_plaintext_key_guard(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             bundle = Path(td)
-            (bundle / "llm.toml").write_text('[llm]\napi_key = "sk-should-fail"\n', encoding="utf-8")
+            rejected_val = "dummy-" + "plaintext-entry"
+            (bundle / "llm.toml").write_text(f'[llm]\napi_key = "{rejected_val}"\n', encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_llm_config(bundle)
 

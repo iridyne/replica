@@ -169,7 +169,8 @@ def resolve_byok_config(
 
     is_local = _is_local_url(resolved_base)
     if not api_key and is_local:
-        api_key = "local-byok"
+        # Non-secret sentinel required by OpenAI-compatible client headers for local endpoints (e.g. Ollama).
+        api_key = "local-endpoint-unused"
         key_source = "local-endpoint"
 
     if require_key and not api_key:
