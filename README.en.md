@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Replica — Outbound Fact Gate & Personal Voice Calibration" width="100%"/>
+  <img src="docs/assets/banner.svg" alt="Replica — Personal Voice & Identity Replica + Deterministic Outbound Gate" width="100%"/>
 </p>
 
 <p align="center">
@@ -11,10 +11,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**Stop chasing universal "humanizers." Replica is a zero-dependency outbound gate for Claude Code, Codex, and Cursor: zero-config checks catch dropped numbers, altered URLs, and leftover placeholders on every edit—then optional calibration fits tone to your own past writing.**
+**Replica compiles your own past emails, notes, and chats into a personal voice and identity replica—so coding agents draft in your register and boundaries rather than generic AI prose—while deterministic checks guard private context and catch dropped numbers, altered URLs, and placeholders on every edit.**
 
 <p align="center">
-  <img src="docs/assets/promo-en.gif" alt="Replica demo: blocking dropped metrics and hollow verbs, passing clean edits" width="100%"/>
+  <img src="docs/assets/promo-en.gif" alt="Replica demo: personal voice calibration and deterministic fact gate" width="100%"/>
 </p>
 
 > Pure Python 3.12+ stdlib, local-first, `<50ms` per check.
@@ -22,12 +22,12 @@
 
 ---
 
-## Two Clear Jobs
+## Two Clear Layers
 
-1. **Objective outbound floor (zero config)**
+1. **Personal voice & identity replica (compiled from your writing, isolated by register)**
+   Compile your own `.md`, `.txt`, `.eml`/`.mbox`, Flomo/Notion `.html`, or chat exports into a local `.replica/` bundle capturing your cadence, register boundaries, and past edit critiques—with medium-tier trust and scene isolation so casual notes never leak into formal emails. **Without a calibrated profile for the current register, Replica does not enforce hardcoded punctuation caps.**
+2. **Objective privacy & fact floor (zero config)**
    Compare revisions against originals for dropped numbers, modified/invented URLs, and missing code spans; catch unfilled placeholders (`[TODO]`), leftover assistant wrappers, and leaked citation tags; hard-block `privacy.toml` terms when configured.
-2. **Personal voice calibration (optional, you decide what's OK)**
-   Compile your own `.md`, `.txt`, `.eml`/`.mbox`, Flomo/Notion `.html`, or chat exports into a local `.replica/` bundle so drafts stay close to how you actually write. **Without a calibrated profile for the current register, Replica does not enforce hardcoded punctuation caps**—it won't pressure you into rewriting normal prose to satisfy someone else's style threshold.
 
 ---
 

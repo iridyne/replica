@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Replica — Outbound Fact Gate & Personal Voice Calibration" width="100%"/>
+  <img src="docs/assets/banner.svg" alt="Replica — Personal Voice & Identity Replica + Deterministic Outbound Gate" width="100%"/>
 </p>
 
 <p align="center">
@@ -11,10 +11,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"/></a>
 </p>
 
-**别指望一套规则解决所有人的「去 AI 味」。Replica 是给 Claude Code / Codex / Cursor 用的外发把关工具：零配置拦住改稿丢数字、编链接和未填占位符。再喂入你自己的旧稿和修改记录，它把 AI 输出拉回到你看着舒服的水位。**
+**Replica 用你自己的旧邮件、笔记和聊天记录编译出一份「个人语气与身份数字副本」，让编码 Agent 按你的口吻、立场与场景边界替你起草——同时用零配置确定性校验守住隐私隔离，拦住改稿丢数字、编链接和未填占位符。**
 
 <p align="center">
-  <img src="docs/assets/promo-zh.gif" alt="Replica 演示：拦截丢数字与套话，放行干净改稿" width="100%"/>
+  <img src="docs/assets/promo-zh.gif" alt="Replica 演示：个人语气校准与确定性事实门禁" width="100%"/>
 </p>
 
 > 纯 Python 3.12+ 标准库零依赖，本地运行，`<50ms` 完成检查。
@@ -24,10 +24,10 @@
 
 ## 它分两层干活
 
-1. **硬底线（零配置，人人共识）**
+1. **个人语气与身份副本（从你的真实语料编译，按场合隔离）**
+   扫描你的 `.md`、`.txt`、`.eml`/`.mbox`、Flomo/Notion `.html` 或聊天导出，提炼属于你的句式节奏、常用写法、词汇偏好与历史改稿边界，并按输入介质与外发场景物理隔离（避免私密随笔串台进正式邮件）。**没有匹配当前场景的个人配置时，默认不会强套标点密度上限**。
+2. **隐私与事实硬底线（零配置，每次改稿自动把关）**
    对照原稿检查丢数字、改链接、编引用；拦住未填占位符（`[TODO]`）、残留的助手寒暄和内部引用标记；配置 `privacy.toml` 后，隐私词命中直接阻断。
-2. **个人口吻拟合（按你的语料校准，你觉得 OK 就 OK）**
-   扫描你的 `.md`、`.txt`、`.eml`/`.mbox`、Flomo/Notion `.html` 或聊天导出，整理出只属于你的常用写法和不想用的词。**没有匹配当前场景的个人配置时，默认不会强套标点密度上限**——不会逼你把正常的顿号硬改成一堆「和、还有、与」。
 
 ---
 
