@@ -32,7 +32,7 @@
     <rect x="410" y="18" width="166" height="24" rx="4" fill="#0F261A" stroke="#238636" stroke-width="1"/>
     <text x="493" y="34" text-anchor="middle" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">AGENT-FIRST HARNESS</text>
 
-    <text x="98" y="72" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Voice Library Compiler · Information-Theoretic Outbound Gate</text>
+    <text x="98" y="72" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">Voice Library Compiler · Personal Voice &amp; Identity Replica</text>
 
     <!-- Positioning statements -->
     <text x="0" y="128" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600">Compile your voice locally. Gate AI slop and unanchored boasts.</text>
@@ -78,8 +78,8 @@
 
     <!-- Cell 4 -->
     <text x="279" y="170" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" font-weight="700">&lt;50ms</text>
-    <text x="279" y="192" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Zero-LLM Claude Code Hook</text>
-    <text x="279" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Python 3.12+ Stdlib · 39 Tests</text>
+    <text x="279" y="192" fill="#E6EDF3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Zero-LLM Local Draft Gate</text>
+    <text x="279" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Python 3.12+ Stdlib · 64 Tests</text>
 
     <!-- Bottom formula strip -->
     <text x="259" y="250" text-anchor="middle" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.2">δ(w) = log₂[(r_AI + α) / (r_author + α)]  ·  SFR = (Anchors + 1) / (Fluff + 1)</text>
